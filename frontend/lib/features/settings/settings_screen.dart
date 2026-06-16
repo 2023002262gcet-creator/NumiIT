@@ -8,6 +8,7 @@ import '../../core/database/db_helper.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/providers/history_provider.dart';
 import '../../core/providers/settings_provider.dart';
+import '../../core/services/api_service.dart';
 import '../../shared/widgets/web_footer.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -83,6 +84,38 @@ class SettingsScreen extends ConsumerWidget {
               '${ref.watch(mlServiceProvider).modelName} v${ref.watch(mlServiceProvider).modelVersion}',
             ),
           ),
+          _section('Backend'),
+          ref.watch(backendHealthProvider).when(
+                data: (health) => ListTile(
+                  leading: const Icon(Icons.cloud_done_outlined),
+                  title: const Text('API connection'),
+                  subtitle: Text('Backend status: ${health.status}'),
+                  trailing: IconButton(
+                    tooltip: 'Refresh',
+                    icon: const Icon(Icons.refresh),
+                    onPressed: () => ref.invalidate(backendHealthProvider),
+                  ),
+                ),
+                loading: () => const ListTile(
+                  leading: SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  title: Text('API connection'),
+                  subtitle: Text('Checking backend...'),
+                ),
+                error: (error, _) => ListTile(
+                  leading: const Icon(Icons.cloud_off_outlined),
+                  title: const Text('API connection'),
+                  subtitle: Text(error.toString()),
+                  trailing: IconButton(
+                    tooltip: 'Retry',
+                    icon: const Icon(Icons.refresh),
+                    onPressed: () => ref.invalidate(backendHealthProvider),
+                  ),
+                ),
+              ),
           _section('Storage'),
           ListTile(
             title: const Text('Saved scans'),

@@ -1,6 +1,12 @@
 # NumiIT
 
-This repository now includes a backend scaffold that matches the structure you described for the application server layer.
+NumiIT is now wired as one workspace with a Flutter frontend and a FastAPI backend.
+
+## Workspace Structure
+
+- `backend/` contains the Python API service.
+- `frontend/` contains the Flutter app.
+- `scripts/` contains root-level helper scripts for running project services.
 
 ## Backend Stack
 
@@ -23,14 +29,66 @@ This repository now includes a backend scaffold that matches the structure you d
 - `backend/src/numiit_backend/db/` contains the SQLAlchemy base and database session wiring.
 - `backend/alembic/` contains migration scaffolding.
 
-## Next Step
+## Run From The Workspace Root
 
-The scaffold is ready for business logic, database models, and real authentication flows. Add your coin-recognition endpoints and persistence models inside the `backend/src/numiit_backend/` package.
+Install backend dependencies once:
 
-## Running Frontend And Backend Together
+```powershell
+.\scripts\setup-backend.ps1
+```
 
-1. Start the backend API from `backend/` with Uvicorn.
-2. Launch the Flutter app from `frontend/NUMIIT/`.
-3. If you are not running on the Android emulator, pass the API base URL with `--dart-define=NUMIIT_API_BASE_URL=<your-backend-url>`.
+Start the API:
 
-The app currently pings `GET /api/v1/health` and shows the result in Settings, which is the first integration step between the frontend and backend.
+```powershell
+.\scripts\dev-backend.ps1
+```
+
+The API will run at `http://127.0.0.1:8000`.
+
+Health check:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/health
+```
+
+## Frontend Merge Behavior
+
+API routes stay under `/api/v1`. When a Flutter web build exists at `frontend/build/web`, FastAPI serves it from `/` automatically.
+
+Build the Flutter web frontend from the workspace root:
+
+```powershell
+.\scripts\build-frontend-web.ps1
+```
+
+Then start the backend and open `http://127.0.0.1:8000`.
+
+## Merge Progress
+
+1. Root workspace scripts are in place.
+2. Backend can serve the Flutter web build when it exists.
+3. Next step: connect Flutter screens/services to the backend API endpoints.
+
+## Step 2: Frontend API Health Check
+
+The Flutter app now has a small API client in `frontend/lib/core/services/api_service.dart`.
+
+It calls:
+
+```text
+GET /api/v1/health
+```
+
+The Settings screen watches `backendHealthProvider` and shows whether the backend is reachable. When the Flutter web app is served by FastAPI, the default API base URL `/api/v1` works automatically.
+
+For separate Flutter development servers or mobile devices, pass the backend URL explicitly:
+
+```powershell
+flutter run -d chrome --dart-define=NUMIIT_API_BASE_URL=http://127.0.0.1:8000/api/v1
+```
+
+For Android emulator, use:
+
+```powershell
+flutter run --dart-define=NUMIIT_API_BASE_URL=http://10.0.2.2:8000/api/v1
+```
