@@ -26,3 +26,11 @@ This repository now includes a backend scaffold that matches the structure you d
 ## Next Step
 
 The scaffold is ready for business logic, database models, and real authentication flows. Add your coin-recognition endpoints and persistence models inside the `backend/src/numiit_backend/` package.
+
+## Running Frontend And Backend Together
+
+1. Start the backend API from `backend/` with Uvicorn.
+2. Launch the Flutter app from `frontend/NUMIIT/`.
+3. If you are not running on the Android emulator, pass the API base URL with `--dart-define=NUMIIT_API_BASE_URL=<your-backend-url>`.
+
+The app currently pings `GET /api/v1/health` and shows the result in Settings, which is the first integration step between the frontend and backend.
