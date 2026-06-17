@@ -1,12 +1,6 @@
-import 'dart:convert';
-
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
-
-const String _apiBaseUrl = String.fromEnvironment(
-  'NUMIIT_API_BASE_URL',
-  defaultValue: '/api/v1',
-);
+import 'dio_client.dart';
 
 class BackendHealth {
   const BackendHealth({required this.status});
@@ -19,30 +13,81 @@ class BackendHealth {
 }
 
 class ApiService {
-  ApiService({http.Client? client}) : _client = client ?? http.Client();
+  ApiService(this._client);
 
-  final http.Client _client;
-
-  Uri _uri(String path) {
-    final base = _apiBaseUrl.endsWith('/')
-        ? _apiBaseUrl.substring(0, _apiBaseUrl.length - 1)
-        : _apiBaseUrl;
-    return Uri.parse('$base$path');
-  }
+  final DioClient _client;
 
   Future<BackendHealth> getHealth() async {
-    final response = await _client.get(_uri('/health'));
+    try {
+      final response = await _client.dio.get('/health');
+      if (response.data is Map<String, dynamic>) {
+        return BackendHealth.fromJson(response.data as Map<String, dynamic>);
+      }
+      return const BackendHealth(status: 'down');
+    } catch (e) {
+      return const BackendHealth(status: 'down');
+    }
+  }
 
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('Backend returned HTTP ${response.statusCode}');
+  Future<String> login(String email, String password) async {
+    final response = await _client.dio.post(
+      '/auth/login',
+      data: {
+        'email': email,
+        'password': password,
+      },
+    );
+    final data = response.data as Map<String, dynamic>;
+    return data['access_token'] as String;
+  }
+
+  Future<String> register(String name, String email, String password) async {
+    final response = await _client.dio.post(
+      '/auth/register',
+      data: {
+        'name': name,
+        'email': email,
+        'password': password,
+      },
+    );
+    final data = response.data as Map<String, dynamic>;
+    return data['access_token'] as String;
+  }
+
+  Future<Map<String, dynamic>> getCurrentUser() async {
+    final response = await _client.dio.get('/users/me');
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> uploadImage({
+    required String filePath,
+    List<int>? bytes,
+    String? fileName,
+  }) async {
+    MultipartFile multipartFile;
+    if (bytes != null && fileName != null) {
+      multipartFile = MultipartFile.fromBytes(bytes, filename: fileName);
+    } else {
+      multipartFile = await MultipartFile.fromFile(filePath);
     }
 
-    final body = jsonDecode(response.body) as Map<String, dynamic>;
-    return BackendHealth.fromJson(body);
+    final formData = FormData.fromMap({
+      'file': multipartFile,
+    });
+
+    final response = await _client.dio.post(
+      '/uploads',
+      data: formData,
+    );
+
+    return response.data as Map<String, dynamic>;
   }
 }
 
-final apiServiceProvider = Provider<ApiService>((ref) => ApiService());
+final apiServiceProvider = Provider<ApiService>((ref) {
+  final dioClient = ref.watch(dioClientProvider);
+  return ApiService(dioClient);
+});
 
 final backendHealthProvider = FutureProvider<BackendHealth>((ref) async {
   return ref.watch(apiServiceProvider).getHealth();

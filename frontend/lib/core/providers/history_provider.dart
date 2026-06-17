@@ -7,13 +7,18 @@ import '../services/ml_service.dart';
 import '../services/share_service.dart';
 import 'auth_provider.dart';
 
-final scanRepositoryProvider = Provider<ScanRepository>((ref) => ScanRepository());
+import '../services/dio_client.dart';
+
+final scanRepositoryProvider = Provider<ScanRepository>((ref) {
+  final dioClient = ref.watch(dioClientProvider);
+  return ScanRepository(dioClient: dioClient);
+});
 
 final imageServiceProvider = Provider<ImageService>((ref) => ImageService());
 
 final shareServiceProvider = Provider<ShareService>((ref) => ShareService());
 
-final mlServiceProvider = Provider<MLService>((ref) => MLServiceStub());
+final mlServiceProvider = Provider<MLService>((ref) => DioMLService(ref));
 
 class HistoryState {
   const HistoryState({

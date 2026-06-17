@@ -2,13 +2,17 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import '../models/detected_region.dart';
 import '../models/scan_result.dart';
+import '../services/dio_client.dart';
 import 'db_helper.dart';
 
 enum HistorySort { newest, oldest, highestConfidence, scriptAz }
 
 class ScanRepository {
-  ScanRepository({DbHelper? dbHelper}) : _dbHelper = dbHelper ?? DbHelper.instance;
+  ScanRepository({required DioClient dioClient, DbHelper? dbHelper})
+      : _dioClient = dioClient,
+        _dbHelper = dbHelper ?? DbHelper.instance;
 
+  final DioClient _dioClient;
   final DbHelper _dbHelper;
 
   // In-memory fallback database for Web
@@ -91,6 +95,31 @@ class ScanRepository {
   ];
 
   Future<int> insertScan(ScanResult scan) async {
+    final email = scan.userEmail ?? 'guest';
+    if (email != 'guest') {
+      try {
+        final response = await _dioClient.dio.post(
+          '/scans',
+          data: {
+            'image_path': scan.imageLocalPath,
+            'thumbnail_path': scan.imageThumbnailPath,
+            'primary_script': scan.primaryScript,
+            'primary_confidence': scan.primaryConfidence,
+            'notes': scan.notes,
+            'is_saved': scan.isSaved,
+            'is_starred': scan.isStarred,
+            'regions': scan.regions.map((r) => r.toJson()).toList(),
+          },
+        );
+        final data = response.data as Map<String, dynamic>;
+        return data['id'] as int;
+      } catch (e) {
+        if (kDebugMode) {
+          print('Failed to insert scan remotely, falling back to local database. Error: $e');
+        }
+      }
+    }
+
     if (kIsWeb) {
       final newId = _inMemoryScans.isEmpty
           ? 1
@@ -105,6 +134,25 @@ class ScanRepository {
 
   Future<void> updateScan(ScanResult scan) async {
     if (scan.id == null) return;
+    final email = scan.userEmail ?? 'guest';
+    if (email != 'guest') {
+      try {
+        await _dioClient.dio.put(
+          '/scans/${scan.id}',
+          data: {
+            'notes': scan.notes,
+            'is_saved': scan.isSaved,
+            'is_starred': scan.isStarred,
+          },
+        );
+        return;
+      } catch (e) {
+        if (kDebugMode) {
+          print('Failed to update scan remotely, falling back to local database. Error: $e');
+        }
+      }
+    }
+
     if (kIsWeb) {
       final idx = _inMemoryScans.indexWhere((s) => s.id == scan.id);
       if (idx != -1) {
@@ -117,6 +165,16 @@ class ScanRepository {
   }
 
   Future<ScanResult?> getScanById(int id) async {
+    try {
+      final response = await _dioClient.dio.get('/scans/$id');
+      final data = response.data as Map<String, dynamic>;
+      return _fromApiResponse(data);
+    } catch (e) {
+      if (kDebugMode) {
+        print('Failed to fetch scan $id remotely, checking local fallback. Error: $e');
+      }
+    }
+
     if (kIsWeb) {
       try {
         return _inMemoryScans.firstWhere((s) => s.id == id);
@@ -137,22 +195,55 @@ class ScanRepository {
     double? minConfidence,
     String? query,
   }) async {
+    if (email != 'guest') {
+      try {
+        final params = <String, dynamic>{};
+        if (sort == HistorySort.oldest) {
+          params['sort'] = 'oldest';
+        } else if (sort == HistorySort.highestConfidence) {
+          params['sort'] = 'highest_confidence';
+        } else if (sort == HistorySort.scriptAz) {
+          params['sort'] = 'script_az';
+        } else {
+          params['sort'] = 'newest';
+        }
+
+        if (scripts != null && scripts.isNotEmpty) {
+          params['scripts'] = scripts;
+        }
+        if (minConfidence != null) {
+          params['min_confidence'] = minConfidence;
+        }
+        if (query != null && query.isNotEmpty) {
+          params['query'] = query;
+        }
+
+        final response = await _dioClient.dio.get(
+          '/scans',
+          queryParameters: params,
+        );
+        final list = response.data as List<dynamic>;
+        return list.map((e) => _fromApiResponse(e as Map<String, dynamic>)).toList();
+      } catch (e) {
+        if (kDebugMode) {
+          print('Failed to fetch scans list remotely, checking local fallback. Error: $e');
+        }
+      }
+    }
+
+    // Local Fallback (SQLite or memory)
     if (kIsWeb) {
-      // Mock scans (id <= 3) are visible to everyone; user scans are filtered by userEmail
       var list = _inMemoryScans.where((s) => s.id! <= 3 || s.userEmail == email).toList();
 
-      // Filter by scripts
       if (scripts != null && scripts.isNotEmpty) {
         list = list.where((s) => scripts.any((script) =>
             s.primaryScript.toLowerCase().contains(script.toLowerCase()))).toList();
       }
 
-      // Filter by confidence
       if (minConfidence != null) {
         list = list.where((s) => s.primaryConfidence >= minConfidence).toList();
       }
 
-      // Filter by search query
       if (query != null && query.trim().isNotEmpty) {
         final q = query.trim().toLowerCase();
         list = list.where((s) {
@@ -167,7 +258,6 @@ class ScanRepository {
         }).toList();
       }
 
-      // Sort
       switch (sort) {
         case HistorySort.oldest:
           list.sort((a, b) => a.scannedAt.compareTo(b.scannedAt));
@@ -185,8 +275,8 @@ class ScanRepository {
     final where = <String>[];
     final args = <dynamic>[];
 
-    // Filter by user email
-    where.add('user_email = ?');
+    // Filter by email. For guest users, we also include local DB scans where user_email is guest
+    where.add('(user_email = ? OR id <= 3)');
     args.add(email);
 
     if (scripts != null && scripts.isNotEmpty) {
@@ -228,6 +318,22 @@ class ScanRepository {
   }
 
   Future<List<ScanResult>> getRecentScans({required String email, int limit = 5}) async {
+    if (email != 'guest') {
+      try {
+        final scans = await getAllScans(email: email);
+        scans.sort((a, b) {
+          if (a.isStarred && !b.isStarred) return -1;
+          if (!a.isStarred && b.isStarred) return 1;
+          return b.scannedAt.compareTo(a.scannedAt);
+        });
+        return scans.take(limit).toList();
+      } catch (e) {
+        if (kDebugMode) {
+          print('Failed to get recent scans remotely. Error: $e');
+        }
+      }
+    }
+
     if (kIsWeb) {
       final list = _inMemoryScans.where((s) => s.id! <= 3 || s.userEmail == email).toList();
       list.sort((a, b) {
@@ -241,7 +347,7 @@ class ScanRepository {
     final db = await _dbHelper.database;
     final rows = await db.query(
       'scans',
-      where: 'user_email = ?',
+      where: 'user_email = ? OR id <= 3',
       whereArgs: [email],
       orderBy: 'is_starred DESC, scanned_at DESC',
       limit: limit,
@@ -250,6 +356,14 @@ class ScanRepository {
   }
 
   Future<void> deleteScan(int id) async {
+    try {
+      await _dioClient.dio.delete('/scans/$id');
+    } catch (e) {
+      if (kDebugMode) {
+        print('Failed to delete scan remotely. Error: $e');
+      }
+    }
+
     if (kIsWeb) {
       _inMemoryScans.removeWhere((s) => s.id == id);
       return;
@@ -259,12 +373,22 @@ class ScanRepository {
   }
 
   Future<void> clearAllForUser(String email) async {
+    if (email != 'guest') {
+      try {
+        await _dioClient.dio.delete('/scans');
+      } catch (e) {
+        if (kDebugMode) {
+          print('Failed to clear scans remotely. Error: $e');
+        }
+      }
+    }
+
     if (kIsWeb) {
       _inMemoryScans.removeWhere((s) => s.id! > 3 && s.userEmail == email);
       return;
     }
     final db = await _dbHelper.database;
-    await db.delete('scans', where: 'user_email = ?', whereArgs: [email]);
+    await db.delete('scans', where: 'user_email = ? AND id > 3', whereArgs: [email]);
   }
 
   Map<String, dynamic> _toMap(ScanResult scan) => {
@@ -294,5 +418,25 @@ class ScanRepository {
         isStarred: (row['is_starred'] as int? ?? 0) == 1,
         userEmail: row['user_email'] as String? ?? 'guest',
       );
-}
 
+  ScanResult _fromApiResponse(Map<String, dynamic> json) {
+    final regionsRaw = json['regions'] as List<dynamic>? ?? [];
+    final regions = regionsRaw
+        .map((e) => DetectedRegion.fromJson(e as Map<String, dynamic>))
+        .toList();
+
+    return ScanResult(
+      id: json['id'] as int?,
+      imageLocalPath: json['image_path'] as String? ?? '',
+      imageThumbnailPath: json['thumbnail_path'] as String? ?? '',
+      scannedAt: DateTime.parse(json['scanned_at'] as String),
+      regions: regions,
+      primaryScript: json['primary_script'] as String? ?? 'Unknown',
+      primaryConfidence: (json['primary_confidence'] as num?)?.toDouble() ?? 0,
+      notes: json['notes'] as String?,
+      isSaved: json['is_saved'] as bool? ?? false,
+      isStarred: json['is_starred'] as bool? ?? false,
+      userEmail: json['user_email'] as String? ?? 'guest',
+    );
+  }
+}

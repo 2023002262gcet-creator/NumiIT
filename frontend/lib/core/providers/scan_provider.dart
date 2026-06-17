@@ -80,9 +80,12 @@ class ScanNotifier extends Notifier<ScanProcessingState> {
 
       if (primary == null) return null;
 
+      final remoteImagePath = ml.lastUploadedImagePath ?? imagePath;
+      final remoteThumbPath = ml.lastUploadedThumbnailPath ?? thumb;
+
       final scan = ScanResult(
-        imageLocalPath: imagePath,
-        imageThumbnailPath: thumb,
+        imageLocalPath: remoteImagePath,
+        imageThumbnailPath: remoteThumbPath,
         scannedAt: DateTime.now(),
         regions: regions,
         primaryScript: primary.scriptName,
