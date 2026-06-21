@@ -63,6 +63,7 @@ class ApiService {
     required String filePath,
     List<int>? bytes,
     String? fileName,
+    String mode = 'coin',
   }) async {
     MultipartFile multipartFile;
     if (bytes != null && fileName != null) {
@@ -78,6 +79,7 @@ class ApiService {
     final response = await _client.dio.post(
       '/uploads',
       data: formData,
+      queryParameters: {'mode': mode},
     );
 
     return response.data as Map<String, dynamic>;

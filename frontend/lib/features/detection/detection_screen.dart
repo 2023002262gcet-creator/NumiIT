@@ -12,6 +12,7 @@ import '../../shared/widgets/ghost_button.dart';
 import '../../shared/widgets/gold_button.dart';
 import 'widgets/bounding_box_overlay.dart';
 import 'widgets/detection_card.dart';
+import 'widgets/era_confidence_panel.dart';
 import 'widgets/processing_steps.dart';
 
 class DetectionScreen extends ConsumerStatefulWidget {
@@ -19,10 +20,12 @@ class DetectionScreen extends ConsumerStatefulWidget {
     super.key,
     this.imagePath = '',
     this.imagePaths,
+    this.scanMode = 'coin',
   });
 
   final String imagePath;
   final List<String>? imagePaths;
+  final String scanMode;
 
   @override
   ConsumerState<DetectionScreen> createState() => _DetectionScreenState();
@@ -52,9 +55,10 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
     if (_started || _activePath == null) return;
     _started = true;
     ref.read(scanProcessingProvider.notifier).reset();
+    final modeEnum = widget.scanMode == 'character' ? ScanMode.character : ScanMode.coin;
     final scan = await ref
         .read(scanProcessingProvider.notifier)
-        .processImage(_activePath!);
+        .processImage(_activePath!, mode: modeEnum);
 
     if (!mounted) return;
 
@@ -139,6 +143,10 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
                           delayMs: e.key * 80,
                         ),
                       ),
+                  if (processing.eraScores.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    EraConfidencePanel(eraScores: processing.eraScores),
+                  ],
                   if (processing.inferenceSeconds != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),

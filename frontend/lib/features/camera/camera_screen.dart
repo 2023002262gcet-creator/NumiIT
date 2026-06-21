@@ -11,10 +11,12 @@ import 'package:permission_handler/permission_handler.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/providers/history_provider.dart';
+import '../../core/providers/scan_provider.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../shared/utils/scan_image.dart';
 import 'widgets/camera_controls.dart';
 import 'widgets/mode_selector.dart';
+import 'widgets/scan_mode_sheet.dart';
 import 'widgets/viewfinder_overlay.dart';
 
 class CameraScreen extends ConsumerStatefulWidget {
@@ -171,7 +173,8 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
         return;
       }
       HapticFeedback.mediumImpact();
-      if (mounted) context.pushReplacement('/detection', extra: saved);
+      if (!mounted) return;
+      await _navigateWithModeSelection(saved);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -187,10 +190,26 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
     final paths = await ref.read(imageServiceProvider).pickMultipleFromGallery();
     if (paths.isEmpty || !mounted) return;
     if (paths.length == 1) {
-      context.pushReplacement('/detection', extra: paths.first);
+      await _navigateWithModeSelection(paths.first);
     } else {
-      context.pushReplacement('/detection', extra: paths);
+      // For batch: show mode sheet once, apply to all
+      final mode = await ScanModeSheet.show(context);
+      if (mode == null || !mounted) return;
+      context.pushReplacement(
+        '/detection',
+        extra: {'paths': paths, 'mode': mode.name},
+      );
     }
+  }
+
+  /// Shows scan mode selection sheet, then navigates to detection.
+  Future<void> _navigateWithModeSelection(String imagePath) async {
+    final mode = await ScanModeSheet.show(context);
+    if (mode == null || !mounted) return;
+    context.pushReplacement(
+      '/detection',
+      extra: {'path': imagePath, 'mode': mode.name},
+    );
   }
 
   @override

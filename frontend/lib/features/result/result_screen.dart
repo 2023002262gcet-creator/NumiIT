@@ -300,7 +300,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                         children: [
                           TranslationTab(region: region),
                           TransliterationTab(region: region),
-                          DetailsTab(region: region),
+                          DetailsTab(scan: scan),
                         ],
                       ),
               ),

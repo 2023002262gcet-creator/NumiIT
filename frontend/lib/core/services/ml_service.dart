@@ -5,11 +5,26 @@ import 'package:universal_io/io.dart';
 import 'package:dio/dio.dart' as dio_lib;
 
 import '../models/detected_region.dart';
+import '../models/era_score.dart';
+import '../providers/scan_provider.dart';
 import 'api_service.dart';
 import 'dio_client.dart';
 
+/// Container for the full ML response (regions + era scores).
+class MLAnalysisResult {
+  const MLAnalysisResult({
+    required this.regions,
+    this.eraScores = const [],
+    this.scanMode = 'coin',
+  });
+
+  final List<DetectedRegion> regions;
+  final List<EraScore> eraScores;
+  final String scanMode;
+}
+
 abstract class MLService {
-  Future<List<DetectedRegion>> analyzeImage(String imagePath);
+  Future<MLAnalysisResult> analyzeImage(String imagePath, {ScanMode mode});
   String? get lastUploadedImagePath;
   String? get lastUploadedThumbnailPath;
   String get modelName;
@@ -30,37 +45,104 @@ class MLServiceStub implements MLService {
   String? get lastUploadedThumbnailPath => null;
 
   @override
-  Future<List<DetectedRegion>> analyzeImage(String imagePath) async {
+  Future<MLAnalysisResult> analyzeImage(String imagePath, {ScanMode mode = ScanMode.coin}) async {
     await Future<void>.delayed(const Duration(milliseconds: 2500));
-    return _getMockRegions();
+    return _getMockResult(mode);
   }
 }
 
-List<DetectedRegion> _getMockRegions() {
-  return [
-    DetectedRegion(
-      regionIndex: 0,
-      boundingBox: const Rect.fromLTWH(0.1, 0.15, 0.5, 0.25),
-      scriptName: 'Brahmi',
-      originalText: '𑀫𑀳𑀸𑀭𑀸𑀚',
-      transliteration: 'Mahārāja',
-      translation: 'Great King',
-      dynastyContext: 'Kushan Empire',
-      confidence: 0.92,
-      glyphCount: 14,
-    ),
-    DetectedRegion(
-      regionIndex: 1,
-      boundingBox: const Rect.fromLTWH(0.35, 0.55, 0.45, 0.2),
-      scriptName: 'Kharoshthi',
-      originalText: '𐨯𐨯𐨪𐨯',
-      transliteration: 'Sasa-rasa',
-      translation: 'Lord of lords',
-      dynastyContext: 'Indo-Scythian',
-      confidence: 0.74,
-      glyphCount: 8,
-    ),
-  ];
+MLAnalysisResult _getMockResult(ScanMode mode) {
+  if (mode == ScanMode.character) {
+    return MLAnalysisResult(
+      scanMode: 'character',
+      regions: [
+        DetectedRegion(
+          regionIndex: 0,
+          boundingBox: const Rect.fromLTWH(0.1, 0.15, 0.15, 0.2),
+          scriptName: 'Brahmi',
+          originalText: '𑀫',
+          transliteration: 'ma',
+          translation: "Consonant 'ma'",
+          dynastyContext: 'Brahmi Script – Handwritten / Distorted Character Recognition',
+          confidence: 0.91,
+          glyphCount: 1,
+        ),
+        DetectedRegion(
+          regionIndex: 1,
+          boundingBox: const Rect.fromLTWH(0.28, 0.15, 0.15, 0.2),
+          scriptName: 'Brahmi',
+          originalText: '𑀳',
+          transliteration: 'ha',
+          translation: "Consonant 'ha'",
+          dynastyContext: 'Brahmi Script – Handwritten / Distorted Character Recognition',
+          confidence: 0.87,
+          glyphCount: 1,
+        ),
+        DetectedRegion(
+          regionIndex: 2,
+          boundingBox: const Rect.fromLTWH(0.46, 0.15, 0.15, 0.2),
+          scriptName: 'Brahmi',
+          originalText: '𑀸',
+          transliteration: 'ā',
+          translation: "Long vowel 'ā'",
+          dynastyContext: 'Brahmi Script – Handwritten / Distorted Character Recognition',
+          confidence: 0.79,
+          glyphCount: 1,
+        ),
+      ],
+      eraScores: [],
+    );
+  }
+
+  // Coin mode mock — includes negative scores
+  return MLAnalysisResult(
+    scanMode: 'coin',
+    eraScores: [
+      const EraScore(
+          era: 'Rudrasena II',
+          className: 'rudrasena_ii',
+          confidence: 0.91,
+          isPrimary: true),
+      const EraScore(
+          era: 'Brahmi Kshatrap',
+          className: 'brahmi_kshatrap',
+          confidence: 0.07,
+          isPrimary: false),
+      const EraScore(
+          era: 'Rudrasena I',
+          className: 'rudrasena_i',
+          confidence: 0.02,
+          isPrimary: false),
+      const EraScore(
+          era: 'Nahapana',
+          className: 'nahapana',
+          confidence: 0.0,
+          isPrimary: false),
+      const EraScore(
+          era: 'Rudradaman I',
+          className: 'rudradaman_i',
+          confidence: 0.0,
+          isPrimary: false),
+      const EraScore(
+          era: 'Unknown / Other Era',
+          className: 'unknown',
+          confidence: 0.0,
+          isPrimary: false),
+    ],
+    regions: [
+      DetectedRegion(
+        regionIndex: 0,
+        boundingBox: const Rect.fromLTWH(0.1, 0.15, 0.8, 0.7),
+        scriptName: 'Brahmi',
+        originalText: '𑀫𑀳𑀸𑀭𑀸𑀚',
+        transliteration: 'Mahākṣatrapa Rudrasena',
+        translation: 'Great Satrap Rudrasena II',
+        dynastyContext: 'Rudrasena II – Western Kshatrapas (c. 255–278 CE) | Silver dramma of Rudrasena II with Kshatrapa titles in Brahmi script.',
+        confidence: 0.91,
+        glyphCount: 6,
+      ),
+    ],
+  );
 }
 
 class DioMLService implements MLService {
@@ -96,7 +178,10 @@ class DioMLService implements MLService {
   }
 
   @override
-  Future<List<DetectedRegion>> analyzeImage(String imagePath) async {
+  Future<MLAnalysisResult> analyzeImage(
+    String imagePath, {
+    ScanMode mode = ScanMode.coin,
+  }) async {
     _lastUploadedImagePath = null;
     _lastUploadedThumbnailPath = null;
 
@@ -106,7 +191,6 @@ class DioMLService implements MLService {
     try {
       if (kIsWeb) {
         if (imagePath.startsWith('blob:') || imagePath.startsWith('http')) {
-          // If it's a blob URL or remote URL, read its bytes via Dio
           final response = await dio_lib.Dio().get<List<int>>(
             imagePath,
             options: dio_lib.Options(responseType: dio_lib.ResponseType.bytes),
@@ -123,15 +207,17 @@ class DioMLService implements MLService {
       }
 
       if (fileBytes == null) {
-        // Fallback to stub if we can't read files (e.g. assets)
-        return _getMockRegions();
+        return _getMockResult(mode);
       }
 
       final apiService = _ref.read(apiServiceProvider);
+      final modeStr = mode == ScanMode.character ? 'character' : 'coin';
+
       final response = await apiService.uploadImage(
         filePath: imagePath,
         bytes: fileBytes,
         fileName: fileName,
+        mode: modeStr,
       );
 
       final rawImagePath = response['image_path'] as String? ?? '';
@@ -140,16 +226,30 @@ class DioMLService implements MLService {
       _lastUploadedImagePath = _resolveAbsoluteUrl(rawImagePath);
       _lastUploadedThumbnailPath = _resolveAbsoluteUrl(rawThumbPath);
 
+      // Parse era_scores
+      final eraScoresList = response['era_scores'] as List<dynamic>? ?? [];
+      final eraScores = eraScoresList
+          .map((e) => EraScore.fromJson(e as Map<String, dynamic>))
+          .toList();
+
+      // Parse regions
       final regionsList = response['regions'] as List<dynamic>? ?? [];
-      return regionsList
+      final regions = regionsList
           .map((e) => DetectedRegion.fromJson(e as Map<String, dynamic>))
           .toList();
+
+      final scanModeStr = response['scan_mode'] as String? ?? modeStr;
+
+      return MLAnalysisResult(
+        regions: regions,
+        eraScores: eraScores,
+        scanMode: scanModeStr,
+      );
     } catch (e) {
       if (kDebugMode) {
         print('ML Service upload analysis error: $e');
       }
-      // If backend fails, fallback to local stub simulation
-      return _getMockRegions();
+      return _getMockResult(mode);
     }
   }
 }
