@@ -1,94 +1,133 @@
 # NumiIT
 
-NumiIT is now wired as one workspace with a Flutter frontend and a FastAPI backend.
+AI-powered ancient Indian coin inscription recognition. Scan a coin → detect the script (Brahmi, Kharoshthi, Persian, etc.) → identify the dynasty and era.
 
-## Workspace Structure
+## Tech Stack
 
-- `backend/` contains the Python API service.
-- `frontend/` contains the Flutter app.
-- `scripts/` contains root-level helper scripts for running project services.
+| Layer    | Technology                                      |
+| -------- | ----------------------------------------------- |
+| Frontend | Flutter (Dart) — Android, iOS, Web, Desktop     |
+| Backend  | FastAPI (Python 3.11) — REST API                 |
+| Database | PostgreSQL + SQLAlchemy 2 + Alembic              |
+| Auth     | JWT (python-jose) + bcrypt password hashing      |
+| State    | Riverpod (Flutter) + Dio HTTP client             |
 
-## Backend Stack
+## Project Structure
 
-- Python 3.11
-- FastAPI
-- Uvicorn
-- Pydantic v2
-- python-multipart
-- PostgreSQL
-- SQLAlchemy 2
-- Alembic
-- JWT with python-jose
-- Passlib for password hashing
-
-## Backend Structure
-
-- `backend/src/numiit_backend/main.py` defines the FastAPI application entry point.
-- `backend/src/numiit_backend/api/v1/routes/` holds versioned route modules for health, auth, users, uploads, and scans.
-- `backend/src/numiit_backend/core/` contains settings and security helpers.
-- `backend/src/numiit_backend/db/` contains the SQLAlchemy base and database session wiring.
-- `backend/alembic/` contains migration scaffolding.
-
-## Run From The Workspace Root
-
-Install backend dependencies once:
-
-```powershell
-.\scripts\setup-backend.ps1
+```
+NumiIT/
+├── backend/          # FastAPI service
+│   ├── src/numiit_backend/
+│   │   ├── api/v1/routes/   # health, auth, users, uploads, scans
+│   │   ├── core/            # config, security
+│   │   ├── db/              # SQLAlchemy base + session
+│   │   ├── models/          # User, Scan ORM models
+│   │   ├── schemas/         # Pydantic request/response schemas
+│   │   └── main.py          # FastAPI app entry point
+│   └── .env                 # environment config
+├── frontend/         # Flutter app
+│   ├── lib/
+│   │   ├── core/            # services, providers, models, database
+│   │   ├── features/        # auth, camera, detection, history, etc.
+│   │   └── shared/          # reusable widgets
+│   ├── android/             # Android platform config
+│   └── ios/                 # iOS platform config
+└── run.py            # Cross-platform project runner
 ```
 
-Start the API:
+## Quick Start
 
-```powershell
-.\scripts\dev-backend.ps1
+### Prerequisites
+
+- **Python 3.11+**
+- **PostgreSQL** running on `localhost:5432` with a database called `numiit`
+- **Flutter SDK** on your PATH
+- **Android Studio** (for Android device testing)
+
+### 1. Create the PostgreSQL database
+
+```bash
+# Using psql
+psql -U postgres -c "CREATE DATABASE numiit;"
 ```
 
-The API will run at `http://127.0.0.1:8000`.
+### 2. One-time setup
 
-Health check:
-
-```powershell
-Invoke-RestMethod http://127.0.0.1:8000/api/v1/health
+```bash
+python run.py setup
 ```
 
-## Frontend Merge Behavior
+This creates the Python virtual environment, installs backend dependencies, and runs `flutter pub get`.
 
-API routes stay under `/api/v1`. When a Flutter web build exists at `frontend/build/web`, FastAPI serves it from `/` automatically.
+### 3. Start the backend
 
-Build the Flutter web frontend from the workspace root:
-
-```powershell
-.\scripts\build-frontend-web.ps1
+```bash
+python run.py backend
 ```
 
-Then start the backend and open `http://127.0.0.1:8000`.
+The server starts on `http://0.0.0.0:8000` (accessible from your phone on the same WiFi).
 
-## Merge Progress
+The terminal will print your laptop's network IP — you'll need it for phone testing.
 
-1. Root workspace scripts are in place.
-2. Backend can serve the Flutter web build when it exists.
-3. Next step: connect Flutter screens/services to the backend API endpoints.
+### 4. Run the Flutter app
 
-## Step 2: Frontend API Health Check
-
-The Flutter app now has a small API client in `frontend/lib/core/services/api_service.dart`.
-
-It calls:
-
-```text
-GET /api/v1/health
+**On Chrome (web):**
+```bash
+python run.py frontend chrome
 ```
 
-The Settings screen watches `backendHealthProvider` and shows whether the backend is reachable. When the Flutter web app is served by FastAPI, the default API base URL `/api/v1` works automatically.
-
-For separate Flutter development servers or mobile devices, pass the backend URL explicitly:
-
-```powershell
-flutter run -d chrome --dart-define=NUMIIT_API_BASE_URL=http://127.0.0.1:8000/api/v1
+**On Android phone (USB debugging enabled, same WiFi):**
+```bash
+python run.py frontend android
 ```
 
-For Android emulator, use:
+**On Android with a specific laptop IP:**
+```bash
+python run.py frontend android --ip 192.168.1.100
+```
 
-```powershell
-flutter run --dart-define=NUMIIT_API_BASE_URL=http://10.0.2.2:8000/api/v1
+**On iOS device:**
+```bash
+python run.py frontend ios
+```
+
+### 5. Build web (optional)
+
+```bash
+python run.py build-web
+```
+
+Then start the backend and open `http://127.0.0.1:8000` — FastAPI serves the Flutter web build automatically.
+
+## API Endpoints
+
+| Method | Endpoint                | Auth     | Description            |
+| ------ | ----------------------- | -------- | ---------------------- |
+| GET    | `/api/v1/health`        | —        | Health check           |
+| POST   | `/api/v1/auth/register` | —        | Create account         |
+| POST   | `/api/v1/auth/login`    | —        | Login → JWT token      |
+| GET    | `/api/v1/users/me`      | Bearer   | Current user profile   |
+| POST   | `/api/v1/uploads`       | Optional | Upload coin image      |
+| GET    | `/api/v1/scans`         | Optional | List scan history      |
+| POST   | `/api/v1/scans`         | Optional | Save a scan            |
+| GET    | `/api/v1/scans/{id}`    | Optional | Get scan by ID         |
+| PUT    | `/api/v1/scans/{id}`    | Bearer   | Update scan            |
+| DELETE | `/api/v1/scans/{id}`    | Bearer   | Delete scan            |
+
+## Android / iOS Physical Device Setup
+
+1. Connect your phone to the **same WiFi** as your laptop
+2. Start the backend: `python run.py backend` — note the Network IP printed
+3. Run: `python run.py frontend android --ip <YOUR_LAPTOP_IP>`
+4. The app will connect to your laptop's backend over WiFi
+
+For Android emulator, the default `10.0.2.2` mapping is used automatically.
+
+## Database Configuration
+
+Edit `backend/.env` to change the PostgreSQL connection:
+
+```env
+DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/numiit
+SECRET_KEY=your-secret-key-here
 ```

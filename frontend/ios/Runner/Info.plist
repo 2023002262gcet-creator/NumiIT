@@ -51,6 +51,11 @@
 	<string>NumiIT needs camera access to scan coin inscriptions</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>NumiIT needs photo library access to import coin images</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
