@@ -32,6 +32,13 @@ String getEffectiveBaseUrl() {
   // ----- Web: resolve relative to the page origin -----
   if (kIsWeb) {
     const apiPath = '/api/v1';
+    if (kDebugMode) {
+      if (Uri.base.host.endsWith('github.dev')) {
+        final host = Uri.base.host.replaceFirst(RegExp(r'-\d+\.'), '-8000.');
+        return '${Uri.base.scheme}://$host$apiPath';
+      }
+      return 'http://localhost:8000$apiPath';
+    }
     final baseUri = Uri.base;
     final portPart = baseUri.hasPort ? ':${baseUri.port}' : '';
     final origin = '${baseUri.scheme}://${baseUri.host}$portPart';
