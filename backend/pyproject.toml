@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "NumiIT backend API scaffold"
 requires-python = ">=3.11"
 dependencies = [
-  "fastapi>=0.115,<0.116",
+  "fastapi[standard]>=0.115,<0.116",
   "uvicorn[standard]>=0.34,<0.35",
   "pydantic>=2,<3",
   "pydantic-settings>=2,<3",

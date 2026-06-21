@@ -26,7 +26,7 @@ class DetailsTab extends StatelessWidget {
           const SizedBox(height: 24),
           Text(
             'Detected Characters',
-            style: AppTypography.h3(color: Theme.of(context).colorScheme.onSurface),
+            style: AppTypography.display(18, color: Theme.of(context).colorScheme.onSurface),
           ),
           const SizedBox(height: 8),
         ],
