@@ -40,9 +40,14 @@ dist/
 *.sqlite3
 *.db
 
+# Runtime uploads
+backend/uploads/
+backend/backend/uploads/
+
 # Frontend outputs
 frontend/**/.dart_tool/
 frontend/**/.flutter-plugins
 frontend/**/.flutter-plugins-dependencies
 frontend/**/build/
 frontend/**/node_modules/
+*.apk

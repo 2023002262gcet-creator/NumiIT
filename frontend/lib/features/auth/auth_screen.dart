@@ -19,7 +19,8 @@ class AuthScreen extends ConsumerStatefulWidget {
   ConsumerState<AuthScreen> createState() => _AuthScreenState();
 }
 
-class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProviderStateMixin {
+class _AuthScreenState extends ConsumerState<AuthScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final _loginFormKey = GlobalKey<FormState>();
   final _registerFormKey = GlobalKey<FormState>();
@@ -47,6 +48,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
   bool _isLoading = false;
   String? _errorMessage;
 
+  // Track the tab index before entering forgot-password flow so we can restore it
+  int _tabBeforeForgot = 0;
+
   @override
   void initState() {
     super.initState();
@@ -56,14 +60,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
       initialIndex: widget.initialTab.clamp(0, 1),
     );
     _mode = widget.initialTab == 1 ? AuthFormMode.register : AuthFormMode.login;
+
+    // Only use addListener — do NOT also use onTap in TabBar to avoid double setState
     _tabController.addListener(() {
+      if (!_tabController.indexIsChanging) return;
       setState(() {
         _errorMessage = null;
-        if (_tabController.index == 0) {
-          _mode = AuthFormMode.login;
-        } else {
-          _mode = AuthFormMode.register;
-        }
+        _mode = _tabController.index == 0
+            ? AuthFormMode.login
+            : AuthFormMode.register;
       });
     });
   }
@@ -89,6 +94,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
     });
   }
 
+  void _clearError() {
+    if (_errorMessage != null) {
+      setState(() => _errorMessage = null);
+    }
+  }
+
   Future<void> _handleLogin() async {
     if (!_loginFormKey.currentState!.validate()) return;
     setState(() {
@@ -96,15 +107,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
       _errorMessage = null;
     });
 
-    final email = _loginEmailController.text;
-    final password = _loginPasswordController.text;
+    final email = _loginEmailController.text.trim();
+    final password = _loginPasswordController.text.trim();
 
-    final success = await ref.read(authProvider.notifier).login(email, password);
+    final error = await ref.read(authProvider.notifier).login(email, password);
     if (!mounted) return;
 
     setState(() => _isLoading = false);
 
-    if (success) {
+    if (error == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Welcome back, ${ref.read(authProvider).displayName}!'),
@@ -117,34 +128,29 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
         context.go('/home');
       }
     } else {
-      _showError('Incorrect password or account not registered.');
+      _showError(error);
     }
   }
 
   Future<void> _handleRegister() async {
     if (!_registerFormKey.currentState!.validate()) return;
 
-    final name = _registerNameController.text;
-    final email = _registerEmailController.text;
-    final password = _registerPasswordController.text;
-    final confirmPassword = _registerConfirmPasswordController.text;
-
-    if (password != confirmPassword) {
-      _showError('Passwords do not match');
-      return;
-    }
+    final name = _registerNameController.text.trim();
+    final email = _registerEmailController.text.trim();
+    final password = _registerPasswordController.text.trim();
 
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
-    final success = await ref.read(authProvider.notifier).register(name, email, password);
+    final error =
+        await ref.read(authProvider.notifier).register(name, email, password);
     if (!mounted) return;
 
     setState(() => _isLoading = false);
 
-    if (success) {
+    if (error == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Account created successfully! Welcome, $name.'),
@@ -157,7 +163,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
         context.go('/home');
       }
     } else {
-      _showError('Registration failed. Ensure email ends with @gmail.com and password is >= 6 chars.');
+      _showError(error);
     }
   }
 
@@ -170,7 +176,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
 
     final email = _forgotEmailController.text.trim();
     final otp = await ref.read(authProvider.notifier).generateAndSendOtp(email);
-    
+
     if (!mounted) return;
     setState(() {
       _isLoading = false;
@@ -183,12 +189,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.primaryMid,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('[Simulated Email Server]', style: AppTypography.display(16, color: Colors.white)),
+        title: Text('[Simulated Email Server]',
+            style: AppTypography.display(16, color: Colors.white)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('To: $email', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white70)),
+            Text('To: $email',
+                style: const TextStyle(
+                    fontWeight: FontWeight.bold, color: Colors.white70)),
             const SizedBox(height: 8),
             Text(
               'Your NumiIT password verification OTP code is:\n',
@@ -196,7 +205,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
             ),
             Center(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 decoration: BoxDecoration(
                   color: AppColors.accent.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(10),
@@ -213,7 +223,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Copy & Close', style: TextStyle(color: AppColors.accent)),
+            child: const Text('Copy & Close',
+                style: TextStyle(color: AppColors.accent)),
           ),
         ],
       ),
@@ -225,7 +236,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
 
     final email = _forgotEmailController.text.trim();
     final otp = _otpController.text.trim();
-    final newPassword = _newPasswordController.text;
+    final newPassword = _newPasswordController.text.trim();
 
     final otpValid = ref.read(authProvider.notifier).verifyOtp(otp);
     if (!otpValid) {
@@ -238,31 +249,36 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
       _errorMessage = null;
     });
 
-    final success = await ref.read(authProvider.notifier).resetPassword(email, newPassword);
+    final error =
+        await ref.read(authProvider.notifier).resetPassword(email, newPassword);
     if (!mounted) return;
     setState(() => _isLoading = false);
 
-    if (success) {
+    if (error == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Password updated successfully! Log in with your new password.'),
+          content: Text('Password updated! Log in with your new password.'),
           backgroundColor: AppColors.successGreen,
         ),
       );
+      // Restore the tab to login (tab 0) and clear forgot-password fields
       setState(() {
         _mode = AuthFormMode.login;
+        _tabController.index = 0;
         _otpController.clear();
         _newPasswordController.clear();
         _loginEmailController.text = email;
         _loginPasswordController.clear();
+        _errorMessage = null;
       });
     } else {
-      _showError('Failed to reset password.');
+      _showError(error);
     }
   }
 
   Future<void> _handleGoogleSignIn() async {
-    final emailController = TextEditingController(text: 'researcher@gmail.com');
+    final emailController =
+        TextEditingController(text: 'researcher@gmail.com');
     final googleFormKey = GlobalKey<FormState>();
 
     final gmail = await showDialog<String>(
@@ -276,10 +292,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
               'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Google_%22G%22_logo.svg/24px-Google_%22G%22_logo.svg.png',
               height: 24,
               width: 24,
-              errorBuilder: (_, __, ___) => const Icon(Icons.g_mobiledata, color: Colors.blue, size: 28),
+              errorBuilder: (_, __, ___) =>
+                  const Icon(Icons.g_mobiledata, color: Colors.blue, size: 28),
             ),
             const SizedBox(width: 12),
-            Text('Sign in with Google', style: AppTypography.display(18, color: Colors.white)),
+            Text('Sign in with Google',
+                style: AppTypography.display(18, color: Colors.white)),
           ],
         ),
         content: Form(
@@ -289,26 +307,30 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Choose or enter Gmail account to continue to NumiIT:',
+                'Choose or enter a Gmail account to continue to NumiIT:',
                 style: AppTypography.body(13, color: Colors.white70),
               ),
               const SizedBox(height: 16),
               TextFormField(
                 controller: emailController,
                 style: const TextStyle(color: Colors.white),
+                keyboardType: TextInputType.emailAddress,
                 decoration: InputDecoration(
                   labelText: 'Gmail Address',
                   labelStyle: const TextStyle(color: Colors.white70),
                   filled: true,
                   fillColor: Colors.black12,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10)),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: const BorderSide(color: Colors.white24),
                   ),
                 ),
                 validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'Email is required';
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Email is required';
+                  }
                   if (!val.trim().toLowerCase().endsWith('@gmail.com')) {
                     return 'Must be a valid Gmail account (@gmail.com)';
                   }
@@ -321,7 +343,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
+            child:
+                const Text('Cancel', style: TextStyle(color: Colors.white54)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -339,12 +362,17 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
       ),
     );
 
+    if (!mounted) return;
+
     if (gmail != null && gmail.isNotEmpty) {
       setState(() => _isLoading = true);
-      final success = await ref.read(authProvider.notifier).loginWithGoogle(gmail);
+      final error =
+          await ref.read(authProvider.notifier).loginWithGoogle(gmail);
+
+      if (!mounted) return;
       setState(() => _isLoading = false);
 
-      if (success && mounted) {
+      if (error == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Signed in as $gmail via Google'),
@@ -356,6 +384,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
         } else {
           context.go('/home');
         }
+      } else {
+        _showError(error);
       }
     }
   }
@@ -365,17 +395,24 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.primaryDark : AppColors.surface,
+      backgroundColor:
+          isDark ? AppColors.primaryDark : AppColors.surface,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: isDark ? Colors.white : AppColors.textPrimary),
+          icon: Icon(Icons.arrow_back,
+              color: isDark ? Colors.white : AppColors.textPrimary),
           onPressed: () {
-            if (_mode == AuthFormMode.forgotSend || _mode == AuthFormMode.forgotVerify) {
+            if (_mode == AuthFormMode.forgotSend ||
+                _mode == AuthFormMode.forgotVerify) {
+              // Restore to the tab the user was on before entering forgot-password
               setState(() {
-                _mode = AuthFormMode.login;
-                _tabController.index = 0;
+                _mode = _tabBeforeForgot == 1
+                    ? AuthFormMode.register
+                    : AuthFormMode.login;
+                _tabController.index = _tabBeforeForgot;
+                _errorMessage = null;
               });
             } else if (context.canPop()) {
               context.pop();
@@ -392,10 +429,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
             constraints: const BoxConstraints(maxWidth: 420),
             padding: const EdgeInsets.all(28),
             decoration: BoxDecoration(
-              color: isDark ? AppColors.primaryMid.withValues(alpha: 0.8) : Colors.white,
+              color: isDark
+                  ? AppColors.primaryMid.withValues(alpha: 0.8)
+                  : Colors.white,
               borderRadius: BorderRadius.circular(24),
               border: Border.all(
-                color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+                color: isDark
+                    ? Colors.white10
+                    : Colors.black.withValues(alpha: 0.05),
               ),
               boxShadow: [
                 BoxShadow(
@@ -428,32 +469,34 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
                 Center(
                   child: Text(
                     'NumiIT Portal',
-                    style: AppTypography.display(24, color: isDark ? Colors.white : AppColors.textPrimary),
+                    style: AppTypography.display(24,
+                        color: isDark
+                            ? Colors.white
+                            : AppColors.textPrimary),
                   ),
                 ),
                 Center(
                   child: Text(
-                    _mode == AuthFormMode.forgotSend || _mode == AuthFormMode.forgotVerify
+                    _mode == AuthFormMode.forgotSend ||
+                            _mode == AuthFormMode.forgotVerify
                         ? 'Password Recovery'
                         : 'Secure Numismatics Authentication',
-                    style: AppTypography.body(12, color: AppColors.textSecondary),
+                    style: AppTypography.body(12,
+                        color: AppColors.textSecondary),
                   ),
                 ),
                 const SizedBox(height: 24),
 
                 // Conditional Tab Bar or Breadcrumb
-                if (_mode == AuthFormMode.login || _mode == AuthFormMode.register)
+                if (_mode == AuthFormMode.login ||
+                    _mode == AuthFormMode.register)
                   TabBar(
                     controller: _tabController,
-                    onTap: (_) => setState(() {
-                      _errorMessage = null;
-                      _mode = _tabController.index == 0
-                          ? AuthFormMode.login
-                          : AuthFormMode.register;
-                    }),
                     indicatorColor: AppColors.accent,
                     labelColor: AppColors.accent,
-                    unselectedLabelColor: isDark ? Colors.white54 : AppColors.textSecondary,
+                    unselectedLabelColor: isDark
+                        ? Colors.white54
+                        : AppColors.textSecondary,
                     tabs: const [
                       Tab(text: 'Log In'),
                       Tab(text: 'Create Account'),
@@ -461,7 +504,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
                   )
                 else
                   Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+                    padding: const EdgeInsets.symmetric(
+                        vertical: 8, horizontal: 16),
                     decoration: BoxDecoration(
                       color: AppColors.accent.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
@@ -469,11 +513,16 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.lock_reset, size: 18, color: AppColors.accent),
+                        const Icon(Icons.lock_reset,
+                            size: 18, color: AppColors.accent),
                         const SizedBox(width: 8),
                         Text(
-                          _mode == AuthFormMode.forgotSend ? 'Enter your Email' : 'Verify simulated OTP',
-                          style: AppTypography.body(12, color: AppColors.accent, weight: FontWeight.bold),
+                          _mode == AuthFormMode.forgotSend
+                              ? 'Enter your Email'
+                              : 'Verify simulated OTP',
+                          style: AppTypography.body(12,
+                              color: AppColors.accent,
+                              weight: FontWeight.bold),
                         ),
                       ],
                     ),
@@ -486,18 +535,36 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
                     decoration: BoxDecoration(
                       color: Colors.red.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
+                      border: Border.all(
+                          color: Colors.red.withValues(alpha: 0.3)),
                     ),
-                    child: Text(
-                      _errorMessage!,
-                      style: AppTypography.body(12, color: Colors.redAccent),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.error_outline,
+                            color: Colors.redAccent, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _errorMessage!,
+                            style:
+                                AppTypography.body(12, color: Colors.redAccent),
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: _clearError,
+                          child: const Icon(Icons.close,
+                              color: Colors.redAccent, size: 16),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 16),
                 ],
 
                 // Conditional Form Bodies
-                if (_mode == AuthFormMode.login || _mode == AuthFormMode.register)
+                if (_mode == AuthFormMode.login ||
+                    _mode == AuthFormMode.register)
                   IndexedStack(
                     index: _tabController.index,
                     children: [
@@ -508,16 +575,28 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
                 else
                   _buildFormContent(),
 
-                if (_mode == AuthFormMode.login || _mode == AuthFormMode.register) ...[
+                if (_mode == AuthFormMode.login ||
+                    _mode == AuthFormMode.register) ...[
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      const Expanded(child: Divider(color: Colors.white10)),
+                      Expanded(
+                          child: Divider(
+                              color: isDark
+                                  ? Colors.white10
+                                  : Colors.black12)),
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Text('OR', style: AppTypography.body(11, color: AppColors.textSecondary)),
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text('OR',
+                            style: AppTypography.body(11,
+                                color: AppColors.textSecondary)),
                       ),
-                      const Expanded(child: Divider(color: Colors.white10)),
+                      Expanded(
+                          child: Divider(
+                              color: isDark
+                                  ? Colors.white10
+                                  : Colors.black12)),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -525,7 +604,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
                   // Google sign-in button
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      padding:
+                          const EdgeInsets.symmetric(vertical: 14),
                       side: BorderSide(
                         color: isDark ? Colors.white24 : Colors.black12,
                       ),
@@ -537,11 +617,17 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
                       'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Google_%22G%22_logo.svg/24px-Google_%22G%22_logo.svg.png',
                       height: 20,
                       width: 20,
-                      errorBuilder: (_, __, ___) => const Icon(Icons.g_mobiledata, color: Colors.blue),
+                      errorBuilder: (_, __, ___) =>
+                          const Icon(Icons.g_mobiledata,
+                              color: Colors.blue),
                     ),
                     label: Text(
                       'Continue with Google',
-                      style: AppTypography.body(14, color: isDark ? Colors.white : AppColors.textPrimary, weight: FontWeight.w600),
+                      style: AppTypography.body(14,
+                          color: isDark
+                              ? Colors.white
+                              : AppColors.textPrimary,
+                          weight: FontWeight.w600),
                     ),
                     onPressed: _isLoading ? null : _handleGoogleSignIn,
                   ),
@@ -576,12 +662,18 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
         children: [
           TextFormField(
             controller: _loginEmailController,
-            style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
-            decoration: _inputDecoration('Gmail Address', Icons.email_outlined),
+            style: TextStyle(
+                color: isDark ? Colors.white : AppColors.textPrimary),
+            keyboardType: TextInputType.emailAddress,
+            decoration:
+                _inputDecoration('Email Address', Icons.email_outlined),
             validator: (val) {
-              if (val == null || val.trim().isEmpty) return 'Email is required';
-              if (!val.trim().toLowerCase().endsWith('@gmail.com')) {
-                return 'Must end with @gmail.com';
+              if (val == null || val.trim().isEmpty) {
+                return 'Email is required';
+              }
+              final email = val.trim().toLowerCase();
+              if (!email.contains('@') || !email.contains('.')) {
+                return 'Enter a valid email address';
               }
               return null;
             },
@@ -590,19 +682,28 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
           TextFormField(
             controller: _loginPasswordController,
             obscureText: _obscureLoginPassword,
-            style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
-            decoration: _inputDecoration('Password', Icons.lock_outline).copyWith(
+            style: TextStyle(
+                color: isDark ? Colors.white : AppColors.textPrimary),
+            decoration:
+                _inputDecoration('Password', Icons.lock_outline).copyWith(
               suffixIcon: IconButton(
                 icon: Icon(
-                  _obscureLoginPassword ? Icons.visibility_off : Icons.visibility,
+                  _obscureLoginPassword
+                      ? Icons.visibility_off
+                      : Icons.visibility,
                   color: AppColors.textSecondary,
                 ),
-                onPressed: () => setState(() => _obscureLoginPassword = !_obscureLoginPassword),
+                onPressed: () => setState(
+                    () => _obscureLoginPassword = !_obscureLoginPassword),
               ),
             ),
             validator: (val) {
-              if (val == null || val.isEmpty) return 'Password is required';
-              if (val.length < 6) return 'Password must be at least 6 characters';
+              if (val == null || val.trim().isEmpty) {
+                return 'Password is required';
+              }
+              if (val.trim().length < 6) {
+                return 'Password must be at least 6 characters';
+              }
               return null;
             },
           ),
@@ -610,15 +711,19 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
             alignment: Alignment.centerRight,
             child: TextButton(
               onPressed: () {
+                // Remember which tab we're on before switching to forgot-password flow
+                _tabBeforeForgot = _tabController.index;
                 setState(() {
                   _mode = AuthFormMode.forgotSend;
                   _errorMessage = null;
                   if (_loginEmailController.text.isNotEmpty) {
-                    _forgotEmailController.text = _loginEmailController.text;
+                    _forgotEmailController.text =
+                        _loginEmailController.text;
                   }
                 });
               },
-              child: const Text('Forgot Password?', style: TextStyle(color: AppColors.accent)),
+              child: const Text('Forgot Password?',
+                  style: TextStyle(color: AppColors.accent)),
             ),
           ),
           const SizedBox(height: 16),
@@ -627,7 +732,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
               backgroundColor: AppColors.accent,
               foregroundColor: AppColors.primaryDark,
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
               elevation: 0,
             ),
             onPressed: _isLoading ? null : _handleLogin,
@@ -635,16 +741,23 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
                 ? const SizedBox(
                     height: 20,
                     width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primaryDark),
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.primaryDark),
                   )
-                : Text('Log In', style: AppTypography.body(15, weight: FontWeight.bold)),
+                : Text('Log In',
+                    style:
+                        AppTypography.body(15, weight: FontWeight.bold)),
           ),
           const SizedBox(height: 12),
           TextButton(
             onPressed: () {
               context.go('/home');
             },
-            child: const Text('Continue as Guest', style: TextStyle(color: AppColors.accent, fontWeight: FontWeight.bold)),
+            child: const Text('Continue as Guest',
+                style: TextStyle(
+                    color: AppColors.accent,
+                    fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -661,19 +774,30 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
         children: [
           TextFormField(
             controller: _registerNameController,
-            style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
-            decoration: _inputDecoration('Full Name', Icons.person_outline),
-            validator: (val) => (val == null || val.trim().isEmpty) ? 'Name is required' : null,
+            style: TextStyle(
+                color: isDark ? Colors.white : AppColors.textPrimary),
+            decoration:
+                _inputDecoration('Full Name', Icons.person_outline),
+            validator: (val) =>
+                (val == null || val.trim().isEmpty)
+                    ? 'Name is required'
+                    : null,
           ),
           const SizedBox(height: 16),
           TextFormField(
             controller: _registerEmailController,
-            style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
-            decoration: _inputDecoration('Gmail Address', Icons.email_outlined),
+            style: TextStyle(
+                color: isDark ? Colors.white : AppColors.textPrimary),
+            keyboardType: TextInputType.emailAddress,
+            decoration:
+                _inputDecoration('Email Address', Icons.email_outlined),
             validator: (val) {
-              if (val == null || val.trim().isEmpty) return 'Email is required';
-              if (!val.trim().toLowerCase().endsWith('@gmail.com')) {
-                return 'Must end with @gmail.com';
+              if (val == null || val.trim().isEmpty) {
+                return 'Email is required';
+              }
+              final email = val.trim().toLowerCase();
+              if (!email.contains('@') || !email.contains('.')) {
+                return 'Enter a valid email address';
               }
               return null;
             },
@@ -682,19 +806,29 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
           TextFormField(
             controller: _registerPasswordController,
             obscureText: _obscureRegisterPassword,
-            style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
-            decoration: _inputDecoration('Password (min 6 chars)', Icons.lock_outline).copyWith(
+            style: TextStyle(
+                color: isDark ? Colors.white : AppColors.textPrimary),
+            decoration: _inputDecoration(
+                    'Password (min 6 chars)', Icons.lock_outline)
+                .copyWith(
               suffixIcon: IconButton(
                 icon: Icon(
-                  _obscureRegisterPassword ? Icons.visibility_off : Icons.visibility,
+                  _obscureRegisterPassword
+                      ? Icons.visibility_off
+                      : Icons.visibility,
                   color: AppColors.textSecondary,
                 ),
-                onPressed: () => setState(() => _obscureRegisterPassword = !_obscureRegisterPassword),
+                onPressed: () => setState(() =>
+                    _obscureRegisterPassword = !_obscureRegisterPassword),
               ),
             ),
             validator: (val) {
-              if (val == null || val.isEmpty) return 'Password is required';
-              if (val.length < 6) return 'Password must be at least 6 characters';
+              if (val == null || val.trim().isEmpty) {
+                return 'Password is required';
+              }
+              if (val.trim().length < 6) {
+                return 'Password must be at least 6 characters';
+              }
               return null;
             },
           ),
@@ -702,19 +836,30 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
           TextFormField(
             controller: _registerConfirmPasswordController,
             obscureText: _obscureRegisterConfirmPassword,
-            style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
-            decoration: _inputDecoration('Confirm Password', Icons.lock_outline).copyWith(
+            style: TextStyle(
+                color: isDark ? Colors.white : AppColors.textPrimary),
+            decoration:
+                _inputDecoration('Confirm Password', Icons.lock_outline)
+                    .copyWith(
               suffixIcon: IconButton(
                 icon: Icon(
-                  _obscureRegisterConfirmPassword ? Icons.visibility_off : Icons.visibility,
+                  _obscureRegisterConfirmPassword
+                      ? Icons.visibility_off
+                      : Icons.visibility,
                   color: AppColors.textSecondary,
                 ),
-                onPressed: () => setState(() => _obscureRegisterConfirmPassword = !_obscureRegisterConfirmPassword),
+                onPressed: () => setState(() =>
+                    _obscureRegisterConfirmPassword =
+                        !_obscureRegisterConfirmPassword),
               ),
             ),
             validator: (val) {
-              if (val == null || val.isEmpty) return 'Please confirm your password';
-              if (val != _registerPasswordController.text) return 'Passwords do not match';
+              if (val == null || val.trim().isEmpty) {
+                return 'Please confirm your password';
+              }
+              if (val.trim() != _registerPasswordController.text.trim()) {
+                return 'Passwords do not match';
+              }
               return null;
             },
           ),
@@ -724,7 +869,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
               backgroundColor: AppColors.accent,
               foregroundColor: AppColors.primaryDark,
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
               elevation: 0,
             ),
             onPressed: _isLoading ? null : _handleRegister,
@@ -732,9 +878,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
                 ? const SizedBox(
                     height: 20,
                     width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primaryDark),
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.primaryDark),
                   )
-                : Text('Create Account', style: AppTypography.body(15, weight: FontWeight.bold)),
+                : Text('Create Account',
+                    style:
+                        AppTypography.body(15, weight: FontWeight.bold)),
           ),
         ],
       ),
@@ -750,18 +900,27 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
         children: [
           const SizedBox(height: 12),
           Text(
-            'We will generate and display a password reset verification code (OTP) for your Gmail address.',
-            style: AppTypography.body(13, color: isDark ? Colors.white70 : AppColors.textPrimary),
+            'We will generate and display a password reset verification code (OTP) for your email address.',
+            style: AppTypography.body(13,
+                color: isDark
+                    ? Colors.white70
+                    : AppColors.textPrimary),
           ),
           const SizedBox(height: 24),
           TextFormField(
             controller: _forgotEmailController,
-            style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
-            decoration: _inputDecoration('Your Gmail Address', Icons.email_outlined),
+            style: TextStyle(
+                color: isDark ? Colors.white : AppColors.textPrimary),
+            keyboardType: TextInputType.emailAddress,
+            decoration: _inputDecoration(
+                'Your Email Address', Icons.email_outlined),
             validator: (val) {
-              if (val == null || val.trim().isEmpty) return 'Email is required';
-              if (!val.trim().toLowerCase().endsWith('@gmail.com')) {
-                return 'Must end with @gmail.com';
+              if (val == null || val.trim().isEmpty) {
+                return 'Email is required';
+              }
+              final email = val.trim().toLowerCase();
+              if (!email.contains('@') || !email.contains('.')) {
+                return 'Enter a valid email address';
               }
               return null;
             },
@@ -772,7 +931,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
               backgroundColor: AppColors.accent,
               foregroundColor: AppColors.primaryDark,
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
               elevation: 0,
             ),
             onPressed: _isLoading ? null : _handleSendOtp,
@@ -780,19 +940,27 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
                 ? const SizedBox(
                     height: 20,
                     width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primaryDark),
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.primaryDark),
                   )
-                : Text('Send OTP', style: AppTypography.body(15, weight: FontWeight.bold)),
+                : Text('Send OTP',
+                    style:
+                        AppTypography.body(15, weight: FontWeight.bold)),
           ),
           const SizedBox(height: 12),
           TextButton(
             onPressed: () {
               setState(() {
-                _mode = AuthFormMode.login;
+                _mode = _tabBeforeForgot == 1
+                    ? AuthFormMode.register
+                    : AuthFormMode.login;
+                _tabController.index = _tabBeforeForgot;
                 _errorMessage = null;
               });
             },
-            child: const Text('Back to Login', style: TextStyle(color: Colors.grey)),
+            child: const Text('Back to Login',
+                style: TextStyle(color: Colors.grey)),
           ),
         ],
       ),
@@ -809,11 +977,18 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
           TextFormField(
             controller: _otpController,
             keyboardType: TextInputType.number,
-            style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
-            decoration: _inputDecoration('6-Digit Verification Code (OTP)', Icons.onetwothree_outlined),
+            style: TextStyle(
+                color: isDark ? Colors.white : AppColors.textPrimary),
+            decoration: _inputDecoration(
+                '6-Digit Verification Code (OTP)',
+                Icons.onetwothree_outlined),
             validator: (val) {
-              if (val == null || val.trim().isEmpty) return 'OTP code is required';
-              if (val.trim().length != 6) return 'OTP code must be 6 digits';
+              if (val == null || val.trim().isEmpty) {
+                return 'OTP code is required';
+              }
+              if (val.trim().length != 6) {
+                return 'OTP code must be 6 digits';
+              }
               return null;
             },
           ),
@@ -821,19 +996,29 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
           TextFormField(
             controller: _newPasswordController,
             obscureText: _obscureNewPassword,
-            style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
-            decoration: _inputDecoration('New Password (min 6 chars)', Icons.lock_outline).copyWith(
+            style: TextStyle(
+                color: isDark ? Colors.white : AppColors.textPrimary),
+            decoration: _inputDecoration(
+                    'New Password (min 6 chars)', Icons.lock_outline)
+                .copyWith(
               suffixIcon: IconButton(
                 icon: Icon(
-                  _obscureNewPassword ? Icons.visibility_off : Icons.visibility,
+                  _obscureNewPassword
+                      ? Icons.visibility_off
+                      : Icons.visibility,
                   color: AppColors.textSecondary,
                 ),
-                onPressed: () => setState(() => _obscureNewPassword = !_obscureNewPassword),
+                onPressed: () => setState(
+                    () => _obscureNewPassword = !_obscureNewPassword),
               ),
             ),
             validator: (val) {
-              if (val == null || val.isEmpty) return 'Password is required';
-              if (val.length < 6) return 'Password must be at least 6 characters';
+              if (val == null || val.trim().isEmpty) {
+                return 'Password is required';
+              }
+              if (val.trim().length < 6) {
+                return 'Password must be at least 6 characters';
+              }
               return null;
             },
           ),
@@ -843,7 +1028,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
               backgroundColor: AppColors.accent,
               foregroundColor: AppColors.primaryDark,
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
               elevation: 0,
             ),
             onPressed: _isLoading ? null : _handleVerifyAndReset,
@@ -851,9 +1037,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
                 ? const SizedBox(
                     height: 20,
                     width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primaryDark),
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.primaryDark),
                   )
-                : Text('Verify & Reset Password', style: AppTypography.body(15, weight: FontWeight.bold)),
+                : Text('Verify & Reset Password',
+                    style:
+                        AppTypography.body(15, weight: FontWeight.bold)),
           ),
           const SizedBox(height: 12),
           TextButton(
@@ -863,7 +1053,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
                 _errorMessage = null;
               });
             },
-            child: const Text('Resend Verification Code', style: TextStyle(color: AppColors.accent)),
+            child: const Text('Resend Verification Code',
+                style: TextStyle(color: AppColors.accent)),
           ),
         ],
       ),
@@ -874,26 +1065,39 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return InputDecoration(
       labelText: label,
-      labelStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+      labelStyle:
+          const TextStyle(color: AppColors.textSecondary, fontSize: 13),
       prefixIcon: Icon(prefixIcon, color: AppColors.accent, size: 20),
       filled: true,
-      fillColor: isDark ? Colors.black12 : Colors.black.withValues(alpha: 0.02),
-      contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+      fillColor:
+          isDark ? Colors.black12 : Colors.black.withValues(alpha: 0.02),
+      contentPadding:
+          const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: isDark ? Colors.white12 : Colors.black12),
+        borderSide: BorderSide(
+            color: isDark ? Colors.white12 : Colors.black12),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.05)),
+        borderSide: BorderSide(
+            color: isDark
+                ? Colors.white12
+                : Colors.black.withValues(alpha: 0.05)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.accent, width: 1.5),
+        borderSide:
+            const BorderSide(color: AppColors.accent, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: Colors.redAccent),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide:
+            const BorderSide(color: Colors.redAccent, width: 1.5),
       ),
     );
   }

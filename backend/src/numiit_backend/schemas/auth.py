@@ -19,3 +19,8 @@ class RegisterRequest(BaseModel):
     name: str
     email: EmailStr
     password: str
+
+
+class ResetPasswordRequest(BaseModel):
+    email: EmailStr
+    new_password: str

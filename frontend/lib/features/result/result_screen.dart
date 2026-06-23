@@ -15,6 +15,7 @@ import '../../shared/widgets/ghost_button.dart';
 import '../../shared/widgets/app_drawer.dart';
 import 'fullscreen_image.dart';
 import 'widgets/details_tab.dart';
+import 'widgets/script_identification_view.dart';
 import 'widgets/translation_tab.dart';
 import 'widgets/transliteration_tab.dart';
 
@@ -79,12 +80,17 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
   void _copyAll() {
     final region = _region;
     if (region == null) return;
-    final text = 'Script: ${region.scriptName}\n'
-        'Original: ${region.originalText}\n'
-        'Transliteration: ${region.transliteration}\n'
-        'Translation: ${region.translation}\n'
-        'Dynasty: ${region.dynastyContext}\n'
-        'Confidence: ${(region.confidence * 100).round()}%';
+    final isScriptScan = _scan?.scanMode == 'character';
+    final text = isScriptScan
+        ? 'Detected script: ${_scan!.primaryScript}\n'
+            'Recognized signs: ${_scan!.regions.map((r) => r.transliteration).join(' ')}\n'
+            'Confidence: ${(_scan!.primaryConfidence * 100).round()}%'
+        : 'Script: ${region.scriptName}\n'
+            'Original: ${region.originalText}\n'
+            'Transliteration: ${region.transliteration}\n'
+            'Translation: ${region.translation}\n'
+            'Dynasty: ${region.dynastyContext}\n'
+            'Confidence: ${(region.confidence * 100).round()}%';
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Copied all region details to clipboard')),
@@ -133,7 +139,8 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                 backgroundColor: AppColors.accent,
                 foregroundColor: AppColors.primaryDark,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
                 elevation: 0,
               ),
               onPressed: () async {
@@ -145,7 +152,8 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                 }
                 if (ctx.mounted) Navigator.pop(ctx);
               },
-              child: const Text('Save Notes', style: TextStyle(fontWeight: FontWeight.bold)),
+              child: const Text('Save Notes',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
             ),
           ],
         ),
@@ -162,7 +170,9 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         padding: const EdgeInsets.all(2),
         decoration: BoxDecoration(
-          color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.04),
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.06)
+              : Colors.black.withValues(alpha: 0.04),
           borderRadius: BorderRadius.circular(8),
         ),
         child: SingleChildScrollView(
@@ -175,7 +185,8 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                 onTap: () => setState(() => _regionIndex = i),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                   decoration: BoxDecoration(
                     color: isSelected ? AppColors.accent : Colors.transparent,
                     borderRadius: BorderRadius.circular(6),
@@ -207,6 +218,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
 
     final scan = _scan!;
     final region = _region;
+    final isScriptScan = scan.scanMode == 'character';
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final screenHeight = MediaQuery.sizeOf(context).height;
     final imageHeight = screenHeight < 700 ? 140.0 : 180.0;
@@ -214,9 +226,10 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        drawer: AppNavigationDrawer(),
+        drawer: const AppNavigationDrawer(),
         appBar: AppBar(
-          title: const Text('Translation Result'),
+          title: Text(
+              isScriptScan ? 'Script Identification' : 'Translation Result'),
           leading: Builder(
             builder: (context) => IconButton(
               icon: const Icon(Icons.menu),
@@ -263,7 +276,8 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     GestureDetector(
-                      onTap: () => openFullscreenImage(context, scan.imageLocalPath),
+                      onTap: () =>
+                          openFullscreenImage(context, scan.imageLocalPath),
                       child: Stack(
                         children: [
                           ScanImage(
@@ -275,34 +289,42 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                           Positioned(
                             top: 12,
                             right: 12,
-                            child: ConfidenceBadge(confidence: scan.primaryConfidence),
+                            child: ConfidenceBadge(
+                                confidence: scan.primaryConfidence),
                           ),
                         ],
                       ),
                     ),
-                    _buildRegionSelector(scan),
-                    TabBar(
-                      labelColor: Theme.of(context).colorScheme.onSurface,
-                      unselectedLabelColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-                      tabs: const [
-                        Tab(text: 'Translation'),
-                        Tab(text: 'Transliteration'),
-                        Tab(text: 'Details'),
-                      ],
-                    ),
+                    if (!isScriptScan) ...[
+                      _buildRegionSelector(scan),
+                      TabBar(
+                        labelColor: Theme.of(context).colorScheme.onSurface,
+                        unselectedLabelColor: Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withValues(alpha: 0.5),
+                        tabs: const [
+                          Tab(text: 'Translation'),
+                          Tab(text: 'Transliteration'),
+                          Tab(text: 'Details'),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
               Expanded(
-                child: region == null
-                    ? const Center(child: Text('No regions'))
-                    : TabBarView(
-                        children: [
-                          TranslationTab(region: region),
-                          TransliterationTab(region: region),
-                          DetailsTab(scan: scan),
-                        ],
-                      ),
+                child: isScriptScan
+                    ? ScriptIdentificationView(scan: scan)
+                    : region == null
+                        ? const Center(child: Text('No regions'))
+                        : TabBarView(
+                            children: [
+                              TranslationTab(region: region),
+                              TransliterationTab(region: region),
+                              DetailsTab(scan: scan),
+                            ],
+                          ),
               ),
             ],
           ),
@@ -314,7 +336,9 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
               color: isDark ? AppColors.primaryDark : Colors.white,
               border: Border(
                 top: BorderSide(
-                  color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+                  color: isDark
+                      ? Colors.white10
+                      : Colors.black.withValues(alpha: 0.05),
                 ),
               ),
             ),

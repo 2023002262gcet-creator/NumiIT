@@ -22,7 +22,7 @@ class AppNavigationDrawer extends ConsumerWidget {
           // Drawer Header
           UserAccountsDrawerHeader(
             decoration: BoxDecoration(
-              color: isDark ? AppColors.primaryMid : AppColors.accent.withOpacity(0.12),
+              color: isDark ? AppColors.primaryMid : AppColors.accent.withValues(alpha: 0.12),
             ),
             currentAccountPicture: CircleAvatar(
               backgroundColor: auth.isAuthenticated ? AppColors.accent : Colors.grey.shade400,

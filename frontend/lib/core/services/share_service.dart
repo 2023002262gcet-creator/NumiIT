@@ -39,9 +39,10 @@ Scanned: ${scan.scannedAt.toIso8601String()}
         _escape(s.notes ?? ''),
       ].join(','));
     }
-    await Share.shareXFiles(
-      [],
-      text: buffer.toString(),
+    // Use Share.share (text) — shareXFiles with an empty list silently fails
+    // on many Android share targets.
+    await Share.share(
+      buffer.toString(),
       subject: 'NumiIT Export CSV',
     );
   }

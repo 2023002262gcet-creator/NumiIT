@@ -3,7 +3,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/scan_provider.dart';
 
 /// Bottom sheet shown after the user captures or picks an image.
-/// Asks whether to run coin era recognition or Brahmi character recognition.
+/// Asks whether to inspect a coin inscription or identify Brahmi characters.
 class ScanModeSheet extends StatelessWidget {
   const ScanModeSheet({super.key});
 
@@ -72,9 +72,10 @@ class ScanModeSheet extends StatelessWidget {
           const SizedBox(height: 24),
           _ModeCard(
             icon: '🪙',
-            title: 'Recognize Coin',
-            subtitle: 'Identify the coin\'s era, dynasty & ruling king\nwith negative confidence for all known eras.',
-            badge: 'AI POWERED',
+            title: 'Read Coin Inscription',
+            subtitle:
+                'Detect Brahmi signs visible on the coin\nand show their reading order.',
+            badge: 'INSCRIPTION',
             badgeColor: const Color(0xFFD4AF37),
             onTap: () => Navigator.pop(context, ScanMode.coin),
             isDark: isDark,
@@ -83,9 +84,10 @@ class ScanModeSheet extends StatelessWidget {
           const SizedBox(height: 12),
           _ModeCard(
             icon: '🔤',
-            title: 'Recognize Characters',
-            subtitle: 'Identify individual Brahmi characters\neven if handwritten or distorted.',
-            badge: 'OCR',
+            title: 'Identify Script',
+            subtitle:
+                'Check whether the image contains Brahmi\nand list the signs the model can read.',
+            badge: 'SCRIPT',
             badgeColor: const Color(0xFF4A90D9),
             onTap: () => Navigator.pop(context, ScanMode.character),
             isDark: isDark,
@@ -158,7 +160,8 @@ class _ModeCardState extends State<_ModeCard> {
           decoration: BoxDecoration(
             color: widget.isDark
                 ? Colors.white.withValues(alpha: widget.isPrimary ? 0.07 : 0.04)
-                : Colors.black.withValues(alpha: widget.isPrimary ? 0.04 : 0.02),
+                : Colors.black
+                    .withValues(alpha: widget.isPrimary ? 0.04 : 0.02),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: borderColor, width: 1.5),
           ),
@@ -171,17 +174,20 @@ class _ModeCardState extends State<_ModeCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 6,
                       children: [
                         Text(
                           widget.title,
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: widget.isDark ? Colors.white : Colors.black87,
+                            color:
+                                widget.isDark ? Colors.white : Colors.black87,
                           ),
                         ),
-                        const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 7, vertical: 2),
@@ -189,7 +195,8 @@ class _ModeCardState extends State<_ModeCard> {
                             color: widget.badgeColor.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
-                                color: widget.badgeColor.withValues(alpha: 0.5)),
+                                color:
+                                    widget.badgeColor.withValues(alpha: 0.5)),
                           ),
                           child: Text(
                             widget.badge,
@@ -217,8 +224,7 @@ class _ModeCardState extends State<_ModeCard> {
               ),
               Icon(
                 Icons.chevron_right_rounded,
-                color:
-                    widget.isDark ? Colors.white38 : Colors.black26,
+                color: widget.isDark ? Colors.white38 : Colors.black26,
               ),
             ],
           ),

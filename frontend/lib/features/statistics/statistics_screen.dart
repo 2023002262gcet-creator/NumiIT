@@ -461,10 +461,10 @@ class StatisticsScreen extends ConsumerWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05),
+          color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
         ),
       ),
-      color: isDark ? AppColors.primaryMid.withOpacity(0.4) : Colors.white,
+      color: isDark ? AppColors.primaryMid.withValues(alpha: 0.4) : Colors.white,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
         child: Row(
@@ -472,7 +472,7 @@ class StatisticsScreen extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: color.withOpacity(0.12),
+                color: color.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(icon, color: color, size: 24),
@@ -513,10 +513,10 @@ class StatisticsScreen extends ConsumerWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05),
+          color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
         ),
       ),
-      color: isDark ? AppColors.primaryMid.withOpacity(0.4) : Colors.white,
+      color: isDark ? AppColors.primaryMid.withValues(alpha: 0.4) : Colors.white,
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(

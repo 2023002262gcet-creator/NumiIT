@@ -33,7 +33,7 @@ class DetectionScreen extends ConsumerStatefulWidget {
 
 class _DetectionScreenState extends ConsumerState<DetectionScreen> {
   String? _activePath;
-  int _queueIndex = 0;
+  final int _queueIndex = 0;
   bool _started = false;
 
   List<String> get _paths {
@@ -55,7 +55,8 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
     if (_started || _activePath == null) return;
     _started = true;
     ref.read(scanProcessingProvider.notifier).reset();
-    final modeEnum = widget.scanMode == 'character' ? ScanMode.character : ScanMode.coin;
+    final modeEnum =
+        widget.scanMode == 'character' ? ScanMode.character : ScanMode.coin;
     final scan = await ref
         .read(scanProcessingProvider.notifier)
         .processImage(_activePath!, mode: modeEnum);
@@ -79,8 +80,12 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
             'Low confidence detected. Results may be inaccurate. Proceed or retake?',
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Retake')),
-            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Proceed')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Retake')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Proceed')),
           ],
         ),
       );
@@ -101,10 +106,85 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
     }
   }
 
+  Widget _buildScriptSummary(ScanProcessingState processing) {
+    final readableRegions =
+        processing.regions.where((region) => region.glyphCount > 0).toList();
+    final primary = readableRegions.isEmpty
+        ? null
+        : readableRegions.reduce(
+            (a, b) => a.confidence >= b.confidence ? a : b,
+          );
+    final confidence = primary?.confidence ?? 0.0;
+    final confidenceColor = confidence >= 0.8
+        ? AppColors.successGreen
+        : confidence >= 0.6
+            ? AppColors.warningOrange
+            : Colors.red.shade600;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.brahmiBlue.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: AppColors.brahmiBlue.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Icon(
+              Icons.translate_rounded,
+              color: AppColors.brahmiBlue,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  primary == null
+                      ? 'No script confidently detected'
+                      : '${primary.scriptName} detected',
+                  style: AppTypography.body(15, weight: FontWeight.bold),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  readableRegions.isEmpty
+                      ? 'Try a sharper close-up of the inscription.'
+                      : '${readableRegions.length} readable ${readableRegions.length == 1 ? 'sign' : 'signs'} found',
+                  style: AppTypography.body(
+                    12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            '${(confidence * 100).round()}%',
+            style: AppTypography.body(
+              14,
+              color: confidenceColor,
+              weight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final processing = ref.watch(scanProcessingProvider);
     final paths = _paths;
+    final isScriptScan = widget.scanMode == 'character';
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -113,7 +193,8 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
-        title: const Text('Analyzing Inscription'),
+        title:
+            Text(isScriptScan ? 'Identifying Script' : 'Analyzing Inscription'),
       ),
       body: _activePath == null
           ? const Center(child: Text('No image provided'))
@@ -124,8 +205,9 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
                 children: [
                   if (paths.length > 1)
                     Text(
-                      'Batch ${ _queueIndex + 1} of ${paths.length}',
-                      style: AppTypography.body(12, color: AppColors.textSecondary),
+                      'Batch ${_queueIndex + 1} of ${paths.length}',
+                      style: AppTypography.body(12,
+                          color: AppColors.textSecondary),
                     ),
                   BoundingBoxOverlay(
                     imagePath: _activePath!,
@@ -137,12 +219,15 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
                     isComplete: processing.isComplete,
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  ...processing.regions.asMap().entries.map(
-                        (e) => DetectionCard(
-                          region: e.value,
-                          delayMs: e.key * 80,
+                  if (isScriptScan && processing.isComplete)
+                    _buildScriptSummary(processing)
+                  else
+                    ...processing.regions.asMap().entries.map(
+                          (e) => DetectionCard(
+                            region: e.value,
+                            delayMs: e.key * 80,
+                          ),
                         ),
-                      ),
                   if (processing.eraScores.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.md),
                     EraConfidencePanel(eraScores: processing.eraScores),
@@ -152,13 +237,16 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
                         'Analysis complete in ${processing.inferenceSeconds!.toStringAsFixed(1)}s',
-                        style: AppTypography.body(12, color: AppColors.textSecondary),
+                        style: AppTypography.body(12,
+                            color: AppColors.textSecondary),
                         textAlign: TextAlign.center,
                       ),
                     ),
                   const SizedBox(height: AppSpacing.lg),
                   GoldButton(
-                    label: 'Translate All Regions →',
+                    label: isScriptScan
+                        ? 'View Script Result'
+                        : 'Translate All Regions →',
                     onTap: processing.isComplete ? _translate : null,
                   ),
                   const SizedBox(height: AppSpacing.sm),

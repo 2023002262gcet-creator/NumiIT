@@ -19,8 +19,7 @@ dependencies = [
   "passlib[bcrypt]>=1.7,<2",
   "psycopg[binary]>=3.2,<4",
   "email-validator>=2.0,<3",
-  # ML inference dependencies – install separately if needed:
-  # pip install ultralytics torch torchvision Pillow numpy
+  "ultralytics>=8.3,<9",
   "Pillow>=10.0,<12",
   "numpy>=1.24,<3",
 ]

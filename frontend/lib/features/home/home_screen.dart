@@ -93,7 +93,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       radius: 20,
                       backgroundColor: auth.isAuthenticated 
                           ? AppColors.accent 
-                          : AppColors.accent.withOpacity(0.3),
+                          : AppColors.accent.withValues(alpha: 0.3),
                       child: Text(
                         auth.isAuthenticated && auth.displayName?.isNotEmpty == true
                             ? auth.displayName![0].toUpperCase()
@@ -159,13 +159,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
-            color: AppColors.accent.withOpacity(0.3),
+            color: AppColors.accent.withValues(alpha: 0.3),
             width: 2,
           ),
         ),
         color: isDark 
-            ? AppColors.primaryMid.withOpacity(0.5)
-            : AppColors.accent.withOpacity(0.08),
+            ? AppColors.primaryMid.withValues(alpha: 0.5)
+            : AppColors.accent.withValues(alpha: 0.08),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(

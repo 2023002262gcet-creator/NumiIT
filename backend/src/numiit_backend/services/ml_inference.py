@@ -3,7 +3,7 @@ ml_inference.py – NumiIT YOLO model inference service.
 
 Loads the two trained segmentation models at startup (singleton pattern)
 and exposes two public functions:
-  • infer_coin(image_path)       → coin era recognition
+  • infer_coin(image_path)       → coin inscription/sign recognition
   • infer_character(image_path)  → Brahmi character recognition
 
 Both return structured dicts compatible with the API schemas.
@@ -36,7 +36,7 @@ COIN_MODEL_PATH = (
 
 CHAR_MODEL_PATH = (
     _REPO_ROOT
-    / "runs"
+    / "runs_characters"
     / "segment"
     / "brahmi_character_handwritten_identification"
     / "handwritten_character"
@@ -233,6 +233,19 @@ BRAHMI_CHAR_MAP: dict[str, dict[str, str]] = {
     "ha": {"unicode": "𑀳", "iast": "ha", "meaning": "Consonant 'ha'"},
 }
 
+BRAHMI_SIGN_LABELS = frozenset(BRAHMI_CHAR_MAP) | {
+    "dra",
+    "jnah",
+    "jno",
+    "ksha",
+    "pu",
+    "ru",
+    "se",
+    "tra",
+    "vi",
+}
+NON_GLYPH_LABELS = {"background", "unknown"}
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Singleton model holder
@@ -250,6 +263,7 @@ class _ModelHolder:
     def _load_coin_model(self) -> Any:
         if self._coin_model is None:
             try:
+                _ensure_model_file(COIN_MODEL_PATH, "Coin")
                 from ultralytics import YOLO  # type: ignore[import-untyped]
                 logger.info("Loading coin recognition model from %s", COIN_MODEL_PATH)
                 self._coin_model = YOLO(str(COIN_MODEL_PATH))
@@ -263,6 +277,7 @@ class _ModelHolder:
     def _load_char_model(self) -> Any:
         if self._char_model is None:
             try:
+                _ensure_model_file(CHAR_MODEL_PATH, "Character")
                 from ultralytics import YOLO  # type: ignore[import-untyped]
                 logger.info("Loading character recognition model from %s", CHAR_MODEL_PATH)
                 self._char_model = YOLO(str(CHAR_MODEL_PATH))
@@ -295,6 +310,11 @@ class _ModelHolder:
 _holder = _ModelHolder()
 
 
+def _ensure_model_file(path: Path, label: str) -> None:
+    if not path.exists():
+        raise FileNotFoundError(f"{label} model weights not found: {path}")
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Helper utilities
 # ─────────────────────────────────────────────────────────────────────────────
@@ -302,6 +322,130 @@ _holder = _ModelHolder()
 def _normalize_class_name(raw: str) -> str:
     """Lowercase, strip spaces, replace spaces/dashes with underscores."""
     return raw.strip().lower().replace(" ", "_").replace("-", "_")
+
+
+def _display_label(raw: str) -> str:
+    return _normalize_class_name(raw).replace("_", " ")
+
+
+def _get_brahmi_char_info(class_name: str) -> dict[str, str]:
+    norm_name = _normalize_class_name(class_name)
+    if norm_name in BRAHMI_CHAR_MAP:
+        return BRAHMI_CHAR_MAP[norm_name]
+    label = _display_label(class_name)
+    return {
+        "unicode": label,
+        "iast": label,
+        "meaning": f"Brahmi sign '{label}'",
+    }
+
+
+def _looks_like_brahmi_sign_model(all_class_names: dict[int, str]) -> bool:
+    labels = {
+        _normalize_class_name(name)
+        for name in all_class_names.values()
+        if _normalize_class_name(name) not in NON_GLYPH_LABELS
+    }
+    if not labels:
+        return False
+    known_sign_count = len(labels & BRAHMI_SIGN_LABELS)
+    era_label_count = len(labels & set(ERA_CONTEXT))
+    return era_label_count == 0 and known_sign_count / len(labels) >= 0.6
+
+
+def _build_brahmi_coin_result(
+    raw_boxes: list[dict],
+    all_class_names: dict[int, str],
+) -> dict:
+    detections: list[dict] = []
+
+    for box in raw_boxes:
+        class_name = all_class_names.get(box["class_id"], f"char_{box['class_id']}")
+        norm_name = _normalize_class_name(class_name)
+        if norm_name in NON_GLYPH_LABELS:
+            continue
+
+        char_info = _get_brahmi_char_info(class_name)
+        bbox = {
+            "left": box["left"],
+            "top": box["top"],
+            "width": box["width"],
+            "height": box["height"],
+        }
+        detections.append({
+            "char": class_name,
+            "unicode": char_info["unicode"],
+            "iast": char_info["iast"],
+            "meaning": char_info["meaning"],
+            "confidence": round(box["conf"], 4),
+            "boundingBox": bbox,
+        })
+
+    detections.sort(key=lambda c: (c["boundingBox"]["top"], c["boundingBox"]["left"]))
+
+    if not detections:
+        return {
+            "scan_mode": "coin",
+            "era_scores": [],
+            "primary_era": "Brahmi inscription",
+            "primary_confidence": 0.0,
+            "dynasty_context": "No readable Brahmi signs were found. Try a sharper close-up of the inscription.",
+            "script": "Brahmi",
+            "transliteration": "-",
+            "translation": "No Brahmi characters detected",
+            "characters": [],
+            "regions": [
+                {
+                    "regionIndex": 0,
+                    "boundingBox": {"left": 0.05, "top": 0.05, "width": 0.9, "height": 0.9},
+                    "scriptName": "Brahmi",
+                    "originalText": "",
+                    "transliteration": "-",
+                    "translation": "No Brahmi characters detected",
+                    "dynastyContext": "No readable Brahmi signs were found. Try a sharper close-up of the inscription.",
+                    "confidence": 0.0,
+                    "glyphCount": 0,
+                }
+            ],
+        }
+
+    left = min(d["boundingBox"]["left"] for d in detections)
+    top = min(d["boundingBox"]["top"] for d in detections)
+    right = max(d["boundingBox"]["left"] + d["boundingBox"]["width"] for d in detections)
+    bottom = max(d["boundingBox"]["top"] + d["boundingBox"]["height"] for d in detections)
+    confidence = max(d["confidence"] for d in detections)
+    original_text = " ".join(d["unicode"] for d in detections)
+    transliteration = " ".join(d["iast"] for d in detections)
+
+    return {
+        "scan_mode": "coin",
+        "era_scores": [],
+        "primary_era": "Brahmi inscription",
+        "primary_confidence": confidence,
+        "dynasty_context": "Brahmi script detected. This scan reads visible character signs only; ruler, dynasty, date, and era are not identified by the current model.",
+        "script": "Brahmi",
+        "transliteration": transliteration,
+        "translation": "Brahmi inscription/sign sequence detected",
+        "characters": detections,
+        "regions": [
+            {
+                "regionIndex": 0,
+                "boundingBox": {
+                    "left": round(left, 4),
+                    "top": round(top, 4),
+                    "width": round(right - left, 4),
+                    "height": round(bottom - top, 4),
+                },
+                "scriptName": "Brahmi",
+                "originalText": original_text,
+                "transliteration": transliteration,
+                "translation": "Brahmi inscription/sign sequence detected",
+                "dynastyContext": "Brahmi script detected. This scan reads visible character signs only; ruler, dynasty, date, and era are not identified by the current model.",
+                "confidence": confidence,
+                "glyphCount": len(detections),
+            }
+        ],
+    }
 
 
 def _get_era_context(class_name: str) -> dict[str, str]:
@@ -349,29 +493,22 @@ def _build_era_scores_from_predictions(
 
 def infer_coin(image_path: str) -> dict:
     """
-    Run coin-era recognition on the given image.
+    Run the configured coin model on the given image.
 
-    Returns:
-    {
-      "scan_mode": "coin",
-      "era_scores": [{"era": str, "confidence": float, "is_primary": bool}, ...],
-      "primary_era": str,
-      "primary_confidence": float,
-      "dynasty_context": str,
-      "script": str,
-      "transliteration": str,
-      "translation": str,
-      "regions": [DetectedRegion-compatible dict, ...]
-    }
+    The current weights contain Brahmi sign classes, so they produce a
+    transcription result. The legacy era branch remains compatible with a
+    future model whose class names match ERA_CONTEXT.
     """
     try:
         model = _holder.coin_model
         all_names = _holder.coin_names
+        is_brahmi_sign_model = _looks_like_brahmi_sign_model(all_names)
 
         results = model.predict(
             source=image_path,
-            conf=0.01,   # very low threshold — we want ALL classes for negative display
+            conf=0.5 if is_brahmi_sign_model else 0.01,
             iou=0.45,
+            agnostic_nms=is_brahmi_sign_model,
             verbose=False,
             save=False,
         )
@@ -400,6 +537,9 @@ def infer_coin(image_path: str) -> dict:
                     "width": round(x2 - x1, 4),
                     "height": round(y2 - y1, 4),
                 })
+
+        if is_brahmi_sign_model:
+            return _build_brahmi_coin_result(raw_boxes, all_names)
 
         era_scores = _build_era_scores_from_predictions(raw_class_confs, all_names)
 
@@ -505,8 +645,9 @@ def infer_character(image_path: str) -> dict:
 
         results = model.predict(
             source=image_path,
-            conf=0.15,
+            conf=0.5,
             iou=0.4,
+            agnostic_nms=True,
             verbose=False,
             save=False,
         )

@@ -70,7 +70,7 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
                       radius: 15,
                       backgroundColor: auth.isAuthenticated
                           ? AppColors.accent
-                          : AppColors.accent.withOpacity(0.2),
+                          : AppColors.accent.withValues(alpha: 0.2),
                       foregroundColor: auth.isAuthenticated
                           ? AppColors.primaryDark
                           : AppColors.accent,

@@ -5,6 +5,7 @@ POST /api/v1/analyze-character
 Accepts a multipart image and returns individual Brahmi character detections
 with Unicode codepoints, IAST transliterations, bounding boxes, and confidence.
 """
+import logging
 import shutil
 import uuid
 from pathlib import Path
@@ -12,8 +13,9 @@ from pathlib import Path
 from fastapi import APIRouter, File, UploadFile, HTTPException, status
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
-REPO_ROOT = Path(__file__).resolve().parents[5]
+REPO_ROOT = Path(__file__).resolve().parents[6]
 UPLOADS_DIR = REPO_ROOT / "backend" / "uploads"
 
 
@@ -56,7 +58,8 @@ def analyze_character(file: UploadFile = File(...)) -> dict:
     try:
         from numiit_backend.services.ml_inference import infer_character
         result = infer_character(str(dest_path))
-    except ImportError:
+    except ImportError as e:
+        logger.exception("ML dependencies are not installed: %s", e)
         result = {
             "scan_mode": "character",
             "characters": [],
@@ -75,6 +78,7 @@ def analyze_character(file: UploadFile = File(...)) -> dict:
             ],
         }
     except Exception as e:
+        logger.exception("Character inference failed: %s", e)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Character inference failed: {str(e)}",

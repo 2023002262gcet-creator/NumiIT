@@ -95,7 +95,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         radius: 14,
                         backgroundColor: ref.watch(authProvider).isAuthenticated
                             ? AppColors.accent
-                            : AppColors.accent.withOpacity(0.3),
+                            : AppColors.accent.withValues(alpha: 0.3),
                         foregroundColor: ref.watch(authProvider).isAuthenticated
                             ? AppColors.primaryDark
                             : AppColors.accent,
@@ -297,10 +297,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05),
+          color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
         ),
       ),
-      color: isDark ? AppColors.primaryMid.withOpacity(0.6) : Colors.white,
+      color: isDark ? AppColors.primaryMid.withValues(alpha: 0.6) : Colors.white,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -310,7 +310,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: color.withOpacity(0.15),
+                color: color.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(icon, color: color, size: 18),
@@ -336,6 +336,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     );
   }
 
+  // ignore: unused_element — kept for future use
   Widget _miniStat(String label, String value) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
@@ -343,12 +344,15 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       children: [
         Text(
           value,
-          style: AppTypography.display(18, color: isDark ? Colors.white : AppColors.textPrimary, weight: FontWeight.bold),
+          style: AppTypography.display(18,
+              color: isDark ? Colors.white : AppColors.textPrimary,
+              weight: FontWeight.bold),
         ),
         const SizedBox(height: 4),
         Text(
           label,
-          style: AppTypography.body(11, color: AppColors.textSecondary, weight: FontWeight.w500),
+          style: AppTypography.body(11,
+              color: AppColors.textSecondary, weight: FontWeight.w500),
         ),
       ],
     );

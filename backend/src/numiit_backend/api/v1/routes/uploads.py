@@ -1,3 +1,4 @@
+import logging
 import shutil
 import uuid
 from pathlib import Path
@@ -5,9 +6,10 @@ from pathlib import Path
 from fastapi import APIRouter, File, Query, UploadFile, HTTPException, status
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
-# Get project root
-REPO_ROOT = Path(__file__).resolve().parents[5]
+# Get repository root (D:/NumiIT)
+REPO_ROOT = Path(__file__).resolve().parents[6]
 UPLOADS_DIR = REPO_ROOT / "backend" / "uploads"
 
 
@@ -19,8 +21,8 @@ def upload_image(
     """
     Upload a coin/character image and run ML inference.
 
-    - **mode=coin** (default): runs coin-era recognition model, returns era_scores
-      with ALL eras including negative (0%) scores.
+    - **mode=coin** (default): recognises Brahmi signs in a coin inscription.
+      Era scores are returned only when the loaded model has era classes.
     - **mode=character**: runs Brahmi character recognition model, returns
       individual character regions.
     """
@@ -59,11 +61,13 @@ def upload_image(
         else:
             inference_result = infer_coin(str(dest_path))
 
-    except ImportError:
+    except ImportError as e:
         # ultralytics not installed yet → return informative mock
+        logger.exception("ML dependencies are not installed: %s", e)
         inference_result = _fallback_mock(mode)
     except Exception as e:
         # Model inference error → return fallback with error message
+        logger.exception("ML inference failed for mode %s: %s", mode, e)
         inference_result = _fallback_mock(mode, error=str(e))
 
     return {

@@ -19,19 +19,22 @@ class AuthState {
     this.otpCode,
   });
 
+  /// Use [clearOtp] = true to explicitly set otpCode to null.
   AuthState copyWith({
     bool? isAuthenticated,
     String? email,
     String? displayName,
     String? photoUrl,
     String? otpCode,
+    bool clearOtp = false,
   }) {
     return AuthState(
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
       email: email ?? this.email,
       displayName: displayName ?? this.displayName,
       photoUrl: photoUrl ?? this.photoUrl,
-      otpCode: otpCode ?? this.otpCode,
+      // If clearOtp is true, force null; otherwise fall back to existing
+      otpCode: clearOtp ? null : (otpCode ?? this.otpCode),
     );
   }
 }
@@ -68,6 +71,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         if (kDebugMode) {
           print('Load auth profile error: $e');
         }
+        // Token invalid / expired — log out silently
         await logout();
       }
     } else {
@@ -75,12 +79,16 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  Future<bool> login(String email, String password) async {
+  /// Returns null on success, or an error message string on failure.
+  Future<String?> login(String email, String password) async {
     final cleanEmail = email.trim().toLowerCase();
-    if (cleanEmail.isEmpty || password.length < 6) return false;
+    final cleanPassword = password.trim();
+    if (cleanEmail.isEmpty || cleanPassword.length < 6) {
+      return 'Email and password (min 6 characters) are required.';
+    }
 
     try {
-      final token = await _ref.read(apiServiceProvider).login(cleanEmail, password);
+      final token = await _ref.read(apiServiceProvider).login(cleanEmail, cleanPassword);
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('auth_token', token);
@@ -99,22 +107,28 @@ class AuthNotifier extends StateNotifier<AuthState> {
         displayName: name,
         photoUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=$name',
       );
-      return true;
+      return null; // success
+    } on AuthException catch (e) {
+      if (kDebugMode) print('Login error: $e');
+      return e.message;
     } catch (e) {
-      if (kDebugMode) {
-        print('Login error: $e');
-      }
-      return false;
+      if (kDebugMode) print('Login unexpected error: $e');
+      return 'An unexpected error occurred. Please try again.';
     }
   }
 
-  Future<bool> register(String name, String email, String password) async {
+  /// Returns null on success, or an error message string on failure.
+  Future<String?> register(String name, String email, String password) async {
     final cleanEmail = email.trim().toLowerCase();
     final cleanName = name.trim();
-    if (cleanEmail.isEmpty || password.length < 6 || cleanName.isEmpty) return false;
+    final cleanPassword = password.trim();
+    if (cleanEmail.isEmpty || cleanPassword.length < 6 || cleanName.isEmpty) {
+      return 'All fields are required (password min 6 characters).';
+    }
 
     try {
-      final token = await _ref.read(apiServiceProvider).register(cleanName, cleanEmail, password);
+      final token =
+          await _ref.read(apiServiceProvider).register(cleanName, cleanEmail, cleanPassword);
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('auth_token', token);
@@ -128,12 +142,13 @@ class AuthNotifier extends StateNotifier<AuthState> {
         displayName: cleanName,
         photoUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=$cleanName',
       );
-      return true;
+      return null; // success
+    } on AuthException catch (e) {
+      if (kDebugMode) print('Register error: $e');
+      return e.message;
     } catch (e) {
-      if (kDebugMode) {
-        print('Register error: $e');
-      }
-      return false;
+      if (kDebugMode) print('Register unexpected error: $e');
+      return 'An unexpected error occurred. Please try again.';
     }
   }
 
@@ -141,7 +156,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
     // Generate random 6-digit OTP
     final random = Random();
     final otp = (100000 + random.nextInt(900000)).toString();
-
     state = state.copyWith(otpCode: otp);
     return otp;
   }
@@ -150,38 +164,53 @@ class AuthNotifier extends StateNotifier<AuthState> {
     return state.otpCode != null && state.otpCode == enteredOtp.trim();
   }
 
-  Future<bool> resetPassword(String email, String newPassword) async {
+  /// Resets password via backend API. Returns null on success, error string on failure.
+  Future<String?> resetPassword(String email, String newPassword) async {
     final cleanEmail = email.trim().toLowerCase();
-    if (cleanEmail.isEmpty || newPassword.length < 6) return false;
+    final cleanPassword = newPassword.trim();
+    if (cleanEmail.isEmpty || cleanPassword.length < 6) {
+      return 'Password must be at least 6 characters.';
+    }
 
-    // Reset password locally or via mock, since it's password recovery.
-    // For a real DB, we'd have a reset password API. We can just return true here.
-    state = state.copyWith(otpCode: null);
-    return true;
+    try {
+      await _ref.read(apiServiceProvider).resetPassword(cleanEmail, cleanPassword);
+      // Clear the OTP from state now that reset is complete
+      state = state.copyWith(clearOtp: true);
+      return null; // success
+    } on AuthException catch (e) {
+      if (kDebugMode) print('Reset password error: $e');
+      return e.message;
+    } catch (e) {
+      if (kDebugMode) print('Reset password unexpected error: $e');
+      return 'Failed to reset password. Please try again.';
+    }
   }
 
-  Future<bool> loginWithGoogle(String gmail) async {
+  /// Returns null on success, or an error message string on failure.
+  Future<String?> loginWithGoogle(String gmail) async {
     final cleanGmail = gmail.trim().toLowerCase();
-    if (!cleanGmail.endsWith('@gmail.com')) return false;
+    if (!cleanGmail.contains('@')) return 'Invalid email address.';
 
-    final name = cleanGmail.split('@').first;
-    final displayName = name.substring(0, 1).toUpperCase() + name.substring(1);
+    final namePart = cleanGmail.split('@').first;
+    final displayName = namePart.isNotEmpty
+        ? namePart[0].toUpperCase() + namePart.substring(1)
+        : 'User';
 
-    try {
-      final success = await login(cleanGmail, 'google_auth_mock');
-      if (success) return true;
-    } catch (_) {}
+    // Step 1: Try to log in with mock Google password
+    final loginError = await login(cleanGmail, 'google_auth_mock');
+    if (loginError == null) return null; // Already registered via Google
 
-    try {
-      final success = await register(displayName, cleanGmail, 'google_auth_mock');
-      return success;
-    } catch (_) {
-      try {
-        return await login(cleanGmail, 'google_auth_mock');
-      } catch (_) {
-        return false;
-      }
+    // Step 2: Try to register (new Google user)
+    final registerError = await register(displayName, cleanGmail, 'google_auth_mock');
+    if (registerError == null) return null;
+
+    // Step 3: If register failed because user already exists with a different password
+    // (non-Google account), show a clear message
+    if (registerError.contains('already exists')) {
+      return 'An account with this email already exists. Please log in with your password instead.';
     }
+
+    return registerError;
   }
 
   Future<void> logout() async {
