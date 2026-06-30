@@ -94,17 +94,15 @@ Test the app natively on your physical Android phone.
    ```
    *(If it doesn't auto-detect your IP, use `python run.py frontend android --ip <YOUR_IP>`)*.
 
-### 4. MacBook and iPhone Run (via Antigravity IDE)
-If you clone this repository inside the Antigravity IDE on a MacBook, you don't need to use the native macOS terminal! You can run it directly from the IDE.
+### 4. MacBook and iPhone Run (Native iOS via Antigravity IDE)
+If you cloned this repository inside the Antigravity IDE on a MacBook, you can build and run the native iOS application directly onto your physical iPhone from within the IDE!
 
-1. Connect your iPhone to your Mac via USB and trust the computer. Ensure both are on the **same Wi-Fi**.
-2. **The Magic Way:** Simply ask the Antigravity AI assistant: *"Run this project on my iPhone"*. It will handle starting the backend and building the iOS app for you!
+1. Connect your iPhone to your MacBook via USB and trust the computer.
+2. **The Magic Way:** Simply ask the Antigravity AI assistant: *"Run this project natively on my iPhone"*. It will automatically compile the native iOS app and launch it on your connected device.
 3. **The Manual Way (via Antigravity Terminal):**
    - Open the **integrated terminal** in Antigravity.
-   - Start the backend: `python run.py backend`
-   - Open a second terminal tab and start the frontend: `python run.py frontend ios`
-
-> **Note for Windows Users:** Native iOS builds require Xcode (macOS). If you are using Antigravity on a Windows PC, ask the assistant to "run the web version," then open your PC's IP address in your iPhone's Safari browser!
+   - Start the backend server: `python run.py backend`
+   - Open a second terminal tab and start the native iOS build: `python run.py frontend ios`
 
 ## API Endpoints
 
