@@ -1,17 +1,24 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:photo_view/photo_view.dart';
+import '../../core/models/scan_result.dart';
+import '../../shared/widgets/bounding_box_painter.dart';
 
-void openFullscreenImage(BuildContext context, String imagePath) {
+void openFullscreenImage(BuildContext context, ScanResult scan, int selectedIndex) {
   Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => Scaffold(
         backgroundColor: Colors.black,
-        appBar: AppBar(backgroundColor: Colors.black),
-        body: PhotoView(
-          imageProvider: FileImage(File(imagePath)),
-          minScale: PhotoViewComputedScale.contained,
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          iconTheme: const IconThemeData(color: Colors.white),
+        ),
+        body: InteractiveViewer(
+          minScale: 1.0,
+          maxScale: 5.0,
+          child: Center(
+            child: Image.file(File(scan.imageLocalPath)),
+          ),
         ),
       ),
     ),

@@ -7,7 +7,7 @@ from fastapi import APIRouter, File, Query, UploadFile, HTTPException, status
 router = APIRouter()
 
 # Get project root
-REPO_ROOT = Path(__file__).resolve().parents[5]
+REPO_ROOT = Path(__file__).resolve().parents[6]
 UPLOADS_DIR = REPO_ROOT / "backend" / "uploads"
 
 

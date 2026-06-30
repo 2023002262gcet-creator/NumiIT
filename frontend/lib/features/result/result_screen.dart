@@ -13,6 +13,7 @@ import '../../shared/widgets/confidence_badge.dart';
 import '../../shared/widgets/gold_button.dart';
 import '../../shared/widgets/ghost_button.dart';
 import '../../shared/widgets/app_drawer.dart';
+import '../../shared/widgets/bounding_box_painter.dart';
 import 'fullscreen_image.dart';
 import 'widgets/details_tab.dart';
 import 'widgets/translation_tab.dart';
@@ -263,21 +264,31 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     GestureDetector(
-                      onTap: () => openFullscreenImage(context, scan.imageLocalPath),
-                      child: Stack(
-                        children: [
-                          ScanImage(
-                            path: scan.imageLocalPath,
-                            height: imageHeight,
-                            width: double.infinity,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          Positioned(
-                            top: 12,
-                            right: 12,
-                            child: ConfidenceBadge(confidence: scan.primaryConfidence),
-                          ),
-                        ],
+                      onTap: () => openFullscreenImage(context, scan, _regionIndex),
+                      child: Container(
+                        height: imageHeight,
+                        width: double.infinity,
+                        clipBehavior: Clip.hardEdge,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          color: isDark ? Colors.black26 : Colors.black12,
+                        ),
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            ScanImage(
+                              path: scan.imageLocalPath,
+                              height: imageHeight,
+                              width: double.infinity,
+                              fit: BoxFit.contain,
+                            ),
+                            Positioned(
+                              top: 12,
+                              right: 12,
+                              child: ConfidenceBadge(confidence: scan.primaryConfidence),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     _buildRegionSelector(scan),

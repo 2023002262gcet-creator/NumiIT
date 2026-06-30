@@ -15,6 +15,7 @@ import logging
 import math
 from pathlib import Path
 from typing import Any
+import cv2
 
 logger = logging.getLogger(__name__)
 
@@ -376,6 +377,12 @@ def infer_coin(image_path: str) -> dict:
             save=False,
         )
 
+        # Overwrite the original image with YOLO's plotted image
+        for result in results:
+            if result.boxes is not None:
+                im_bgr = result.plot()
+                cv2.imwrite(image_path, im_bgr)
+
         # Collect per-class max confidence across all detections
         raw_class_confs: dict[int, float] = {}
         raw_boxes: list[dict] = []
@@ -510,6 +517,12 @@ def infer_character(image_path: str) -> dict:
             verbose=False,
             save=False,
         )
+
+        # Overwrite the original image with YOLO's plotted image
+        for result in results:
+            if result.boxes is not None:
+                im_bgr = result.plot()
+                cv2.imwrite(image_path, im_bgr)
 
         characters: list[dict] = []
         regions: list[dict] = []
