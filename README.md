@@ -78,21 +78,17 @@ When running in cloud environments like Codespaces, the easiest way is to use th
    ```
 3. **Access the App:** The FastAPI server automatically serves the Flutter web build. Simply forward port `8000` in Codespaces and click the provided browser link.
 
-### 3. Android Device Run
-Test the app natively on your physical Android phone.
+### 3. Android Device Run (Native Android via Antigravity IDE)
+If you opened this repository inside the Antigravity IDE, you can build and run the native Android application directly onto your physical phone from within the IDE!
 
-1. Connect your Android phone to the **same Wi-Fi network** as your computer.
-2. Enable **USB Debugging** in your phone's Developer Options and plug it into your computer.
-3. **Start the Backend Server:**
-   ```bash
-   python run.py backend
-   ```
-   *(Note the "Network" IP address printed in the terminal, e.g., `192.168.1.100`)*.
-4. **Start the Frontend (in a new terminal):**
-   ```bash
-   python run.py frontend android
-   ```
-   *(If it doesn't auto-detect your IP, use `python run.py frontend android --ip <YOUR_IP>`)*.
+1. Connect your Android phone to your computer via USB and ensure both are on the **same Wi-Fi network**.
+2. Enable **USB Debugging** in your phone's Developer Options and allow the connection.
+3. **The Magic Way:** Simply ask the Antigravity AI assistant: *"Run this project natively on my Android"*. It will automatically compile the native Android app and launch it on your connected device.
+4. **The Manual Way (via Antigravity Terminal):**
+   - Open the **integrated terminal** in Antigravity.
+   - Start the backend server: `python run.py backend`
+   - Open a second terminal tab and start the native Android build: `python run.py frontend android`
+     *(If it doesn't auto-detect your IP, use `python run.py frontend android --ip <YOUR_IP>`)*.
 
 ### 4. MacBook and iPhone Run (Native iOS via Antigravity IDE)
 If you cloned this repository inside the Antigravity IDE on a MacBook, you can build and run the native iOS application directly onto your physical iPhone from within the IDE!
