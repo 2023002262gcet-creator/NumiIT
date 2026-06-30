@@ -371,8 +371,8 @@ def infer_coin(image_path: str) -> dict:
 
         results = model.predict(
             source=image_path,
-            conf=0.01,   # very low threshold — we want ALL classes for negative display
-            iou=0.45,
+            conf=0.40,   # very low threshold — we want ALL classes for negative display
+            iou=0.42,
             verbose=False,
             save=False,
         )
@@ -512,8 +512,8 @@ def infer_character(image_path: str) -> dict:
 
         results = model.predict(
             source=image_path,
-            conf=0.15,
-            iou=0.4,
+            conf=0.40,
+            iou=0.42,
             verbose=False,
             save=False,
         )
