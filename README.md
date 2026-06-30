@@ -35,69 +35,78 @@ NumiIT/
 └── run.py            # Cross-platform project runner
 ```
 
-## Quick Start
+## Prerequisites & Setup (Do this first!)
 
-### Prerequisites
+Before running the app, you need to set up the environment.
 
-- **Python 3.11+**
-- **PostgreSQL** running on `localhost:5432` with a database called `numiit`
-- **Flutter SDK** on your PATH
-- **Android Studio** (for Android device testing)
+1. **Install Requirements**: Python 3.11+, Flutter SDK, and PostgreSQL.
+2. **Database Setup**: Ensure PostgreSQL is running on `localhost:5432` with a database named `numiit`.
+   ```bash
+   # Using psql
+   psql -U postgres -c "CREATE DATABASE numiit;"
+   ```
+3. **One-Time Installation**: Run the setup script to create the virtual environment and install all dependencies.
+   ```bash
+   python run.py setup
+   ```
 
-### 1. Create the PostgreSQL database
+## How to Run NumiIT (Choose your platform)
 
-```bash
-# Using psql
-psql -U postgres -c "CREATE DATABASE numiit;"
-```
+### 1. Locally Running on Device (Windows / Web)
+Great for quick development and testing directly on your computer.
 
-### 2. One-time setup
+1. **Start the Backend Server:**
+   ```bash
+   python run.py backend
+   ```
+2. **Start the Frontend (in a new terminal):**
+   ```bash
+   python run.py frontend chrome
+   ```
+   *(Tip: Use `python run.py frontend windows` for the native Windows desktop app).*
 
-```bash
-python run.py setup
-```
+### 2. GitHub Codespaces Run
+When running in cloud environments like Codespaces, the easiest way is to use the web build.
 
-This creates the Python virtual environment, installs backend dependencies, and runs `flutter pub get`.
+1. **Build the Web Frontend:**
+   ```bash
+   python run.py build-web
+   ```
+2. **Start the Backend Server:**
+   ```bash
+   python run.py backend
+   ```
+3. **Access the App:** The FastAPI server automatically serves the Flutter web build. Simply forward port `8000` in Codespaces and click the provided browser link.
 
-### 3. Start the backend
+### 3. Android Device Run
+Test the app natively on your physical Android phone.
 
-```bash
-python run.py backend
-```
+1. Connect your Android phone to the **same Wi-Fi network** as your computer.
+2. Enable **USB Debugging** in your phone's Developer Options and plug it into your computer.
+3. **Start the Backend Server:**
+   ```bash
+   python run.py backend
+   ```
+   *(Note the "Network" IP address printed in the terminal, e.g., `192.168.1.100`)*.
+4. **Start the Frontend (in a new terminal):**
+   ```bash
+   python run.py frontend android
+   ```
+   *(If it doesn't auto-detect your IP, use `python run.py frontend android --ip <YOUR_IP>`)*.
 
-The server starts on `http://0.0.0.0:8000` (accessible from your phone on the same WiFi).
+### 4. MacBook and iPhone Run
+Native iOS development requires a macOS computer with Xcode installed.
 
-The terminal will print your laptop's network IP — you'll need it for phone testing.
-
-### 4. Run the Flutter app
-
-**On Chrome (web):**
-```bash
-python run.py frontend chrome
-```
-
-**On Android phone (USB debugging enabled, same WiFi):**
-```bash
-python run.py frontend android
-```
-
-**On Android with a specific laptop IP:**
-```bash
-python run.py frontend android --ip 192.168.1.100
-```
-
-**On iOS device:**
-```bash
-python run.py frontend ios
-```
-
-### 5. Build web (optional)
-
-```bash
-python run.py build-web
-```
-
-Then start the backend and open `http://127.0.0.1:8000` — FastAPI serves the Flutter web build automatically.
+1. Connect your iPhone to your Mac and trust the computer. Ensure both are on the **same Wi-Fi**.
+2. **Start the Backend Server:**
+   ```bash
+   python run.py backend
+   ```
+3. **Start the Frontend (in a new terminal):**
+   ```bash
+   python run.py frontend ios
+   ```
+> **Note for Windows Users:** You cannot natively build iOS apps from a Windows PC. However, you can run `python run.py build-web`, start the backend, and access your laptop's IP address (e.g., `http://192.168.1.100:8000`) directly from your iPhone's Safari browser!
 
 ## API Endpoints
 
@@ -113,15 +122,6 @@ Then start the backend and open `http://127.0.0.1:8000` — FastAPI serves the F
 | GET    | `/api/v1/scans/{id}`    | Optional | Get scan by ID         |
 | PUT    | `/api/v1/scans/{id}`    | Bearer   | Update scan            |
 | DELETE | `/api/v1/scans/{id}`    | Bearer   | Delete scan            |
-
-## Android / iOS Physical Device Setup
-
-1. Connect your phone to the **same WiFi** as your laptop
-2. Start the backend: `python run.py backend` — note the Network IP printed
-3. Run: `python run.py frontend android --ip <YOUR_LAPTOP_IP>`
-4. The app will connect to your laptop's backend over WiFi
-
-For Android emulator, the default `10.0.2.2` mapping is used automatically.
 
 ## Database Configuration
 
