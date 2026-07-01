@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from numiit_backend.api.v1.routes import auth, health, scans, uploads, users, analyze_character
+from app.api.v1.routes import auth, health, scans, uploads, users, analyze_character
 
 api_router = APIRouter()
 api_router.include_router(health.router, tags=["health"])

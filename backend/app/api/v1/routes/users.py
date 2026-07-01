@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
-from numiit_backend.api.deps import get_current_user
-from numiit_backend.models.user import User
-from numiit_backend.schemas.user import UserRead
+from app.api.deps import get_current_user
+from app.models.user import User
+from app.schemas.user import UserRead
 
 router = APIRouter()
 

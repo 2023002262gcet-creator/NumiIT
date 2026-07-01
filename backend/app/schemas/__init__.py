@@ -1,7 +1,7 @@
 """Pydantic schemas package."""
-from numiit_backend.schemas.auth import Token, TokenData, LoginRequest, RegisterRequest
-from numiit_backend.schemas.user import UserRead, UserCreate, UserUpdate
-from numiit_backend.schemas.scan import (
+from app.schemas.auth import Token, TokenData, LoginRequest, RegisterRequest
+from app.schemas.user import UserRead, UserCreate, UserUpdate
+from app.schemas.scan import (
     ScanRead,
     ScanCreate,
     ScanUpdate,

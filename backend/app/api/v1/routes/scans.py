@@ -3,11 +3,11 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from numiit_backend.api.deps import get_current_user_optional
-from numiit_backend.db.session import get_db
-from numiit_backend.models.user import User
-from numiit_backend.models.scan import Scan
-from numiit_backend.schemas.scan import ScanCreate, ScanRead, ScanUpdate
+from app.api.deps import get_current_user_optional
+from app.db.session import get_db
+from app.models.user import User
+from app.models.scan import Scan
+from app.schemas.scan import ScanCreate, ScanRead, ScanUpdate
 
 router = APIRouter()
 

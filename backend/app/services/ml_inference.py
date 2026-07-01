@@ -537,6 +537,11 @@ def infer_character(image_path: str) -> dict:
                 conf = float(boxes.conf[i].item())
                 cls_name = all_names.get(cls_id, f"char_{cls_id}")
                 norm_name = _normalize_class_name(cls_name)
+                
+                # Drop 'unknown' or dash bounding boxes instead of returning them
+                if "unknown" in norm_name or norm_name == "_" or cls_name in ("-", "—"):
+                    continue
+
                 char_info = BRAHMI_CHAR_MAP.get(norm_name, {})
 
                 xyxyn = boxes.xyxyn[i].tolist()

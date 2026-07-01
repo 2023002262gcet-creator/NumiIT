@@ -102,7 +102,7 @@ def cmd_backend():
     python = str(VENV_PYTHON) if VENV_PYTHON.exists() else sys.executable
 
     env = os.environ.copy()
-    env["PYTHONPATH"] = str(BACKEND_ROOT / "src")
+    env["PYTHONPATH"] = str(BACKEND_ROOT)
 
     local_ip = get_local_ip()
     print("=" * 60)
@@ -117,7 +117,7 @@ def cmd_backend():
     print("=" * 60)
 
     subprocess.run(
-        [python, "-m", "uvicorn", "numiit_backend.main:app",
+        [python, "-m", "uvicorn", "app.main:app",
          "--reload", "--host", "0.0.0.0", "--port", "8000"],
         cwd=str(BACKEND_ROOT),
         env=env,

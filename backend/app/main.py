@@ -4,10 +4,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from numiit_backend.api.v1.router import api_router
-from numiit_backend.db.base import Base
-from numiit_backend.db.session import engine
-from numiit_backend.models import User, Scan
+from app.api.v1.router import api_router
+from app.db.base import Base
+from app.db.session import engine
+from app.models import User, Scan
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -18,7 +18,7 @@ UPLOADS_DIR = REPO_ROOT / "backend" / "uploads"
 def ensure_database_exists() -> None:
     from sqlalchemy import create_engine
     from sqlalchemy.exc import OperationalError
-    from numiit_backend.core.config import get_settings
+    from app.core.config import get_settings
 
     settings = get_settings()
     db_url = settings.database_url
@@ -58,8 +58,8 @@ def create_app() -> FastAPI:
     Base.metadata.create_all(bind=engine)
 
     # Seed mock database scans if empty
-    from numiit_backend.db.session import SessionLocal
-    from numiit_backend.models.scan import Scan
+    from app.db.session import SessionLocal
+    from app.models.scan import Scan
     import json
 
     db = SessionLocal()

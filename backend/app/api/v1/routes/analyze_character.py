@@ -54,7 +54,7 @@ def analyze_character(file: UploadFile = File(...)) -> dict:
     image_url = f"/uploads/{unique_filename}"
 
     try:
-        from numiit_backend.services.ml_inference import infer_character
+        from app.services.ml_inference import infer_character
         result = infer_character(str(dest_path))
     except ImportError:
         result = {

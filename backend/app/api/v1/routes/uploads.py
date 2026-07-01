@@ -52,7 +52,7 @@ def upload_image(
 
     # ── Run real ML inference ─────────────────────────────────────────────────
     try:
-        from numiit_backend.services.ml_inference import infer_coin, infer_character
+        from app.services.ml_inference import infer_coin, infer_character
 
         if mode == "character":
             inference_result = infer_character(str(dest_path))

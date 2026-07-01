@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from numiit_backend.core.security import hash_password, verify_password, create_access_token
-from numiit_backend.db.session import get_db
-from numiit_backend.models.user import User
-from numiit_backend.schemas.auth import RegisterRequest, LoginRequest, Token
+from app.core.security import hash_password, verify_password, create_access_token
+from app.db.session import get_db
+from app.models.user import User
+from app.schemas.auth import RegisterRequest, LoginRequest, Token
 
 router = APIRouter()
 

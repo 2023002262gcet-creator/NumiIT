@@ -3,9 +3,9 @@ from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
 from sqlalchemy.orm import Session
 
-from numiit_backend.core.config import get_settings
-from numiit_backend.db.session import get_db
-from numiit_backend.models.user import User
+from app.core.config import get_settings
+from app.db.session import get_db
+from app.models.user import User
 
 # OAuth2 scheme: looks for Authorization: Bearer <token>
 reusable_oauth2 = OAuth2PasswordBearer(
