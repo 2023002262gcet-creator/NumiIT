@@ -17,13 +17,18 @@ from pathlib import Path
 from typing import Any
 import cv2
 
+try:
+    import Levenshtein
+except ImportError:
+    Levenshtein = None
+
 logger = logging.getLogger(__name__)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Absolute paths to the two trained model weights
 # ─────────────────────────────────────────────────────────────────────────────
 
-_REPO_ROOT = Path(__file__).resolve().parents[4]
+_REPO_ROOT = Path(__file__).resolve().parents[3]
 
 COIN_MODEL_PATH = (
     _REPO_ROOT
@@ -37,7 +42,7 @@ COIN_MODEL_PATH = (
 
 CHAR_MODEL_PATH = (
     _REPO_ROOT
-    / "runs"
+    / "runs_characters"
     / "segment"
     / "brahmi_character_handwritten_identification"
     / "handwritten_character"
@@ -236,6 +241,94 @@ BRAHMI_CHAR_MAP: dict[str, dict[str, str]] = {
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Known Coin Legends for Template Matching
+# ─────────────────────────────────────────────────────────────────────────────
+
+KNOWN_LEGENDS: dict[str, dict[str, str]] = {
+    "rudrasena_i": {
+        "legend": "rajnomahaksatrapasarudrasihaputrasarajnomahaksatrapasarudrasenasa",
+        "father": "Rudrasimha I",
+        "king": "Rudrasena I"
+    },
+    "rudrasena_ii": {
+        "legend": "rajnoksatrapasaviradamaputrasarajnomahaksatrapasarudrasenasa",
+        "father": "Viradaman",
+        "king": "Rudrasena II"
+    },
+    "rudrasena_iii": {
+        "legend": "rajnomahaksatrapasasvamirudradamaputrasarajnomahaksatrapasasvamirudrasenasa",
+        "father": "Rudradaman II",
+        "king": "Rudrasena III"
+    },
+    "rudrasena_iv": {
+        "legend": "rajnomahaksatrapasasvamisihasenaputrasarajnomahaksatrapasasvamirudrasenasa",
+        "father": "Simhasena",
+        "king": "Rudrasena IV"
+    },
+    "rudradaman_i": {
+        "legend": "rajnoksatrapasajayadamaputrasarajnomahaksatrapasarudradamasa",
+        "father": "Jayadaman",
+        "king": "Rudradaman I"
+    },
+    "damajadasri_i": {
+        "legend": "rajnomahaksatrapasarudradamaputrasarajnomahaksatrapasadamajadasriyasa",
+        "father": "Rudradaman I",
+        "king": "Damajadasri I"
+    },
+    "damajadasri_ii": {
+        "legend": "rajnomahaksatrapasarudrasenaputrasarajnoksatrapasadamajadasriyasa",
+        "father": "Rudrasena I",
+        "king": "Damajadasri II"
+    },
+    "viradaman": {
+        "legend": "rajnomahaksatrapasadamasenaputrasarajnoksatrapasaviradamasa",
+        "father": "Damasena",
+        "king": "Viradaman"
+    },
+    "yasodaman_i": {
+        "legend": "rajnomahaksatrapasadamasenaputrasarajnomahaksatrapasayasodamasa",
+        "father": "Damasena",
+        "king": "Yasodaman I"
+    },
+    "yasodaman_ii": {
+        "legend": "rajnoksatrapasasvamirudrasihaputrasarajnoksatrapasasvamiyasodamasa",
+        "father": "Rudrasimha II",
+        "king": "Yasodaman II"
+    },
+    "jayadaman": {
+        "legend": "rajnoksatrapasasvamichastanaputrasajayadamasa",
+        "father": "Chastana",
+        "king": "Jayadaman"
+    },
+    "chastana": {
+        "legend": "rajnoksatrapasaysamotikaputrasachastanasa",
+        "father": "Ysamotika",
+        "king": "Chastana"
+    },
+    "nahapana": {
+        "legend": "rajnoksaharatasanahapanasa",
+        "father": "Bhumaka",
+        "king": "Nahapana"
+    },
+    "isvaradatta": {
+        "legend": "rajnomahaksatrapasaisvaradattasa",
+        "father": "Unknown",
+        "king": "Isvaradatta"
+    },
+    "visvavarman": {
+        "legend": "rajnomahaksatrapasavisvasenaputrasarajnomahaksatrapasavisvavarmasa", # Approximation for Visvavarman
+        "father": "Visvasena",
+        "king": "Visvavarman"
+    },
+    "abhyadaman": {
+        "legend": "rajnomahaksatrapasaabhyadamasa", # Approximation
+        "father": "Unknown",
+        "king": "Abhyadaman"
+    }
+}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Singleton model holder
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -299,6 +392,87 @@ _holder = _ModelHolder()
 # ─────────────────────────────────────────────────────────────────────────────
 # Helper utilities
 # ─────────────────────────────────────────────────────────────────────────────
+
+def _levenshtein_distance(s1: str, s2: str) -> int:
+    """Calculate the Levenshtein distance between two strings."""
+    if Levenshtein is not None:
+        return Levenshtein.distance(s1, s2)
+    if len(s1) < len(s2):
+        return _levenshtein_distance(s2, s1)
+    if len(s2) == 0:
+        return len(s1)
+    previous_row = range(len(s2) + 1)
+    for i, c1 in enumerate(s1):
+        current_row = [i + 1]
+        for j, c2 in enumerate(s2):
+            insertions = previous_row[j + 1] + 1
+            deletions = current_row[j] + 1
+            substitutions = previous_row[j] + (c1 != c2)
+            current_row.append(min(insertions, deletions, substitutions))
+        previous_row = current_row
+    return previous_row[-1]
+
+
+def _get_circular_order(characters: list[dict], regions: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Sort characters and regions clockwise around their collective centroid."""
+    if not characters:
+        return characters, regions
+        
+    # Calculate centroid
+    cx = sum(c["boundingBox"]["left"] + c["boundingBox"]["width"]/2 for c in characters) / len(characters)
+    cy = sum(c["boundingBox"]["top"] + c["boundingBox"]["height"]/2 for c in characters) / len(characters)
+    
+    def get_angle(bbox: dict) -> float:
+        bx = bbox["left"] + bbox["width"]/2
+        by = bbox["top"] + bbox["height"]/2
+        # Use atan2(y, x). In image space, y increases downwards.
+        # We want clockwise starting from 12 o'clock (top, which is -y).
+        # atan2(y, x) starts from 3 o'clock and goes clockwise (positive y) or counterclockwise (negative y).
+        # We'll just use atan2(y - cy, x - cx) and sort by it.
+        return math.atan2(by - cy, bx - cx)
+        
+    # Zip, sort, and unzip
+    combined = list(zip(characters, regions))
+    combined.sort(key=lambda x: get_angle(x[0]["boundingBox"]))
+    
+    sorted_chars = [c for c, r in combined]
+    sorted_regions = [r for c, r in combined]
+    
+    return sorted_chars, sorted_regions
+
+
+def _align_and_match_sequence(characters: list[dict], regions: list[dict]) -> tuple[list[dict], list[dict], dict | None]:
+    """Find the best circular shift that matches a known legend template."""
+    if not characters:
+        return characters, regions, None
+        
+    n = len(characters)
+    best_distance = float('inf')
+    best_shift = 0
+    best_legend_key = None
+    
+    # Generate all candidate strings (transliterations)
+    for shift in range(n):
+        shifted_chars = characters[shift:] + characters[:shift]
+        candidate_str = "".join(c.get("iast", "").lower().replace(" ", "") for c in shifted_chars)
+        
+        # Compare against all known legends
+        for key, info in KNOWN_LEGENDS.items():
+            dist = _levenshtein_distance(candidate_str, info["legend"])
+            if dist < best_distance:
+                best_distance = dist
+                best_shift = shift
+                best_legend_key = key
+                
+    # Realign lists based on best shift
+    aligned_chars = characters[best_shift:] + characters[:best_shift]
+    aligned_regions = regions[best_shift:] + regions[:best_shift]
+    
+    match_info = None
+    if best_legend_key:
+        match_info = KNOWN_LEGENDS[best_legend_key]
+        
+    return aligned_chars, aligned_regions, match_info
 
 def _normalize_class_name(raw: str) -> str:
     """Lowercase, strip spaces, replace spaces/dashes with underscores."""
@@ -383,9 +557,9 @@ def infer_coin(image_path: str) -> dict:
                 im_bgr = result.plot()
                 cv2.imwrite(image_path, im_bgr)
 
-        # Collect per-class max confidence across all detections
-        raw_class_confs: dict[int, float] = {}
-        raw_boxes: list[dict] = []
+        characters: list[dict] = []
+        regions: list[dict] = []
+        region_idx = 0
 
         for result in results:
             if result.boxes is None:
@@ -394,68 +568,107 @@ def infer_coin(image_path: str) -> dict:
             for i in range(len(boxes)):
                 cls_id = int(boxes.cls[i].item())
                 conf = float(boxes.conf[i].item())
-                raw_class_confs[cls_id] = max(raw_class_confs.get(cls_id, 0.0), conf)
+                cls_name = all_names.get(cls_id, f"char_{cls_id}")
+                norm_name = _normalize_class_name(cls_name)
+                
+                # Drop 'unknown' or dash bounding boxes instead of returning them
+                if "unknown" in norm_name or norm_name == "_" or cls_name in ("-", "—"):
+                    continue
 
-                # Bounding box in xyxyn (normalised)
+                char_info = BRAHMI_CHAR_MAP.get(norm_name, {})
+
                 xyxyn = boxes.xyxyn[i].tolist()
                 x1, y1, x2, y2 = xyxyn
-                raw_boxes.append({
-                    "class_id": cls_id,
-                    "conf": conf,
+                bbox = {
                     "left": round(x1, 4),
                     "top": round(y1, 4),
                     "width": round(x2 - x1, 4),
                     "height": round(y2 - y1, 4),
+                }
+
+                unicode_char = char_info.get("unicode", cls_name)
+                iast = char_info.get("iast", cls_name)
+                meaning = char_info.get("meaning", f"Brahmi character '{cls_name}'")
+
+                characters.append({
+                    "char": cls_name,
+                    "unicode": unicode_char,
+                    "iast": iast,
+                    "confidence": round(conf, 4),
+                    "boundingBox": bbox,
                 })
 
-        era_scores = _build_era_scores_from_predictions(raw_class_confs, all_names)
+                regions.append({
+                    "regionIndex": region_idx,
+                    "boundingBox": bbox,
+                    "scriptName": "Brahmi",
+                    "originalText": unicode_char,
+                    "transliteration": iast,
+                    "translation": meaning,
+                    "dynastyContext": "Brahmi Script – Handwritten / Distorted Character Recognition",
+                    "confidence": round(conf, 4),
+                    "glyphCount": 1,
+                })
+                region_idx += 1
 
-        # Primary prediction
-        primary = era_scores[0] if era_scores else None
-        primary_class = primary["class_name"] if primary else "unknown"
-        primary_conf = primary["confidence"] if primary else 0.0
+        # Sort characters radially around the centroid
+        characters, regions = _get_circular_order(characters, regions)
+        
+        # Align the starting point and match against known legends
+        characters, regions, match_info = _align_and_match_sequence(characters, regions)
+
+        # Re-index regions after sort
+        for i, r in enumerate(regions):
+            r["regionIndex"] = i
+
+        # Now determine the primary era based on the OCR template match
+        primary_class = "unknown"
+        if match_info:
+            # We must find the key in ERA_CONTEXT that matches best_legend_key.
+            # In our setup, the keys of KNOWN_LEGENDS directly correspond to ERA_CONTEXT keys
+            # (e.g. "rudrasena_ii"). Let's search ERA_CONTEXT for it.
+            for key in KNOWN_LEGENDS.keys():
+                if match_info == KNOWN_LEGENDS[key]:
+                    primary_class = key
+                    break
+
         ctx = _get_era_context(primary_class)
 
-        # Build region list — use best bounding box for primary class, else full frame
-        primary_box = next(
-            (b for b in sorted(raw_boxes, key=lambda x: -x["conf"])
-             if b["class_id"] == next(
-                 (k for k, v in all_names.items()
-                  if _normalize_class_name(v) == _normalize_class_name(primary_class)),
-                 -1
-             )),
-            None,
-        )
+        # Build era_scores based on the matched template (100% confidence for the match, 0 for others)
+        era_scores = []
+        for era_key in ERA_CONTEXT.keys():
+            if era_key in ("brahmi_kshatrap", "unknown"):
+                continue
+            is_match = (era_key == primary_class)
+            era_scores.append({
+                "era": ERA_CONTEXT[era_key]["era"],
+                "class_name": era_key,
+                "confidence": 1.0 if is_match else 0.0,
+                "is_primary": is_match,
+            })
+        era_scores.sort(key=lambda x: x["confidence"], reverse=True)
 
-        if primary_box:
-            bbox = {
-                "left": primary_box["left"],
-                "top": primary_box["top"],
-                "width": primary_box["width"],
-                "height": primary_box["height"],
-            }
-        else:
-            bbox = {"left": 0.05, "top": 0.05, "width": 0.9, "height": 0.9}
-
-        regions = [
-            {
-                "regionIndex": 0,
-                "boundingBox": bbox,
-                "scriptName": ctx["script"],
-                "originalText": ctx.get("unicode_sample", ""),
-                "transliteration": ctx["transliteration"],
-                "translation": ctx["translation"],
-                "dynastyContext": f"{ctx['era']} – {ctx['dynasty']} | {ctx['description']}",
-                "confidence": primary_conf,
-                "glyphCount": 0,
-            }
-        ]
+        if not regions:
+            # No characters detected, so it's unknown
+            regions = [
+                {
+                    "regionIndex": 0,
+                    "boundingBox": {"left": 0.05, "top": 0.05, "width": 0.9, "height": 0.9},
+                    "scriptName": ctx["script"],
+                    "originalText": "",
+                    "transliteration": "—",
+                    "translation": "No Brahmi characters detected",
+                    "dynastyContext": f"{ctx['era']} – {ctx['dynasty']} | {ctx['description']}",
+                    "confidence": 0.0,
+                    "glyphCount": 0,
+                }
+            ]
 
         return {
             "scan_mode": "coin",
             "era_scores": era_scores,
             "primary_era": ctx["era"],
-            "primary_confidence": primary_conf,
+            "primary_confidence": 1.0 if primary_class != "unknown" else 0.0,
             "dynasty_context": ctx["dynasty"],
             "script": ctx["script"],
             "transliteration": ctx["transliteration"],
@@ -578,13 +791,24 @@ def infer_character(image_path: str) -> dict:
                 })
                 region_idx += 1
 
-        # Sort by left-to-right reading order (left position)
-        characters.sort(key=lambda c: c["boundingBox"]["left"])
-        regions.sort(key=lambda r: r["boundingBox"]["left"])
+        # Sort characters radially around the centroid
+        characters, regions = _get_circular_order(characters, regions)
+        
+        # Align the starting point and match against known legends
+        characters, regions, match_info = _align_and_match_sequence(characters, regions)
 
         # Re-index regions after sort
         for i, r in enumerate(regions):
             r["regionIndex"] = i
+
+        predicted_king = "Unknown"
+        predicted_father = "Unknown"
+        predicted_legend = ""
+        
+        if match_info:
+            predicted_king = match_info.get("king", "Unknown")
+            predicted_father = match_info.get("father", "Unknown")
+            predicted_legend = match_info.get("legend", "")
 
         if not regions:
             # No characters detected
@@ -606,6 +830,9 @@ def infer_character(image_path: str) -> dict:
             "scan_mode": "character",
             "characters": characters,
             "regions": regions,
+            "predicted_king_from_text": predicted_king,
+            "predicted_father_from_text": predicted_father,
+            "predicted_legend": predicted_legend,
         }
 
     except Exception as exc:
@@ -626,4 +853,7 @@ def infer_character(image_path: str) -> dict:
                     "glyphCount": 0,
                 }
             ],
+            "predicted_king_from_text": "Unknown",
+            "predicted_father_from_text": "Unknown",
+            "predicted_legend": ""
         }
