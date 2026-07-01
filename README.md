@@ -1,8 +1,12 @@
 # NumiIT
 
-AI-powered ancient Indian coin inscription recognition. Scan a coin → detect the script (Brahmi, Kharoshthi, Persian, etc.) → identify the dynasty and era.
+**AI‑powered ancient Indian coin inscription recognition**
 
-## Tech Stack
+NumiIT lets you scan ancient Indian coins, detects the script (Brahmi, Kharoshthi, Persian, etc.), transliterates the inscription, and provides an English translation, identifying the dynasty and era. The app works natively on Android, iOS, Windows, and the Web.
+
+---
+
+## 📦 Tech Stack
 
 | Layer    | Technology                                      |
 | -------- | ----------------------------------------------- |
@@ -12,7 +16,147 @@ AI-powered ancient Indian coin inscription recognition. Scan a coin → detect t
 | Auth     | JWT (python-jose) + bcrypt password hashing      |
 | State    | Riverpod (Flutter) + Dio HTTP client             |
 
-## Project Structure
+---
+
+## 🛠 Prerequisites
+
+Before running the app, you need to set up the development environment.
+
+| Platform | Requirement |
+|----------|-------------|
+| **Windows** | 1. Administrator rights<br>2. PowerShell or CMD<br>3. Stable internet connection |
+| **macOS** (for iOS) | 1. macOS 12+<br>2. Xcode 15+ (App Store)<br>3. Ruby (for CocoaPods) |
+
+### 1. Install Base Requirements
+* **Python 3.11+**: Required for the FastAPI backend and AI model.
+* **Flutter SDK**: Required for building and running the mobile/web frontend.
+  - Download the stable Flutter SDK: [Windows](https://flutter.dev/docs/get-started/install/windows) / [macOS](https://flutter.dev/docs/get-started/install/macos).
+  - Extract and add `flutter/bin` to your **PATH**.
+  - Verify your installation by running `flutter doctor` in a new terminal and resolving any issues.
+  - Accept Android licenses: `flutter doctor --android-licenses`
+* **PostgreSQL**: Required for the backend database.
+
+### 2. Database Setup (PostgreSQL)
+Ensure the PostgreSQL service is running on `localhost:5432` with a database named `numiit`.
+* **On Windows**: Start it via Services (`services.msc`) or command line: `net start postgresql-x64-15` (version number may vary).
+* **Create the database**:
+  ```bash
+  psql -U postgres -c "CREATE DATABASE numiit;"
+  ```
+
+---
+
+## ⚙️ Project Setup
+
+### 1. One-Time Installation
+Run the included python setup script to automatically create the Python virtual environment and install base dependencies, or run the standard Flutter setup commands.
+
+**The Automated Way:**
+```bash
+python run.py setup
+```
+**The Manual Way:**
+```bash
+# Install Dart/Flutter dependencies
+flutter pub get
+# Generate localisation files (the project uses flutter_gen for l10n)
+flutter gen-l10n
+```
+
+### 2. Machine Learning Dependencies
+The ML dependencies (PyTorch, Ultralytics) are large and must be installed manually into the backend's virtual environment for the AI models to work properly.
+```bash
+cd backend
+.\.venv\Scripts\activate  # (or source .venv/bin/activate on Mac/Linux)
+pip install ultralytics torch torchvision
+cd ..
+```
+
+---
+
+## 📱 Device Setup
+
+### Set up Android development environment
+1. Install **Android Studio** and ensure the **Command‑line tools** and **Android SDK 33+** are installed.
+2. Open **Settings → About phone** on your device, tap **Build number** 7 times to enable Developer Options.
+3. In **Developer options**, turn on **USB debugging** and (optionally) **Wireless debugging**.
+
+### Set up iOS development environment (macOS only)
+1. Install **Xcode** from the App Store.
+2. Install CocoaPods: `sudo gem install cocoapods`
+3. Enable **Developer mode** on your iPhone (Settings → Privacy & Security → Developer Mode).
+4. Connect via USB to trust the Mac.
+
+---
+
+## 🚀 Running the App
+
+### 1. Start the Backend Server
+First, you must start the FastAPI backend service:
+```bash
+python run.py backend
+```
+
+### 2. Start the Frontend (Choose Your Platform)
+
+**A. Locally on Windows / Web**
+- **Web**: `python run.py frontend chrome` 
+  *(Note: The camera is not available in the browser; the UI falls back to Pick from Gallery).*
+- **Windows Desktop**: `python run.py frontend windows`
+
+**B. Android Device (Native)**
+Connect your phone via USB or Pair via Wi-Fi (`adb pair <IP>:<PORT>` and `adb connect <IP>:<PORT>`).
+```bash
+flutter run
+# Or specify device: flutter run -d <device-id>
+```
+*(If using the **Antigravity IDE**, open the terminal, start the backend, and run `python run.py frontend android`).*
+
+**C. iPhone / iOS Device (Native via macOS)**
+Ensure your iPhone is connected via USB or Network.
+```bash
+flutter run -d <ios-device-id>
+```
+*(If using the **Antigravity IDE** on a Mac, open the terminal, start the backend, and run `python run.py frontend ios`).*
+
+**D. GitHub Codespaces**
+1. Build Web Frontend: `python run.py build-web`
+2. Start Backend: `python run.py backend`
+3. The FastAPI server automatically serves the Flutter web build on port 8000.
+
+---
+
+## 📦 Building a Release Package
+
+**Android APK:**
+```bash
+flutter build apk --release
+```
+The APK will be at `build/app/outputs/flutter-apk/app-release.apk`. Transfer it to the phone and install (enable *Install unknown apps* if needed).
+
+**iOS (macOS):**
+```bash
+flutter build ios --release
+```
+Open the generated Xcode workspace and archive for the App Store or Ad‑hoc distribution.
+
+---
+
+## 🛠 Common Troubleshooting
+
+- **`adb: command not found`** – make sure the Android SDK platform‑tools are in your PATH (`<android‑sdk>/platform-tools`).
+- **Device shows as `offline`** – toggle *USB debugging* off/on, or restart adb:
+  ```bash
+  adb kill-server && adb start-server
+  ```
+- **Wireless connection fails** – ensure both PC and phone are on the **same Wi‑Fi network** and that no VPN/firewall blocks port **5555**. If the app fails to connect to the backend over Wi-Fi, force the backend IP using `python run.py frontend android --ip <YOUR_PC_IP>`.
+- **Flutter doctor shows missing Xcode** – install Xcode and run `sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer`.
+- **Dependency version conflicts** – run `flutter pub outdated` and update the packages with `flutter pub upgrade`.
+- **Cross-Origin (CORS) issues (Web)** – ensure your backend is running at the correct IP/Port defined in your environment configs.
+
+---
+
+## 📂 Project Structure
 
 ```
 NumiIT/
@@ -35,90 +179,9 @@ NumiIT/
 └── run.py            # Cross-platform project runner
 ```
 
-## Prerequisites & Setup (Do this first!)
+---
 
-Before running the app, you need to set up the environment.
-
-### 1. Base Requirements
-* **Python 3.11+**: Required for the FastAPI backend and AI model.
-* **Flutter SDK**: Required for building and running the mobile/web frontend.
-* **PostgreSQL**: Required for the database.
-
-### 2. Database Setup
-Ensure the PostgreSQL service is running on `localhost:5432` with a database named `numiit`.
-* **On Windows**: Start it via Services (`services.msc`) or command line: `net start postgresql-x64-15` (version number may vary).
-* **Create the database**:
-  ```bash
-  psql -U postgres -c "CREATE DATABASE numiit;"
-  ```
-
-### 3. One-Time Installation
-Run the setup script to automatically create the Python virtual environment and install base dependencies.
-```bash
-python run.py setup
-```
-
-### 4. Machine Learning Dependencies
-The ML dependencies (PyTorch, Ultralytics) are large and must be installed manually into the backend's virtual environment for the AI models to work properly.
-```bash
-cd backend
-.\.venv\Scripts\activate  # (or source .venv/bin/activate on Mac/Linux)
-pip install ultralytics torch torchvision
-cd ..
-```
-
-## How to Run NumiIT (Choose your platform)
-
-### 1. Locally Running on Device (Windows / Web)
-Great for quick development and testing directly on your computer.
-
-1. **Start the Backend Server:**
-   ```bash
-   python run.py backend
-   ```
-2. **Start the Frontend (in a new terminal):**
-   - For **Web**: `python run.py frontend chrome` 
-     *(Note: If you face Cross-Origin (CORS) issues in Chrome, ensure your backend is running at the correct IP/Port defined in your environment configs).*
-   - For **Windows Desktop**: `python run.py frontend windows`
-
-### 2. GitHub Codespaces Run
-When running in cloud environments like Codespaces, the easiest way is to use the web build.
-
-1. **Build the Web Frontend:**
-   ```bash
-   python run.py build-web
-   ```
-2. **Start the Backend Server:**
-   ```bash
-   python run.py backend
-   ```
-3. **Access the App:** The FastAPI server automatically serves the Flutter web build. Simply forward port `8000` in Codespaces and click the provided browser link.
-
-### 3. Android Device Run (Native Android via Antigravity IDE)
-If you opened this repository inside the Antigravity IDE, you can build and run the native Android application directly onto your physical phone from within the IDE!
-
-1. **Connect your Android phone**:
-   - **Via USB Cable**: Connect your phone to your computer via a data USB cable.
-   - **Via Wireless (Wi-Fi Debugging)**: Ensure both PC and phone are on the same Wi-Fi network. Pair your device in Android Studio or via terminal (`adb pair <IP>:<PORT>`) and connect via `adb connect <IP>:<PORT>`.
-2. Enable **USB Debugging** (or Wireless Debugging) in your phone's Developer Options and allow the connection prompt on your phone screen.
-3. **The Magic Way:** Simply ask the Antigravity AI assistant: *"Run this project natively on my Android"*. It will automatically compile the native Android app and launch it on your connected device.
-4. **The Manual Way (via Antigravity Terminal):**
-   - Open the **integrated terminal** in Antigravity.
-   - Start the backend server: `python run.py backend`
-   - Open a second terminal tab and start the native Android build: `python run.py frontend android`
-     *(If the app fails to connect to the backend over Wi-Fi, force the backend IP using `python run.py frontend android --ip <YOUR_PC_IP>`)*.
-
-### 4. MacBook and iPhone Run (Native iOS via Antigravity IDE)
-If you cloned this repository inside the Antigravity IDE on a MacBook, you can build and run the native iOS application directly onto your physical iPhone from within the IDE!
-
-1. Connect your iPhone to your MacBook via USB and trust the computer.
-2. **The Magic Way:** Simply ask the Antigravity AI assistant: *"Run this project natively on my iPhone"*. It will automatically compile the native iOS app and launch it on your connected device.
-3. **The Manual Way (via Antigravity Terminal):**
-   - Open the **integrated terminal** in Antigravity.
-   - Start the backend server: `python run.py backend`
-   - Open a second terminal tab and start the native iOS build: `python run.py frontend ios`
-
-## API Endpoints
+## 🔌 API Endpoints
 
 | Method | Endpoint                | Auth     | Description            |
 | ------ | ----------------------- | -------- | ---------------------- |
@@ -133,7 +196,9 @@ If you cloned this repository inside the Antigravity IDE on a MacBook, you can b
 | PUT    | `/api/v1/scans/{id}`    | Bearer   | Update scan            |
 | DELETE | `/api/v1/scans/{id}`    | Bearer   | Delete scan            |
 
-## Database Configuration
+---
+
+## 🗄️ Database Configuration
 
 Edit `backend/.env` to change the PostgreSQL connection:
 
@@ -141,3 +206,24 @@ Edit `backend/.env` to change the PostgreSQL connection:
 DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/numiit
 SECRET_KEY=your-secret-key-here
 ```
+
+---
+
+## 🔐 Permissions (after `flutter create`)
+
+**Android** (`android/app/src/main/AndroidManifest.xml`):
+```xml
+<uses-permission android:name="android.permission.CAMERA" />
+<uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+```
+
+**iOS** (`ios/Runner/Info.plist`):
+```xml
+<key>NSCameraUsageDescription</key>
+<string>NumiIT needs camera access to scan coin inscriptions</string>
+<key>NSPhotoLibraryUsageDescription</key>
+<string>NumiIT needs photo library access to import coin images</string>
+```
+
+---
+*Version 1.0.0 – NumiIT*
