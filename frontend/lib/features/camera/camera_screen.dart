@@ -195,7 +195,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
       // For batch: show mode sheet once, apply to all
       final mode = await ScanModeSheet.show(context);
       if (mode == null || !mounted) return;
-      context.pushReplacement(
+      context.push(
         '/detection',
         extra: {'paths': paths, 'mode': mode.name},
       );
@@ -206,7 +206,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
   Future<void> _navigateWithModeSelection(String imagePath) async {
     final mode = await ScanModeSheet.show(context);
     if (mode == null || !mounted) return;
-    context.pushReplacement(
+    context.push(
       '/detection',
       extra: {'path': imagePath, 'mode': mode.name},
     );

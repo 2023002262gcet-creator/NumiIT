@@ -276,11 +276,15 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
-                            ScanImage(
-                              path: scan.imageLocalPath,
-                              height: imageHeight,
-                              width: double.infinity,
-                              fit: BoxFit.contain,
+                            CustomPaint(
+                              foregroundPainter: BoundingBoxPainter(
+                                regions: scan.regions,
+                                selectedIndex: scan.regions.length > 1 ? _regionIndex : null,
+                              ),
+                              child: ScanImage(
+                                path: scan.imageLocalPath,
+                                height: imageHeight,
+                              ),
                             ),
                             Positioned(
                               top: 12,

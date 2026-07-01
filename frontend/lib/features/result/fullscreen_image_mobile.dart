@@ -17,7 +17,13 @@ void openFullscreenImage(BuildContext context, ScanResult scan, int selectedInde
           minScale: 1.0,
           maxScale: 5.0,
           child: Center(
-            child: Image.file(File(scan.imageLocalPath)),
+            child: CustomPaint(
+              foregroundPainter: BoundingBoxPainter(
+                regions: scan.regions,
+                selectedIndex: selectedIndex,
+              ),
+              child: Image.file(File(scan.imageLocalPath)),
+            ),
           ),
         ),
       ),

@@ -40,14 +40,22 @@ NumiIT/
 Before running the app, you need to set up the environment.
 
 1. **Install Requirements**: Python 3.11+, Flutter SDK, and PostgreSQL.
-2. **Database Setup**: Ensure PostgreSQL is running on `localhost:5432` with a database named `numiit`.
-   ```bash
-   # Using psql
-   psql -U postgres -c "CREATE DATABASE numiit;"
-   ```
-3. **One-Time Installation**: Run the setup script to create the virtual environment and install all dependencies.
+2. **Database Setup**: Ensure the PostgreSQL service is running on `localhost:5432` with a database named `numiit`.
+   - On Windows, you can start it via Services (`services.msc`) or command line: `net start postgresql-x64-15` (version number may vary).
+   - Create the database:
+     ```bash
+     psql -U postgres -c "CREATE DATABASE numiit;"
+     ```
+3. **One-Time Installation**: Run the setup script to create the virtual environment and install base dependencies.
    ```bash
    python run.py setup
+   ```
+4. **Machine Learning Dependencies**: The ML dependencies are large and must be installed manually into the backend's virtual environment for the AI models to work.
+   ```bash
+   cd backend
+   .\.venv\Scripts\activate  # (or source .venv/bin/activate on Mac/Linux)
+   pip install ultralytics torch torchvision
+   cd ..
    ```
 
 ## How to Run NumiIT (Choose your platform)
@@ -60,10 +68,9 @@ Great for quick development and testing directly on your computer.
    python run.py backend
    ```
 2. **Start the Frontend (in a new terminal):**
-   ```bash
-   python run.py frontend chrome
-   ```
-   *(Tip: Use `python run.py frontend windows` for the native Windows desktop app).*
+   - For **Web**: `python run.py frontend chrome` 
+     *(Note: If you face Cross-Origin (CORS) issues in Chrome, ensure your backend is running at the correct IP/Port defined in your environment configs).*
+   - For **Windows Desktop**: `python run.py frontend windows`
 
 ### 2. GitHub Codespaces Run
 When running in cloud environments like Codespaces, the easiest way is to use the web build.
@@ -81,14 +88,16 @@ When running in cloud environments like Codespaces, the easiest way is to use th
 ### 3. Android Device Run (Native Android via Antigravity IDE)
 If you opened this repository inside the Antigravity IDE, you can build and run the native Android application directly onto your physical phone from within the IDE!
 
-1. Connect your Android phone to your computer via USB and ensure both are on the **same Wi-Fi network**.
-2. Enable **USB Debugging** in your phone's Developer Options and allow the connection.
+1. **Connect your Android phone**:
+   - **Via USB Cable**: Connect your phone to your computer via a data USB cable.
+   - **Via Wireless (Wi-Fi Debugging)**: Ensure both PC and phone are on the same Wi-Fi network. Pair your device in Android Studio or via terminal (`adb pair <IP>:<PORT>`) and connect via `adb connect <IP>:<PORT>`.
+2. Enable **USB Debugging** (or Wireless Debugging) in your phone's Developer Options and allow the connection prompt on your phone screen.
 3. **The Magic Way:** Simply ask the Antigravity AI assistant: *"Run this project natively on my Android"*. It will automatically compile the native Android app and launch it on your connected device.
 4. **The Manual Way (via Antigravity Terminal):**
    - Open the **integrated terminal** in Antigravity.
    - Start the backend server: `python run.py backend`
    - Open a second terminal tab and start the native Android build: `python run.py frontend android`
-     *(If it doesn't auto-detect your IP, use `python run.py frontend android --ip <YOUR_IP>`)*.
+     *(If the app fails to connect to the backend over Wi-Fi, force the backend IP using `python run.py frontend android --ip <YOUR_PC_IP>`)*.
 
 ### 4. MacBook and iPhone Run (Native iOS via Antigravity IDE)
 If you cloned this repository inside the Antigravity IDE on a MacBook, you can build and run the native iOS application directly onto your physical iPhone from within the IDE!
