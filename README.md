@@ -39,24 +39,33 @@ NumiIT/
 
 Before running the app, you need to set up the environment.
 
-1. **Install Requirements**: Python 3.11+, Flutter SDK, and PostgreSQL.
-2. **Database Setup**: Ensure the PostgreSQL service is running on `localhost:5432` with a database named `numiit`.
-   - On Windows, you can start it via Services (`services.msc`) or command line: `net start postgresql-x64-15` (version number may vary).
-   - Create the database:
-     ```bash
-     psql -U postgres -c "CREATE DATABASE numiit;"
-     ```
-3. **One-Time Installation**: Run the setup script to create the virtual environment and install base dependencies.
-   ```bash
-   python run.py setup
-   ```
-4. **Machine Learning Dependencies**: The ML dependencies are large and must be installed manually into the backend's virtual environment for the AI models to work.
-   ```bash
-   cd backend
-   .\.venv\Scripts\activate  # (or source .venv/bin/activate on Mac/Linux)
-   pip install ultralytics torch torchvision
-   cd ..
-   ```
+### 1. Base Requirements
+* **Python 3.11+**: Required for the FastAPI backend and AI model.
+* **Flutter SDK**: Required for building and running the mobile/web frontend.
+* **PostgreSQL**: Required for the database.
+
+### 2. Database Setup
+Ensure the PostgreSQL service is running on `localhost:5432` with a database named `numiit`.
+* **On Windows**: Start it via Services (`services.msc`) or command line: `net start postgresql-x64-15` (version number may vary).
+* **Create the database**:
+  ```bash
+  psql -U postgres -c "CREATE DATABASE numiit;"
+  ```
+
+### 3. One-Time Installation
+Run the setup script to automatically create the Python virtual environment and install base dependencies.
+```bash
+python run.py setup
+```
+
+### 4. Machine Learning Dependencies
+The ML dependencies (PyTorch, Ultralytics) are large and must be installed manually into the backend's virtual environment for the AI models to work properly.
+```bash
+cd backend
+.\.venv\Scripts\activate  # (or source .venv/bin/activate on Mac/Linux)
+pip install ultralytics torch torchvision
+cd ..
+```
 
 ## How to Run NumiIT (Choose your platform)
 

@@ -136,11 +136,17 @@ class HistoryNotifier extends Notifier<HistoryState> {
       isSaved: true,
       userEmail: _userEmail,
     );
+    
+    int newId;
     if (updated.id == null) {
-      return _repo.insertScan(updated);
+      newId = await _repo.insertScan(updated);
+    } else {
+      await _repo.updateScan(updated);
+      newId = updated.id!;
     }
-    await _repo.updateScan(updated);
-    return updated.id!;
+    
+    await load();
+    return newId;
   }
 
   Future<void> deleteScan(int id) async {

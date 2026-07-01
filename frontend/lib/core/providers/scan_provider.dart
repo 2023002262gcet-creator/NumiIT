@@ -110,8 +110,13 @@ class ScanNotifier extends Notifier<ScanProcessingState> {
         primaryScript: primary.scriptName,
         primaryConfidence: primary.confidence,
       );
-      ref.read(currentScanProvider.notifier).state = scan;
-      return scan;
+      
+      // Auto-save to history
+      final id = await ref.read(historyProvider.notifier).saveScan(scan);
+      final savedScan = scan.copyWith(id: id, isSaved: true);
+      
+      ref.read(currentScanProvider.notifier).state = savedScan;
+      return savedScan;
     } catch (e) {
       state = state.copyWith(
         isProcessing: false,

@@ -22,7 +22,9 @@ void openFullscreenImage(BuildContext context, ScanResult scan, int selectedInde
                 regions: scan.regions,
                 selectedIndex: selectedIndex,
               ),
-              child: Image.file(File(scan.imageLocalPath)),
+              child: scan.imageLocalPath.startsWith('http')
+                  ? Image.network(scan.imageLocalPath)
+                  : Image.file(File(scan.imageLocalPath)),
             ),
           ),
         ),
