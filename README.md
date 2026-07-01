@@ -74,71 +74,85 @@ cd ..
 
 ---
 
-## 📱 Device Setup
+## 🚀 Step-by-Step: How to Run the App (Backend + Android)
 
-### Set up Android development environment
-1. Install **Android Studio** and ensure the **Command‑line tools** and **Android SDK 33+** are installed.
-2. Open **Settings → About phone** on your device, tap **Build number** 7 times to enable Developer Options.
-3. In **Developer options**, turn on **USB debugging** and (optionally) **Wireless debugging**.
+To successfully run the mobile app and connect it to the AI backend, you must run both the backend server and the frontend app at the same time. 
 
-### Set up iOS development environment (macOS only)
-1. Install **Xcode** from the App Store.
-2. Install CocoaPods: `sudo gem install cocoapods`
-3. Enable **Developer mode** on your iPhone (Settings → Privacy & Security → Developer Mode).
-4. Connect via USB to trust the Mac.
-
----
-
-## 🚀 Running the App
-
-### 1. Start the Backend Server
-First, you must start the FastAPI backend service:
+### Step 1: Start the Backend Server
+You must start the FastAPI backend service first so the mobile app has an AI to talk to.
+Open a terminal in the root folder of the project and run:
 ```bash
 python run.py backend
 ```
+*(Leave this terminal window open! The backend must stay running.)*
 
-### 2. Start the Frontend (Choose Your Platform)
+### Step 2: Prepare Your Android Phone
+1. Connect your Android phone to your computer with a **USB cable**.
+2. On your phone, go to **Settings → About phone** and tap **Build number** 7 times to enable Developer Options.
+3. Go back to **Settings → System → Developer options** and turn on **USB debugging**.
+4. When prompted on your phone screen, tap **Allow** to trust your computer.
+5. Verify your computer sees your phone by opening a *new* terminal and running:
+   ```bash
+   adb devices
+   ```
+   *(You should see a device ID listed next to the word `device`).*
+
+### Step 3: Run the Frontend (Mobile App)
+With your backend running (Step 1) and your phone connected via USB (Step 2), you can now build and launch the app directly onto your phone.
+
+In a **new terminal window**, run:
+```bash
+flutter run
+```
+*(If you have multiple devices connected, it might ask you to choose one. Press the number corresponding to your physical Android phone).*
+
+**⚠️ Important Note on Connecting the Backend:** 
+When running on a physical Android phone, the app automatically knows to connect to your computer's backend over the USB connection. If you decide to run the app over Wi-Fi (Wireless Debugging) instead of USB, you must tell the app your computer's IP address by running: `python run.py frontend android --ip <YOUR_PC_WIFI_IP>`.
+
+---
+
+## 📦 Step-by-Step: How to Build & Install the Android APK
+
+If you want to build a standalone APK file that you can share with others or install permanently on your phone without needing a computer, follow these steps:
+
+### Step 1: Build the Release APK
+Open a terminal in the root folder and run:
+```bash
+flutter build apk --release
+```
+*(This process may take a few minutes as it compiles the entire app).*
+
+### Step 2: Locate the APK File
+Once the build is complete, you can find the generated APK file at this exact location:
+`build/app/outputs/flutter-apk/app-release.apk`
+
+### Step 3: Install the APK on Your Phone
+You can either email this file to yourself, upload it to Google Drive, or transfer it directly via USB to your phone.
+To install it directly via USB using your terminal, run:
+```bash
+adb install build/app/outputs/flutter-apk/app-release.apk
+```
+*(Make sure your phone is connected and USB debugging is enabled).*
+
+---
+
+## 🌐 Running on Other Platforms
 
 **A. Locally on Windows / Web**
 - **Web**: `python run.py frontend chrome` 
   *(Note: The camera is not available in the browser; the UI falls back to Pick from Gallery).*
 - **Windows Desktop**: `python run.py frontend windows`
 
-**B. Android Device (Native)**
-Connect your phone via USB or Pair via Wi-Fi (`adb pair <IP>:<PORT>` and `adb connect <IP>:<PORT>`).
-```bash
-flutter run
-# Or specify device: flutter run -d <device-id>
-```
-*(If using the **Antigravity IDE**, open the terminal, start the backend, and run `python run.py frontend android`).*
-
-**C. iPhone / iOS Device (Native via macOS)**
+**B. iPhone / iOS Device (Native via macOS)**
 Ensure your iPhone is connected via USB or Network.
 ```bash
 flutter run -d <ios-device-id>
 ```
-*(If using the **Antigravity IDE** on a Mac, open the terminal, start the backend, and run `python run.py frontend ios`).*
 
-**D. GitHub Codespaces**
+**C. GitHub Codespaces**
 1. Build Web Frontend: `python run.py build-web`
 2. Start Backend: `python run.py backend`
 3. The FastAPI server automatically serves the Flutter web build on port 8000.
-
----
-
-## 📦 Building a Release Package
-
-**Android APK:**
-```bash
-flutter build apk --release
-```
-The APK will be at `build/app/outputs/flutter-apk/app-release.apk`. Transfer it to the phone and install (enable *Install unknown apps* if needed).
-
-**iOS (macOS):**
-```bash
-flutter build ios --release
-```
-Open the generated Xcode workspace and archive for the App Store or Ad‑hoc distribution.
 
 ---
 
@@ -149,7 +163,7 @@ Open the generated Xcode workspace and archive for the App Store or Ad‑hoc dis
   ```bash
   adb kill-server && adb start-server
   ```
-- **Wireless connection fails** – ensure both PC and phone are on the **same Wi‑Fi network** and that no VPN/firewall blocks port **5555**. If the app fails to connect to the backend over Wi-Fi, force the backend IP using `python run.py frontend android --ip <YOUR_PC_IP>`.
+- **Wireless connection fails** – ensure both PC and phone are on the **same Wi‑Fi network** and that no VPN/firewall blocks port **5555**.
 - **Flutter doctor shows missing Xcode** – install Xcode and run `sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer`.
 - **Dependency version conflicts** – run `flutter pub outdated` and update the packages with `flutter pub upgrade`.
 - **Cross-Origin (CORS) issues (Web)** – ensure your backend is running at the correct IP/Port defined in your environment configs.
