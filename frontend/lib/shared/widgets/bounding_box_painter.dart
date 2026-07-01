@@ -16,6 +16,13 @@ class BoundingBoxPainter extends CustomPainter {
 
     for (int i = 0; i < regions.length; i++) {
       final region = regions[i];
+
+      // Skip drawing if the region is unidentifiable (dash)
+      final trans = region.transliteration.trim();
+      if (trans == '—' || trans == '-') {
+        continue;
+      }
+
       final isSelected = selectedIndex == null || selectedIndex == i;
       final isPrimary = selectedIndex == null; // If null, highlight all, or maybe distinct colors
 
