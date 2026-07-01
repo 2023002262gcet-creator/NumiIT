@@ -17,4 +17,3 @@ ultralytics
 torch
 torchvision
 opencv-python-headless
-Levenshtein
