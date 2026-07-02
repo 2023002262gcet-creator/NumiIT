@@ -17,3 +17,9 @@ Thumbs.db
 # Secrets
 .env
 *.keystore
+
+# Generated files
+pubspec.lock
+generated_plugin_registrant.*
+GeneratedPluginRegistrant.*
+generated_plugins.cmake
