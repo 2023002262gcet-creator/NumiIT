@@ -52,96 +52,17 @@ class MLServiceStub implements MLService {
 }
 
 MLAnalysisResult _getMockResult(ScanMode mode) {
-  if (mode == ScanMode.character) {
-    return MLAnalysisResult(
-      scanMode: 'character',
-      regions: [
-        DetectedRegion(
-          regionIndex: 0,
-          boundingBox: const Rect.fromLTWH(0.1, 0.15, 0.15, 0.2),
-          scriptName: 'Brahmi',
-          originalText: '𑀫',
-          transliteration: 'ma',
-          translation: "Consonant 'ma'",
-          dynastyContext: 'Brahmi Script – Handwritten / Distorted Character Recognition',
-          confidence: 0.91,
-          glyphCount: 1,
-        ),
-        DetectedRegion(
-          regionIndex: 1,
-          boundingBox: const Rect.fromLTWH(0.28, 0.15, 0.15, 0.2),
-          scriptName: 'Brahmi',
-          originalText: '𑀳',
-          transliteration: 'ha',
-          translation: "Consonant 'ha'",
-          dynastyContext: 'Brahmi Script – Handwritten / Distorted Character Recognition',
-          confidence: 0.87,
-          glyphCount: 1,
-        ),
-        DetectedRegion(
-          regionIndex: 2,
-          boundingBox: const Rect.fromLTWH(0.46, 0.15, 0.15, 0.2),
-          scriptName: 'Brahmi',
-          originalText: '𑀸',
-          transliteration: 'ā',
-          translation: "Long vowel 'ā'",
-          dynastyContext: 'Brahmi Script – Handwritten / Distorted Character Recognition',
-          confidence: 0.79,
-          glyphCount: 1,
-        ),
-      ],
-      eraScores: [],
-    );
-  }
-
-  // Coin mode mock — includes negative scores
   return MLAnalysisResult(
-    scanMode: 'coin',
+    scanMode: mode == ScanMode.character ? 'character' : 'coin',
     eraScores: [
       const EraScore(
-          era: 'Rudrasena II',
-          className: 'rudrasena_ii',
-          confidence: 0.91,
-          isPrimary: true),
-      const EraScore(
-          era: 'Brahmi Kshatrap',
-          className: 'brahmi_kshatrap',
-          confidence: 0.07,
-          isPrimary: false),
-      const EraScore(
-          era: 'Rudrasena I',
-          className: 'rudrasena_i',
-          confidence: 0.02,
-          isPrimary: false),
-      const EraScore(
-          era: 'Nahapana',
-          className: 'nahapana',
-          confidence: 0.0,
-          isPrimary: false),
-      const EraScore(
-          era: 'Rudradaman I',
-          className: 'rudradaman_i',
-          confidence: 0.0,
-          isPrimary: false),
-      const EraScore(
-          era: 'Unknown / Other Era',
-          className: 'unknown',
-          confidence: 0.0,
-          isPrimary: false),
-    ],
-    regions: [
-      DetectedRegion(
-        regionIndex: 0,
-        boundingBox: const Rect.fromLTWH(0.1, 0.15, 0.8, 0.7),
-        scriptName: 'Brahmi',
-        originalText: '𑀫𑀳𑀸𑀭𑀸𑀚',
-        transliteration: 'Mahākṣatrapa Rudrasena',
-        translation: 'Great Satrap Rudrasena II',
-        dynastyContext: 'Rudrasena II – Western Kshatrapas (c. 255–278 CE) | Silver dramma of Rudrasena II with Kshatrapa titles in Brahmi script.',
-        confidence: 0.91,
-        glyphCount: 6,
+        era: 'Unknown / Not Available',
+        className: 'unknown',
+        confidence: 0.0,
+        isPrimary: true,
       ),
     ],
+    regions: [],
   );
 }
 
@@ -207,7 +128,18 @@ class DioMLService implements MLService {
       }
 
       if (fileBytes == null) {
-        return _getMockResult(mode);
+        return MLAnalysisResult(
+          scanMode: mode == ScanMode.character ? 'character' : 'coin',
+          eraScores: [
+            const EraScore(
+              era: 'Unknown / Other Era',
+              className: 'unknown',
+              confidence: 0.0,
+              isPrimary: true,
+            ),
+          ],
+          regions: [],
+        );
       }
 
       final apiService = _ref.read(apiServiceProvider);
@@ -249,7 +181,18 @@ class DioMLService implements MLService {
       if (kDebugMode) {
         print('ML Service upload analysis error: $e');
       }
-      return _getMockResult(mode);
+      return MLAnalysisResult(
+        scanMode: mode == ScanMode.character ? 'character' : 'coin',
+        eraScores: [
+          const EraScore(
+            era: 'Unknown / Other Era',
+            className: 'unknown',
+            confidence: 0.0,
+            isPrimary: true,
+          ),
+        ],
+        regions: [],
+      );
     }
   }
 }

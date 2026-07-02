@@ -429,30 +429,32 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
         foregroundColor: Colors.white,
         title: const Text('Import Coin Image'),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.web, size: 64, color: Colors.white54),
-            const SizedBox(height: 16),
-            Text(
-              'Camera is not available in the browser.\nUse gallery import to scan a coin.',
-              textAlign: TextAlign.center,
-              style: AppTypography.body(14, color: Colors.white70),
-            ),
-            const SizedBox(height: 32),
-            ElevatedButton.icon(
-              onPressed: _gallery,
-              icon: const Icon(Icons.photo_library),
-              label: const Text('Pick from Gallery'),
-            ),
-            const SizedBox(height: 12),
-            TextButton(
-              onPressed: () => context.pop(),
-              child: const Text('Go Back', style: TextStyle(color: Colors.white54)),
-            ),
-          ],
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.web, size: 64, color: Colors.white54),
+              const SizedBox(height: 16),
+              Text(
+                'Camera is not available in the browser.\nUse gallery import to scan a coin.',
+                textAlign: TextAlign.center,
+                style: AppTypography.body(14, color: Colors.white70),
+              ),
+              const SizedBox(height: 32),
+              ElevatedButton.icon(
+                onPressed: _gallery,
+                icon: const Icon(Icons.photo_library),
+                label: const Text('Pick from Gallery'),
+              ),
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: () => context.pop(),
+                child: const Text('Go Back', style: TextStyle(color: Colors.white54)),
+              ),
+            ],
+          ),
         ),
       ),
     );

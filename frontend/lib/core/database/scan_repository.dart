@@ -16,83 +16,7 @@ class ScanRepository {
   final DbHelper _dbHelper;
 
   // In-memory fallback database for Web
-  static final List<ScanResult> _inMemoryScans = [
-    ScanResult(
-      id: 1,
-      imageLocalPath: 'https://images.unsplash.com/photo-1621972750749-0fbb1abb7736?w=400',
-      imageThumbnailPath: 'https://images.unsplash.com/photo-1621972750749-0fbb1abb7736?w=200',
-      scannedAt: DateTime.now().subtract(const Duration(days: 1)),
-      primaryScript: 'Brahmi',
-      primaryConfidence: 0.94,
-      notes: 'Silver Karshapana showing five punch marks including sun and six-arm symbol from Mauryan Empire.',
-      isSaved: true,
-      isStarred: true,
-      userEmail: 'guest',
-      regions: [
-        const DetectedRegion(
-          regionIndex: 0,
-          boundingBox: Rect.fromLTRB(0.1, 0.1, 0.9, 0.9),
-          scriptName: 'Brahmi',
-          originalText: '𑀤𑀾𑀠𑀫𑀺𑀢𑀺',
-          transliteration: 'Dṛḍhamiti',
-          translation: 'Firm in devotion / Strong friend',
-          dynastyContext: 'Mauryan Dynasty (Ashoka the Great, c. 268–232 BCE)',
-          confidence: 0.94,
-          glyphCount: 4,
-        ),
-      ],
-    ),
-    ScanResult(
-      id: 2,
-      imageLocalPath: 'https://images.unsplash.com/photo-1599420186946-7b6fb4e297f0?w=400',
-      imageThumbnailPath: 'https://images.unsplash.com/photo-1599420186946-7b6fb4e297f0?w=200',
-      scannedAt: DateTime.now().subtract(const Duration(days: 3)),
-      primaryScript: 'Kharoshthi',
-      primaryConfidence: 0.86,
-      notes: 'Bilingual silver drachm of Indo-Greek King Menander I Soter.',
-      isSaved: true,
-      isStarred: false,
-      userEmail: 'guest',
-      regions: [
-        const DetectedRegion(
-          regionIndex: 0,
-          boundingBox: Rect.fromLTRB(0.15, 0.15, 0.85, 0.85),
-          scriptName: 'Kharoshthi',
-          originalText: '𐨨𐨂𐨢𐨿𐨪𐨌 𐨣𐨨𐨆 𐨨𐨅𐨣𐨡𐨿𐨪𐨯𐨿𐨩',
-          transliteration: 'Maharajasa tratarasa Menadrasa',
-          translation: 'Of King Menander the Savior',
-          dynastyContext: 'Indo-Greek Kingdom (Menander I, c. 165–130 BCE)',
-          confidence: 0.86,
-          glyphCount: 8,
-        ),
-      ],
-    ),
-    ScanResult(
-      id: 3,
-      imageLocalPath: 'https://images.unsplash.com/photo-1508962914676-134849a727f0?w=400',
-      imageThumbnailPath: 'https://images.unsplash.com/photo-1508962914676-134849a727f0?w=200',
-      scannedAt: DateTime.now().subtract(const Duration(days: 5)),
-      primaryScript: 'Persian',
-      primaryConfidence: 0.79,
-      notes: 'Copper Dam minted at Urdu Zafar Qarin in the reign of Akbar the Great.',
-      isSaved: true,
-      isStarred: true,
-      userEmail: 'guest',
-      regions: [
-        const DetectedRegion(
-          regionIndex: 0,
-          boundingBox: Rect.fromLTRB(0.2, 0.2, 0.8, 0.8),
-          scriptName: 'Persian',
-          originalText: 'فلس اکبر شاهی ضرب اردو ظفر قرین',
-          transliteration: 'Fals Akbar Shahi Zarb Urdu Zafar Qarin',
-          translation: 'Copper coin of Shah Akbar, struck at the Camp associated with Victory',
-          dynastyContext: 'Mughal Empire (Jalal-ud-din Muhammad Akbar, c. 1556–1605 CE)',
-          confidence: 0.79,
-          glyphCount: 12,
-        ),
-      ],
-    ),
-  ];
+  static final List<ScanResult> _inMemoryScans = [];
 
   Future<int> insertScan(ScanResult scan) async {
     final email = scan.userEmail ?? 'guest';
@@ -233,7 +157,7 @@ class ScanRepository {
 
     // Local Fallback (SQLite or memory)
     if (kIsWeb) {
-      var list = _inMemoryScans.where((s) => s.id! <= 3 || s.userEmail == email).toList();
+      var list = _inMemoryScans.where((s) => s.userEmail == email).toList();
 
       if (scripts != null && scripts.isNotEmpty) {
         list = list.where((s) => scripts.any((script) =>
@@ -276,7 +200,7 @@ class ScanRepository {
     final args = <dynamic>[];
 
     // Filter by email. For guest users, we also include local DB scans where user_email is guest
-    where.add('(user_email = ? OR id <= 3)');
+    where.add('(user_email = ?)');
     args.add(email);
 
     if (scripts != null && scripts.isNotEmpty) {
@@ -335,7 +259,7 @@ class ScanRepository {
     }
 
     if (kIsWeb) {
-      final list = _inMemoryScans.where((s) => s.id! <= 3 || s.userEmail == email).toList();
+      final list = _inMemoryScans.where((s) => s.userEmail == email).toList();
       list.sort((a, b) {
         if (a.isStarred && !b.isStarred) return -1;
         if (!a.isStarred && b.isStarred) return 1;
@@ -347,7 +271,7 @@ class ScanRepository {
     final db = await _dbHelper.database;
     final rows = await db.query(
       'scans',
-      where: 'user_email = ? OR id <= 3',
+      where: 'user_email = ?',
       whereArgs: [email],
       orderBy: 'is_starred DESC, scanned_at DESC',
       limit: limit,
@@ -384,11 +308,11 @@ class ScanRepository {
     }
 
     if (kIsWeb) {
-      _inMemoryScans.removeWhere((s) => s.id! > 3 && s.userEmail == email);
+      _inMemoryScans.removeWhere((s) => s.userEmail == email);
       return;
     }
     final db = await _dbHelper.database;
-    await db.delete('scans', where: 'user_email = ? AND id > 3', whereArgs: [email]);
+    await db.delete('scans', where: 'user_email = ?', whereArgs: [email]);
   }
 
   Map<String, dynamic> _toMap(ScanResult scan) => {

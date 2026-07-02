@@ -37,6 +37,7 @@ dependencies:
   http: ^1.2.2
   webview_flutter: ^4.5.0
   dio: ^5.4.0
+  sqflite_common_ffi: ^2.4.2
 
 dev_dependencies:
   flutter_test:
