@@ -1,21 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
-class HtmlWebViewPage extends StatelessWidget {
+class HtmlWebViewPage extends StatefulWidget {
   final String assetPath;
-  const HtmlWebViewPage({Key? key, required this.assetPath}) : super(key: key);
+  const HtmlWebViewPage({super.key, required this.assetPath});
+
+  @override
+  State<HtmlWebViewPage> createState() => _HtmlWebViewPageState();
+}
+
+class _HtmlWebViewPageState extends State<HtmlWebViewPage> {
+  late final WebViewController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..loadFlutterAsset(widget.assetPath);
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('NumiIT')), // Simple title
-      body: WebView(
-        initialUrl: 'about:blank',
-        onWebViewCreated: (controller) async {
-          await controller.loadFlutterAsset(assetPath);
-        },
-        javascriptMode: JavascriptMode.unrestricted,
-      ),
+      body: WebViewWidget(controller: _controller),
     );
   }
 }
