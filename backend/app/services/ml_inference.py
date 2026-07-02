@@ -431,7 +431,7 @@ def _get_circular_order(characters: list[dict], regions: list[dict]) -> tuple[li
     return sorted_chars, sorted_regions
 
 
-def _align_and_match_sequence(characters: list[dict], regions: list[dict]) -> tuple[list[dict], list[dict], dict | None]:
+def _align_and_match_sequence(characters: list[dict], regions: list[dict]) -> tuple[list[dict], list[dict], str | None, dict | None]:
     """Find the best circular shift that matches a known legend template."""
     if not characters:
         return characters, regions, None
@@ -444,35 +444,78 @@ def _align_and_match_sequence(characters: list[dict], regions: list[dict]) -> tu
     detected_iast_set = {c.get("iast", "").lower().replace(" ", "") for c in characters}
     if not detected_iast_set.intersection(UNIQUE_NAME_CHARS):
         # No unique king/father characters detected; cannot confidently identify the king.
-        return characters, regions, None
+        return characters, regions, None, None
         
     n = len(characters)
-    best_distance = float('inf')
+    best_score = -1.0
     best_shift = 0
-    best_legend_key = None
+    best_legend_keys = []
     
     # Generate all candidate strings (transliterations)
     for shift in range(n):
         shifted_chars = characters[shift:] + characters[:shift]
         candidate_str = "".join(c.get("iast", "").lower().replace(" ", "") for c in shifted_chars)
+        window_size = len(candidate_str)
         
-        # Compare against all known legends
+        if window_size == 0:
+            continue
+            
+        # Compare against all known legends using a sliding window to eliminate length bias
         for key, info in KNOWN_LEGENDS.items():
-            dist = _levenshtein_distance(candidate_str, info["legend"])
-            if dist < best_distance:
-                best_distance = dist
+            legend = info["legend"]
+            legend_full = legend + legend # for circular wrap-around
+            
+            if window_size >= len(legend):
+                dist = _levenshtein_distance(candidate_str, legend)
+            else:
+                dist = float('inf')
+                for i in range(len(legend)):
+                    sub_legend = legend_full[i:i+window_size]
+                    d = _levenshtein_distance(candidate_str, sub_legend)
+                    if d < dist:
+                        dist = d
+            
+            # Accuracy score (0.0 to 1.0). 1.0 means perfect substring match.
+            score = 1.0 - (dist / window_size)
+            
+            if score > best_score:
+                best_score = score
                 best_shift = shift
-                best_legend_key = key
+                best_legend_keys = [key]
+            elif score == best_score and key not in best_legend_keys:
+                best_legend_keys.append(key)
+                
+    # If the score is too low, we cannot identify the king.
+    if best_score < 0.5:
+        return characters, regions, None, None
+
+    ambiguous_base_name = None
+    if len(best_legend_keys) > 1:
+        base_names = set()
+        for key in best_legend_keys:
+            king_name = KNOWN_LEGENDS[key]["king"]
+            # Remove " I", " II", " III", " IV" to get base name
+            base = king_name.split(" I")[0].strip()
+            base_names.add(base)
+            
+        if len(base_names) == 1:
+            ambiguous_base_name = base_names.pop()
+        else:
+            # Ambiguous across DIFFERENT kings, truly unknown
+            return characters, regions, None, None
                 
     # Realign lists based on best shift
     aligned_chars = characters[best_shift:] + characters[:best_shift]
     aligned_regions = regions[best_shift:] + regions[:best_shift]
     
-    match_info = None
-    if best_legend_key:
-        match_info = KNOWN_LEGENDS[best_legend_key]
+    best_key = best_legend_keys[0]
+    match_info = KNOWN_LEGENDS[best_key].copy()
+    
+    if ambiguous_base_name:
+        match_info["king"] = ambiguous_base_name
+        match_info["father"] = "Unknown"
         
-    return aligned_chars, aligned_regions, match_info
+    return aligned_chars, aligned_regions, best_key, match_info
 
 def _normalize_class_name(raw: str) -> str:
     """Lowercase, strip spaces, replace spaces/dashes with underscores."""
@@ -617,7 +660,7 @@ def infer_coin(image_path: str) -> dict:
         characters, regions = _get_circular_order(characters, regions)
         
         # Align the starting point and match against known legends
-        characters, regions, match_info = _align_and_match_sequence(characters, regions)
+        characters, regions, best_legend_key, match_info = _align_and_match_sequence(characters, regions)
 
         # Re-index regions after sort
         for i, r in enumerate(regions):
@@ -625,31 +668,28 @@ def infer_coin(image_path: str) -> dict:
 
         # Now determine the primary era based on the OCR template match
         primary_class = "unknown"
-        if match_info:
-            # We must find the key in ERA_CONTEXT that matches best_legend_key.
-            for key in KNOWN_LEGENDS.keys():
-                if match_info == KNOWN_LEGENDS[key]:
-                    primary_class = key
-                    break
+        if best_legend_key:
+            primary_class = best_legend_key
         elif characters:
             # Characters were detected, but no king could be identified (e.g. only titles found)
             primary_class = "brahmi_kshatrap"
 
         ctx = _get_era_context(primary_class)
+        
+        # Update the regions with the historically accurate dynasty context
+        for r in regions:
+            r["dynastyContext"] = ctx.get('dynasty', 'Unknown Dynasty')
 
-        # Build era_scores based on the matched template (100% confidence for the match, 0 for others)
+        # Build era_scores based on the matched template
         era_scores = []
-        for era_key in ERA_CONTEXT.keys():
-            if era_key in ("brahmi_kshatrap", "unknown"):
-                continue
-            is_match = (era_key == primary_class)
+        if primary_class != "unknown":
+            display_era = match_info["king"] if match_info else ERA_CONTEXT.get(primary_class, {}).get("era", "Unknown")
             era_scores.append({
-                "era": ERA_CONTEXT[era_key]["era"],
-                "class_name": era_key,
-                "confidence": 1.0 if is_match else 0.0,
-                "is_primary": is_match,
+                "era": display_era,
+                "class_name": primary_class,
+                "confidence": 1.0,
+                "is_primary": True,
             })
-        era_scores.sort(key=lambda x: x["confidence"], reverse=True)
 
         if not regions:
             # No characters detected, so it's unknown
@@ -800,7 +840,7 @@ def infer_character(image_path: str) -> dict:
         characters, regions = _get_circular_order(characters, regions)
         
         # Align the starting point and match against known legends
-        characters, regions, match_info = _align_and_match_sequence(characters, regions)
+        characters, regions, best_legend_key, match_info = _align_and_match_sequence(characters, regions)
 
         # Re-index regions after sort
         for i, r in enumerate(regions):

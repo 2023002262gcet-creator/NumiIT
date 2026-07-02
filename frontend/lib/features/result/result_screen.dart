@@ -17,7 +17,6 @@ import '../../shared/widgets/bounding_box_painter.dart';
 import 'fullscreen_image.dart';
 import 'widgets/details_tab.dart';
 import 'widgets/translation_tab.dart';
-import 'widgets/transliteration_tab.dart';
 
 class ResultScreen extends ConsumerStatefulWidget {
   const ResultScreen({super.key, this.scanResult, this.scanId});
@@ -213,7 +212,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
     final imageHeight = screenHeight < 700 ? 140.0 : 180.0;
 
     return DefaultTabController(
-      length: 3,
+      length: 2,
       child: Scaffold(
         drawer: AppNavigationDrawer(),
         appBar: AppBar(
@@ -295,29 +294,33 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                         ),
                       ),
                     ),
-                    _buildRegionSelector(scan),
                     TabBar(
                       labelColor: Theme.of(context).colorScheme.onSurface,
                       unselectedLabelColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
                       tabs: const [
-                        Tab(text: 'Translation'),
-                        Tab(text: 'Transliteration'),
-                        Tab(text: 'Details'),
+                        Tab(text: 'Characters'),
+                        Tab(text: 'Ruler Details'),
                       ],
                     ),
                   ],
                 ),
               ),
               Expanded(
-                child: region == null
-                    ? const Center(child: Text('No regions'))
-                    : TabBarView(
-                        children: [
-                          TranslationTab(region: region),
-                          TransliterationTab(region: region),
-                          DetailsTab(scan: scan),
-                        ],
-                      ),
+                child: TabBarView(
+                  children: [
+                    Column(
+                      children: [
+                        _buildRegionSelector(scan),
+                        Expanded(
+                          child: region == null
+                              ? const Center(child: Text('No regions'))
+                              : TranslationTab(region: region),
+                        ),
+                      ],
+                    ),
+                    DetailsTab(scan: scan),
+                  ],
+                ),
               ),
             ],
           ),

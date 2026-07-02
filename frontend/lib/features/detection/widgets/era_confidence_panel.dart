@@ -127,7 +127,7 @@ class _EraConfidencePanelState extends State<EraConfidencePanel>
               ),
               const SizedBox(width: 6),
               Text(
-                'Era Confidence Analysis',
+                'Ruler Analysis',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
