@@ -16,11 +16,13 @@ class MLAnalysisResult {
     required this.regions,
     this.eraScores = const [],
     this.scanMode = 'coin',
+    this.primaryConfidence = 0.0,
   });
 
   final List<DetectedRegion> regions;
   final List<EraScore> eraScores;
   final String scanMode;
+  final double primaryConfidence;
 }
 
 abstract class MLService {
@@ -171,11 +173,13 @@ class DioMLService implements MLService {
           .toList();
 
       final scanModeStr = response['scan_mode'] as String? ?? modeStr;
+      final apiPrimaryConfidence = (response['primary_confidence'] as num?)?.toDouble() ?? 0.0;
 
       return MLAnalysisResult(
         regions: regions,
         eraScores: eraScores,
         scanMode: scanModeStr,
+        primaryConfidence: apiPrimaryConfidence,
       );
     } catch (e) {
       if (kDebugMode) {

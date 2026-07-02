@@ -108,7 +108,7 @@ class ScanNotifier extends Notifier<ScanProcessingState> {
         eraScores: eraScores,
         scanMode: mode.name,
         primaryScript: primary.scriptName,
-        primaryConfidence: primary.confidence,
+        primaryConfidence: result.primaryConfidence,
       );
       
       // Auto-save to history
