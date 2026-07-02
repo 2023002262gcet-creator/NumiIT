@@ -28,16 +28,17 @@ class AppBottomNav extends StatelessWidget {
     }
 
     return NavigationBar(
-      height: 56,
+      height: 65,
+      elevation: 8,
       selectedIndex: currentIndex,
       onDestinationSelected: go,
       backgroundColor: AppColors.surfaceCard,
-      indicatorColor: AppColors.accent.withValues(alpha: 0.3),
+      indicatorColor: AppColors.accent.withValues(alpha: 0.25),
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       destinations: [
         _dest(Icons.home_outlined, Icons.home, 'Home', 0),
-        _scanDest(1),
-        _dest(Icons.history, Icons.history, 'History', 2),
+        _dest(Icons.camera_alt_outlined, Icons.camera_alt, 'Scan', 1),
+        _dest(Icons.history_outlined, Icons.history, 'History', 2),
         _dest(Icons.settings_outlined, Icons.settings, 'Settings', 3),
       ],
     );
@@ -56,41 +57,7 @@ class AppBottomNav extends StatelessWidget {
     );
   }
 
-  NavigationDestination _scanDest(int index) {
-    final active = index == currentIndex;
-    return NavigationDestination(
-      icon: _scanIcon(active),
-      selectedIcon: _scanIcon(true),
-      label: 'Scan',
-    );
-  }
-
-  Widget _scanIcon(bool active) {
-    return Container(
-      width: 28,
-      height: 28,
-      decoration: BoxDecoration(
-        color: AppColors.accent,
-        shape: BoxShape.circle,
-        boxShadow: active
-            ? [
-                BoxShadow(
-                  color: AppColors.accent.withValues(alpha: 0.35),
-                  blurRadius: 6,
-                  offset: const Offset(0, -1),
-                ),
-              ]
-            : null,
-      ),
-      child: Icon(
-        Icons.camera_alt,
-        color: AppColors.primaryDark,
-        size: 16,
-      ),
-    );
-  }
-
   Widget _withDot(IconData icon, bool active) {
-    return Icon(icon, size: 24);
+    return Icon(icon, size: 26, color: active ? AppColors.accent : AppColors.textSecondary);
   }
 }

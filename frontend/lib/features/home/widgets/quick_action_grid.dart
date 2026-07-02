@@ -21,9 +21,17 @@ class QuickActionGrid extends ConsumerWidget {
         Colors.purple.withValues(alpha: 0.1),
         () async {
           HapticFeedback.lightImpact();
-          final path = await ref.read(imageServiceProvider).pickFromGallery();
-          if (path != null && context.mounted) {
-            context.push('/detection', extra: path);
+          try {
+            final path = await ref.read(imageServiceProvider).pickFromGallery();
+            if (path != null && context.mounted) {
+              context.push('/detection', extra: path);
+            }
+          } catch (e) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Failed to open gallery: Please check storage permissions. ($e)')),
+              );
+            }
           }
         },
       ),

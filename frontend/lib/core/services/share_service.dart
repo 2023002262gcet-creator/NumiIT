@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:share_plus/share_plus.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:universal_io/io.dart';
 
 import '../models/scan_result.dart';
 
@@ -39,9 +41,12 @@ Scanned: ${scan.scannedAt.toIso8601String()}
         _escape(s.notes ?? ''),
       ].join(','));
     }
+    final tempDir = await getTemporaryDirectory();
+    final file = File('${tempDir.path}/numiit_history.csv');
+    await file.writeAsString(buffer.toString());
+    
     await Share.shareXFiles(
-      [],
-      text: buffer.toString(),
+      [XFile(file.path, mimeType: 'text/csv')],
       subject: 'NumiIT Export CSV',
     );
   }

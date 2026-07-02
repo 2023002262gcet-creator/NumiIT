@@ -56,7 +56,9 @@ class DetectedRegion {
       ),
       scriptName: json['scriptName'] as String,
       originalText: json['originalText'] as String,
-      fontChar: (json['fontChar'] as String?) ?? '',
+      fontChar: (json['fontChar'] as String?)?.isNotEmpty == true 
+          ? json['fontChar'] as String 
+          : _fallbackFontMap[json['originalText'] as String] ?? '',
       transliteration: json['transliteration'] as String,
       translation: json['translation'] as String,
       dynastyContext: json['dynastyContext'] as String,
@@ -64,6 +66,25 @@ class DetectedRegion {
       glyphCount: json['glyphCount'] as int,
     );
   }
+
+  static const _fallbackFontMap = <String, String>{
+    '𑀤': 'A',
+    '𑀤𑁆𑀭': 'B',
+    '𑀳': 'C',
+    '𑀚𑁆𑀜𑀂': 'D',
+    '𑀚𑁆𑀜𑁄': 'E',
+    '𑀓𑁆𑀱': 'F',
+    '𑀫': 'G',
+    '𑀦': 'H',
+    '𑀧': 'I',
+    '𑀧𑀼': 'J',
+    '𑀭': 'K',
+    '𑀭𑀼': 'L',
+    '𑀲': 'M',
+    '𑀲𑁂': 'M',
+    '𑀢𑁆𑀭': 'N',
+    '𑀯𑀺': 'O',
+  };
 
   static String encodeList(List<DetectedRegion> regions) =>
       jsonEncode(regions.map((r) => r.toJson()).toList());

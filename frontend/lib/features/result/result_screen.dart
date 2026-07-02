@@ -77,17 +77,24 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
   }
 
   void _copyAll() {
-    final region = _region;
-    if (region == null) return;
-    final text = 'Script: ${region.scriptName}\n'
-        'Original: ${region.originalText}\n'
-        'Transliteration: ${region.transliteration}\n'
-        'Translation: ${region.translation}\n'
-        'Dynasty: ${region.dynastyContext}\n'
-        'Confidence: ${(region.confidence * 100).round()}%';
+    final scan = _scan;
+    if (scan == null) return;
+    
+    final primaryScore = scan.eraScores.isNotEmpty 
+        ? scan.eraScores.firstWhere((e) => e.isPrimary, orElse: () => scan.eraScores.first)
+        : null;
+        
+    final text = 'NumiIT Scan Result\n\n'
+        'Era/Ruler: ${primaryScore?.era ?? "Unknown"}\n'
+        'Dynasty: ${primaryScore?.dynasty ?? "N/A"}\n'
+        'Translation: ${primaryScore?.translation ?? "N/A"}\n'
+        'Transliteration: ${primaryScore?.transliteration ?? "N/A"}\n'
+        'Confidence: ${(scan.primaryConfidence * 100).round()}%\n'
+        'Script: ${scan.primaryScript}';
+        
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Copied all region details to clipboard')),
+      const SnackBar(content: Text('Copied overall scan details to clipboard')),
     );
   }
 

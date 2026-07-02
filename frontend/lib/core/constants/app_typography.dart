@@ -16,7 +16,9 @@ abstract final class AppTypography {
         fontWeight: weight ?? FontWeight.normal,
       );
 
-  static TextStyle script(double size, {Color? color, bool useCustomFont = false}) {
+  static TextStyle script(double size, {Color? color, bool useCustomFont = true}) {
+    // Always use the custom font for ancient scripts unless explicitly opted out,
+    // to ensure Brahmi unicode characters are rendered correctly across all platforms.
     if (useCustomFont) {
       return TextStyle(
         fontFamily: 'KshatrapaBrahmi',
