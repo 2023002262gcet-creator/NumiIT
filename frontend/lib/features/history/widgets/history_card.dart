@@ -17,6 +17,7 @@ class HistoryCard extends StatelessWidget {
     this.selected = false,
     this.onLongPress,
     this.onTap,
+    this.coinNumber,
   });
 
   final ScanResult scan;
@@ -24,6 +25,7 @@ class HistoryCard extends StatelessWidget {
   final bool selected;
   final VoidCallback? onLongPress;
   final VoidCallback? onTap;
+  final int? coinNumber;
 
   @override
   Widget build(BuildContext context) {
@@ -73,11 +75,20 @@ class HistoryCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        region?.transliteration ?? '—',
+                        (scan.notes != null && scan.notes!.isNotEmpty) 
+                            ? scan.notes! 
+                            : 'Coin ${coinNumber ?? scan.id ?? scan.scannedAt.millisecondsSinceEpoch.toString().substring(8)}',
                         style: AppTypography.body(15, weight: FontWeight.w600),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      if (region?.transliteration != null && region!.transliteration.isNotEmpty)
+                        Text(
+                          region.transliteration,
+                          style: AppTypography.body(13, color: AppColors.textSecondary, weight: FontWeight.w500),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       Text(
                         region?.translation ?? '',
                         style: AppTypography.body(12, color: AppColors.textSecondary),

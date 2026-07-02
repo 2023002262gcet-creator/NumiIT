@@ -369,8 +369,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             (_, i) {
               final scan = entry.value[i];
               final id = scan.id;
+              final allScans = ref.read(historyProvider).scans;
+              final coinNumber = allScans.length - allScans.indexOf(scan);
+              
               return HistoryCard(
                 scan: scan,
+                coinNumber: coinNumber,
                 selected: id != null && _selectedIds.contains(id),
                 onLongPress: () {
                   setState(() => _multiSelect = true);

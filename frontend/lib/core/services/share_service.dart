@@ -9,19 +9,36 @@ import '../models/scan_result.dart';
 class ShareService {
   Future<void> shareResult(ScanResult scan) async {
     final region = scan.primaryRegion;
-    final text = '''
-NumiIT — Coin Inscription Result
-Script: ${scan.primaryScript}
-Confidence: ${(scan.primaryConfidence * 100).round()}%
-${region != null ? '''
-Original: ${region.originalText}
-Transliteration: ${region.transliteration}
-Translation: ${region.translation}
-Dynasty: ${region.dynastyContext}
-''' : ''}
-Scanned: ${scan.scannedAt.toIso8601String()}
-''';
-    await Share.share(text, subject: 'NumiIT Scan Result');
+    // Find the primary era score, or fallback to the first one if available
+    final primaryScore = scan.eraScores.where((e) => e.isPrimary).firstOrNull ?? 
+                         (scan.eraScores.isNotEmpty ? scan.eraScores.first : null);
+    
+    final textBuffer = StringBuffer();
+    textBuffer.writeln('NumiIT — Coin Inscription Result');
+    textBuffer.writeln('Script: ${scan.primaryScript}');
+    
+    if (primaryScore != null && primaryScore.className != 'unknown') {
+      textBuffer.writeln('\nRuler Analysis:');
+      textBuffer.writeln('Era: ${primaryScore.era}');
+      if (primaryScore.dynasty != null) textBuffer.writeln('Dynasty: ${primaryScore.dynasty}');
+      if (primaryScore.translation != null) textBuffer.writeln('Translation: ${primaryScore.translation}');
+    } else if (region != null) {
+      textBuffer.writeln('\nDetails:');
+      textBuffer.writeln('Original: ${region.originalText}');
+      textBuffer.writeln('Transliteration: ${region.transliteration}');
+      textBuffer.writeln('Translation: ${region.translation}');
+    }
+    textBuffer.writeln('\nConfidence: ${(scan.primaryConfidence * 100).round()}%');
+
+    if (scan.imageLocalPath.isNotEmpty) {
+       try {
+         await Share.shareXFiles([XFile(scan.imageLocalPath)], text: textBuffer.toString(), subject: 'NumiIT Scan Result');
+       } catch (e) {
+         await Share.share(textBuffer.toString(), subject: 'NumiIT Scan Result');
+       }
+    } else {
+       await Share.share(textBuffer.toString(), subject: 'NumiIT Scan Result');
+    }
   }
 
   Future<void> exportCsv(List<ScanResult> scans) async {
