@@ -16,9 +16,19 @@ abstract final class AppTypography {
         fontWeight: weight ?? FontWeight.normal,
       );
 
-  static TextStyle script(double size, {Color? color}) => GoogleFonts.notoSans(
+  static TextStyle script(double size, {Color? color, bool useCustomFont = false}) {
+    if (useCustomFont) {
+      return TextStyle(
+        fontFamily: 'KshatrapaBrahmi',
         fontSize: size,
         color: color,
         letterSpacing: 2,
       );
+    }
+    return GoogleFonts.notoSans(
+      fontSize: size,
+      color: color,
+      letterSpacing: 2,
+    );
+  }
 }

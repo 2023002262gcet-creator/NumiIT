@@ -211,32 +211,22 @@ ERA_CONTEXT: dict[str, dict[str, str]] = {
 # ─────────────────────────────────────────────────────────────────────────────
 
 BRAHMI_CHAR_MAP: dict[str, dict[str, str]] = {
-    "a": {"unicode": "𑀅", "iast": "a", "meaning": "Vowel 'a'"},
-    "aa": {"unicode": "𑀆", "iast": "ā", "meaning": "Long vowel 'ā'"},
-    "i": {"unicode": "𑀇", "iast": "i", "meaning": "Vowel 'i'"},
-    "ii": {"unicode": "𑀈", "iast": "ī", "meaning": "Long vowel 'ī'"},
-    "u": {"unicode": "𑀉", "iast": "u", "meaning": "Vowel 'u'"},
-    "uu": {"unicode": "𑀊", "iast": "ū", "meaning": "Long vowel 'ū'"},
-    "ka": {"unicode": "𑀓", "iast": "ka", "meaning": "Consonant 'ka'"},
-    "kha": {"unicode": "𑀔", "iast": "kha", "meaning": "Consonant 'kha'"},
-    "ga": {"unicode": "𑀕", "iast": "ga", "meaning": "Consonant 'ga'"},
-    "gha": {"unicode": "𑀖", "iast": "gha", "meaning": "Consonant 'gha'"},
-    "ca": {"unicode": "𑀘", "iast": "ca", "meaning": "Consonant 'ca'"},
-    "ja": {"unicode": "𑀚", "iast": "ja", "meaning": "Consonant 'ja'"},
-    "ta": {"unicode": "𑀢", "iast": "ta", "meaning": "Consonant 'ta'"},
-    "tha": {"unicode": "𑀣", "iast": "tha", "meaning": "Consonant 'tha'"},
-    "da": {"unicode": "𑀤", "iast": "da", "meaning": "Consonant 'da'"},
-    "dha": {"unicode": "𑀥", "iast": "dha", "meaning": "Consonant 'dha'"},
-    "na": {"unicode": "𑀦", "iast": "na", "meaning": "Consonant 'na'"},
-    "pa": {"unicode": "𑀧", "iast": "pa", "meaning": "Consonant 'pa'"},
-    "ba": {"unicode": "𑀩", "iast": "ba", "meaning": "Consonant 'ba'"},
-    "ma": {"unicode": "𑀫", "iast": "ma", "meaning": "Consonant 'ma'"},
-    "ya": {"unicode": "𑀬", "iast": "ya", "meaning": "Consonant 'ya'"},
-    "ra": {"unicode": "𑀭", "iast": "ra", "meaning": "Consonant 'ra'"},
-    "la": {"unicode": "𑀮", "iast": "la", "meaning": "Consonant 'la'"},
-    "va": {"unicode": "𑀯", "iast": "va", "meaning": "Consonant 'va'"},
-    "sa": {"unicode": "𑀲", "iast": "sa", "meaning": "Consonant 'sa'"},
-    "ha": {"unicode": "𑀳", "iast": "ha", "meaning": "Consonant 'ha'"},
+    "da": {"unicode": "𑀤", "iast": "da", "meaning": "Consonant 'da'", "fontChar": "A"},
+    "dra": {"unicode": "𑀤𑁆𑀭", "iast": "dra", "meaning": "Conjunct 'dra'", "fontChar": "B"},
+    "ha": {"unicode": "𑀳", "iast": "ha", "meaning": "Consonant 'ha'", "fontChar": "C"},
+    "jnah": {"unicode": "𑀚𑁆𑀜𑀂", "iast": "jnah", "meaning": "Conjunct 'jnah'", "fontChar": "D"},
+    "jno": {"unicode": "𑀚𑁆𑀜𑁄", "iast": "jno", "meaning": "Conjunct 'jno'", "fontChar": "E"},
+    "ksha": {"unicode": "𑀓𑁆𑀱", "iast": "ksa", "meaning": "Conjunct 'kṣa'", "fontChar": "F"},
+    "ma": {"unicode": "𑀫", "iast": "ma", "meaning": "Consonant 'ma'", "fontChar": "G"},
+    "na": {"unicode": "𑀦", "iast": "na", "meaning": "Consonant 'na'", "fontChar": "H"},
+    "pa": {"unicode": "𑀧", "iast": "pa", "meaning": "Consonant 'pa'", "fontChar": "I"},
+    "pu": {"unicode": "𑀧𑀼", "iast": "pu", "meaning": "Consonant 'pu'", "fontChar": "J"},
+    "ra": {"unicode": "𑀭", "iast": "ra", "meaning": "Consonant 'ra'", "fontChar": "K"},
+    "ru": {"unicode": "𑀭𑀼", "iast": "ru", "meaning": "Consonant 'ru'", "fontChar": "L"},
+    "sa": {"unicode": "𑀲", "iast": "sa", "meaning": "Consonant 'sa'", "fontChar": "M"},
+    "se": {"unicode": "𑀲𑁂", "iast": "se", "meaning": "Consonant 'se'", "fontChar": "M"},
+    "tra": {"unicode": "𑀢𑁆𑀭", "iast": "tra", "meaning": "Conjunct 'tra'", "fontChar": "N"},
+    "vi": {"unicode": "𑀯𑀺", "iast": "vi", "meaning": "Consonant 'vi'", "fontChar": "O"},
 }
 
 
@@ -446,6 +436,16 @@ def _align_and_match_sequence(characters: list[dict], regions: list[dict]) -> tu
     if not characters:
         return characters, regions, None
         
+    # The standard Kshatrapa coin legend is mostly titles (rajnoksatrapasa...putrasa...).
+    # If the model only detects title characters, it's impossible to uniquely identify the king.
+    # The following characters only appear in the specific names of the kings/fathers in our dataset:
+    UNIQUE_NAME_CHARS = {"da", "dra", "na", "ru", "se", "vi"}
+    
+    detected_iast_set = {c.get("iast", "").lower().replace(" ", "") for c in characters}
+    if not detected_iast_set.intersection(UNIQUE_NAME_CHARS):
+        # No unique king/father characters detected; cannot confidently identify the king.
+        return characters, regions, None
+        
     n = len(characters)
     best_distance = float('inf')
     best_shift = 0
@@ -589,6 +589,7 @@ def infer_coin(image_path: str) -> dict:
                 unicode_char = char_info.get("unicode", cls_name)
                 iast = char_info.get("iast", cls_name)
                 meaning = char_info.get("meaning", f"Brahmi character '{cls_name}'")
+                font_char = char_info.get("fontChar", "")
 
                 characters.append({
                     "char": cls_name,
@@ -603,6 +604,7 @@ def infer_coin(image_path: str) -> dict:
                     "boundingBox": bbox,
                     "scriptName": "Brahmi",
                     "originalText": unicode_char,
+                    "fontChar": font_char,
                     "transliteration": iast,
                     "translation": meaning,
                     "dynastyContext": "Brahmi Script – Handwritten / Distorted Character Recognition",
@@ -625,12 +627,13 @@ def infer_coin(image_path: str) -> dict:
         primary_class = "unknown"
         if match_info:
             # We must find the key in ERA_CONTEXT that matches best_legend_key.
-            # In our setup, the keys of KNOWN_LEGENDS directly correspond to ERA_CONTEXT keys
-            # (e.g. "rudrasena_ii"). Let's search ERA_CONTEXT for it.
             for key in KNOWN_LEGENDS.keys():
                 if match_info == KNOWN_LEGENDS[key]:
                     primary_class = key
                     break
+        elif characters:
+            # Characters were detected, but no king could be identified (e.g. only titles found)
+            primary_class = "brahmi_kshatrap"
 
         ctx = _get_era_context(primary_class)
 
@@ -769,6 +772,7 @@ def infer_character(image_path: str) -> dict:
                 unicode_char = char_info.get("unicode", cls_name)
                 iast = char_info.get("iast", cls_name)
                 meaning = char_info.get("meaning", f"Brahmi character '{cls_name}'")
+                font_char = char_info.get("fontChar", "")
 
                 characters.append({
                     "char": cls_name,
@@ -783,6 +787,7 @@ def infer_character(image_path: str) -> dict:
                     "boundingBox": bbox,
                     "scriptName": "Brahmi",
                     "originalText": unicode_char,
+                    "fontChar": font_char,
                     "transliteration": iast,
                     "translation": meaning,
                     "dynastyContext": "Brahmi Script – Handwritten / Distorted Character Recognition",

@@ -13,7 +13,10 @@ class DetailsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final region = scan.primaryRegion;
-    final chars = region?.originalText.characters.toList() ?? [];
+    final useFontChar = region != null && region.fontChar.isNotEmpty;
+    final chars = useFontChar 
+        ? region.fontChar.characters.toList() 
+        : (region?.originalText.characters.toList() ?? []);
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -40,7 +43,7 @@ class DetailsTab extends StatelessWidget {
         else
           ...List.generate(chars.length, (i) {
             return ListTile(
-              leading: Text(chars[i], style: AppTypography.script(24, color: Theme.of(context).colorScheme.onSurface)),
+              leading: Text(chars[i], style: AppTypography.script(24, color: Theme.of(context).colorScheme.onSurface, useCustomFont: useFontChar)),
               title: Text('Glyph ${i + 1}', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
               subtitle: Text('Romanization: ${chars[i]}', style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7))),
             );

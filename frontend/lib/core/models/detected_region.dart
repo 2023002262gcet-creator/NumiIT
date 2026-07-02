@@ -7,6 +7,7 @@ class DetectedRegion {
     required this.boundingBox,
     required this.scriptName,
     required this.originalText,
+    this.fontChar = '',
     required this.transliteration,
     required this.translation,
     required this.dynastyContext,
@@ -18,6 +19,7 @@ class DetectedRegion {
   final Rect boundingBox;
   final String scriptName;
   final String originalText;
+  final String fontChar;
   final String transliteration;
   final String translation;
   final String dynastyContext;
@@ -34,6 +36,7 @@ class DetectedRegion {
         },
         'scriptName': scriptName,
         'originalText': originalText,
+        'fontChar': fontChar,
         'transliteration': transliteration,
         'translation': translation,
         'dynastyContext': dynastyContext,
@@ -53,6 +56,7 @@ class DetectedRegion {
       ),
       scriptName: json['scriptName'] as String,
       originalText: json['originalText'] as String,
+      fontChar: (json['fontChar'] as String?) ?? '',
       transliteration: json['transliteration'] as String,
       translation: json['translation'] as String,
       dynastyContext: json['dynastyContext'] as String,

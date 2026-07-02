@@ -33,8 +33,8 @@ class TranslationTab extends StatelessWidget {
             ),
           ),
         _field(context, 'Detected Script', region.scriptName),
-        _field(context, 'Original Inscription', region.originalText,
-            isScript: true),
+        _field(context, 'Original Inscription', region.fontChar.isNotEmpty ? region.fontChar : region.originalText,
+            isScript: true, useCustomFont: region.fontChar.isNotEmpty),
         _field(context, 'Transliteration', region.transliteration),
         _field(context, 'English Translation', region.translation),
         _field(context, 'Dynasty Context', region.dynastyContext),
@@ -53,6 +53,7 @@ class TranslationTab extends StatelessWidget {
     String label,
     String value, {
     bool isScript = false,
+    bool useCustomFont = false,
     Widget? trailing,
   }) {
     return Card(
@@ -87,7 +88,7 @@ class TranslationTab extends StatelessWidget {
                 Text(
                   value,
                   style: isScript
-                      ? AppTypography.script(22)
+                      ? AppTypography.script(22, useCustomFont: useCustomFont)
                       : AppTypography.body(15, weight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
                 ),
             ],
