@@ -16,7 +16,7 @@ import '../../shared/widgets/app_drawer.dart';
 import '../../shared/widgets/bounding_box_painter.dart';
 import 'fullscreen_image.dart';
 import 'widgets/details_tab.dart';
-import 'widgets/translation_tab.dart';
+import 'widgets/characters_tab.dart';
 
 class ResultScreen extends ConsumerStatefulWidget {
   const ResultScreen({super.key, this.scanResult, this.scanId});
@@ -153,51 +153,6 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
     );
   }
 
-  Widget _buildRegionSelector(ScanResult scan) {
-    if (scan.regions.length <= 1) return const SizedBox.shrink();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Center(
-      child: Container(
-        height: 36,
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        padding: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.04),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: List.generate(scan.regions.length, (i) {
-              final isSelected = _regionIndex == i;
-              return GestureDetector(
-                onTap: () => setState(() => _regionIndex = i),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: isSelected ? AppColors.accent : Colors.transparent,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    'Region ${i + 1}',
-                    style: AppTypography.body(
-                      11,
-                      color: isSelected
-                          ? AppColors.primaryDark
-                          : (isDark ? Colors.white70 : AppColors.textPrimary),
-                      weight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -308,16 +263,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
               Expanded(
                 child: TabBarView(
                   children: [
-                    Column(
-                      children: [
-                        _buildRegionSelector(scan),
-                        Expanded(
-                          child: region == null
-                              ? const Center(child: Text('No regions'))
-                              : TranslationTab(region: region),
-                        ),
-                      ],
-                    ),
+                    CharactersTab(scan: scan),
                     DetailsTab(scan: scan),
                   ],
                 ),

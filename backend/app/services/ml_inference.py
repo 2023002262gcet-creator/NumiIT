@@ -57,15 +57,22 @@ CHAR_MODEL_PATH = (
 # Add / rename entries here when you retrain with new classes.
 # ─────────────────────────────────────────────────────────────────────────────
 
-ERA_CONTEXT: dict[str, dict[str, str]] = {
+ERA_CONTEXT: dict[str, dict] = {
     # Rudrasena variants
     "rudrasena_i": {
         "era": "Rudrasena I",
         "dynasty": "Western Kshatrapas (c. 200–222 CE)",
         "script": "Brahmi",
-        "transliteration": "Rājadhirāja Rudrasena",
+        "transliteration": "Rājño Mahākṣatrapasa Rudrasena",
         "translation": "Great King Rudrasena",
         "description": "Silver dramma of Rudrasena I, featuring royal bust obverse and Brahmi legend reverse.",
+        "father": "Rudrasimha I",
+        "legend": "rajnomahaksatrapasarudrasihaputrasarajnomahaksatrapasarudrasenasa",
+        "rules": [
+            "Identified by the phrase \"Rudrasihaputrasa\" (son of Rudrasimha I).",
+            "The king's name appears as \"Rudrasenasa\" with title \"Rajno Mahaksatrapasa\".",
+            "Sequence contains unique consonant conjuncts for \"dra\" (𑀤𑁆𑀭) and \"sa\" (𑀲)."
+        ]
     },
     "rudrasena_ii": {
         "era": "Rudrasena II",
@@ -74,6 +81,13 @@ ERA_CONTEXT: dict[str, dict[str, str]] = {
         "transliteration": "Mahākṣatrapa Rudrasena",
         "translation": "Great Satrap Rudrasena II",
         "description": "Silver dramma of Rudrasena II with Kshatrapa titles in Brahmi script.",
+        "father": "Viradaman",
+        "legend": "rajnoksatrapasaviradamaputrasarajnomahaksatrapasarudrasenasa",
+        "rules": [
+            "Identified by the phrase \"Viradamaputrasa\" (son of Viradaman).",
+            "The king's name appears as \"Rudrasenasa\" with title \"Rajno Mahaksatrapasa\".",
+            "Matches the sequence sequence with Levenshtein similarity above 50%."
+        ]
     },
     "rudrasena_iii": {
         "era": "Rudrasena III",
@@ -82,6 +96,13 @@ ERA_CONTEXT: dict[str, dict[str, str]] = {
         "transliteration": "Svāmi Mahākṣatrapa Rudrasena",
         "translation": "Lord Great Satrap Rudrasena III",
         "description": "Late Western Kshatrapa coinage with elaborate Brahmi inscriptions.",
+        "father": "Rudradaman II",
+        "legend": "rajnomahaksatrapasasvamirudradamaputrasarajnomahaksatrapasasvamirudrasenasa",
+        "rules": [
+            "Identified by the phrase \"Svamirudradamaputrasa\" (son of Lord Rudradaman II).",
+            "Uses the prestigious title \"Svami\" (Lord) in front of the ruler's name.",
+            "Matches sequence with \"svami\" (𑀲𑁆𑀯𑀸𑀫𑀺) character patterns."
+        ]
     },
     "rudrasena_iv": {
         "era": "Rudrasena IV",
@@ -90,6 +111,12 @@ ERA_CONTEXT: dict[str, dict[str, str]] = {
         "transliteration": "Mahākṣatrapa Rudrasena",
         "translation": "Great Satrap Rudrasena IV",
         "description": "Last phase Western Kshatrapa coin before Gupta conquest.",
+        "father": "Simhasena",
+        "legend": "rajnomahaksatrapasasvamisihasenaputrasarajnomahaksatrapasasvamirudrasenasa",
+        "rules": [
+            "Identified by the phrase \"Svamisihasenaputrasa\" (son of Lord Simhasena).",
+            "Late dynasty coinage showing slightly stylized Brahmi script characters."
+        ]
     },
     # Chastana lineage
     "chastana": {
@@ -99,6 +126,12 @@ ERA_CONTEXT: dict[str, dict[str, str]] = {
         "transliteration": "Mahākṣatrapa Chaṣṭana",
         "translation": "Great Satrap Chastana",
         "description": "Founder of the Kardamaka dynasty; bilingual silver coinage.",
+        "father": "Ysamotika",
+        "legend": "rajnoksatrapasaysamotikaputrasachastanasa",
+        "rules": [
+            "Identified by the father \"Ysamotika\" (ysamotikaputrasa).",
+            "Bilingual reverse/obverse legend using Brahmi and Kharoshthi/Greek scripts."
+        ]
     },
     "jayadaman": {
         "era": "Jayadaman",
@@ -107,6 +140,12 @@ ERA_CONTEXT: dict[str, dict[str, str]] = {
         "transliteration": "Kṣatrapa Jayadāman",
         "translation": "Satrap Jayadaman",
         "description": "Short-reign Kshatrapa whose coins are comparatively rare.",
+        "father": "Chastana",
+        "legend": "rajnoksatrapasasvamichastanaputrasajayadamasa",
+        "rules": [
+            "Identified by the father \"Chastana\" (chastanaputrasa).",
+            "Ruler holds the title \"Ksatrapa\" (Satrap) instead of \"Mahaksatrapa\"."
+        ]
     },
     "damajadasri_i": {
         "era": "Damajadasri I",
@@ -115,6 +154,12 @@ ERA_CONTEXT: dict[str, dict[str, str]] = {
         "transliteration": "Mahākṣatrapa Dāmājadasri",
         "translation": "Great Satrap Damajadasri I",
         "description": "Prolific reign; standardised the dramma coinage format.",
+        "father": "Rudradaman I",
+        "legend": "rajnomahaksatrapasarudradamaputrasarajnomahaksatrapasadamajadasriyasa",
+        "rules": [
+            "Identified by the father \"Rudradaman I\" (rudradamaputrasa).",
+            "Contains character sequence \"damajadasriyasa\" at the end of the legend."
+        ]
     },
     "damajadasri_ii": {
         "era": "Damajadasri II",
@@ -123,6 +168,12 @@ ERA_CONTEXT: dict[str, dict[str, str]] = {
         "transliteration": "Mahākṣatrapa Dāmājadasri",
         "translation": "Great Satrap Damajadasri II",
         "description": "Brief interlude ruler between Rudrasena lines.",
+        "father": "Rudrasena I",
+        "legend": "rajnomahaksatrapasarudrasenaputrasarajnoksatrapasadamajadasriyasa",
+        "rules": [
+            "Identified by the father \"Rudrasena I\" (rudrasenaputrasa).",
+            "Ruler's title on legend is \"Ksatrapa\" while the father's is \"Mahaksatrapa\"."
+        ]
     },
     "viradaman": {
         "era": "Viradaman",
@@ -131,6 +182,12 @@ ERA_CONTEXT: dict[str, dict[str, str]] = {
         "transliteration": "Mahākṣatrapa Vīradāman",
         "translation": "Great Satrap Viradaman",
         "description": "Coins show degraded portrait style typical of mid-3rd century.",
+        "father": "Damasena",
+        "legend": "rajnomahaksatrapasadamasenaputrasarajnoksatrapasaviradamasa",
+        "rules": [
+            "Identified by the father \"Damasena\" (damasenaputrasa).",
+            "Ruler's name is \"Viradamasa\" with title \"Ksatrapasa\"."
+        ]
     },
     "visvavarman": {
         "era": "Visvavarman",
@@ -139,6 +196,11 @@ ERA_CONTEXT: dict[str, dict[str, str]] = {
         "transliteration": "Mahākṣatrapa Viśvavarman",
         "translation": "Great Satrap Visvavarman",
         "description": "Transitional ruler; coins bridge two Rudrasena lines.",
+        "father": "Visvasena",
+        "legend": "rajnomahaksatrapasavisvasenaputrasarajnomahaksatrapasavisvavarmasa",
+        "rules": [
+            "Identified by the father \"Visvasena\" (visvasenaputrasa)."
+        ]
     },
     "yasodaman_i": {
         "era": "Yasodaman I",
@@ -147,6 +209,12 @@ ERA_CONTEXT: dict[str, dict[str, str]] = {
         "transliteration": "Mahākṣatrapa Yaśodāman",
         "translation": "Great Satrap Yasodaman I",
         "description": "Short-reign; notable for high silver purity coinage.",
+        "father": "Damasena",
+        "legend": "rajnomahaksatrapasadamasenaputrasarajnomahaksatrapasayasodamasa",
+        "rules": [
+            "Identified by the father \"Damasena\" (damasenaputrasa).",
+            "Ruler's name is \"Yasodamasa\" with title \"Mahaksatrapasa\"."
+        ]
     },
     "yasodaman_ii": {
         "era": "Yasodaman II",
@@ -155,6 +223,12 @@ ERA_CONTEXT: dict[str, dict[str, str]] = {
         "transliteration": "Svāmi Yaśodāman",
         "translation": "Lord Yasodaman II",
         "description": "Coins show Brahmi legend with royal epithets.",
+        "father": "Rudrasimha II",
+        "legend": "rajnoksatrapasasvamirudrasihaputrasarajnoksatrapasasvamiyasodamasa",
+        "rules": [
+            "Identified by the father \"Rudrasimha II\" (svamirudrasihaputrasa).",
+            "Uses title \"Svami\" (Lord) for both father and son."
+        ]
     },
     "abhyadaman": {
         "era": "Abhyadaman",
@@ -163,6 +237,11 @@ ERA_CONTEXT: dict[str, dict[str, str]] = {
         "transliteration": "Mahākṣatrapa Abhyadāman",
         "translation": "Great Satrap Abhyadaman",
         "description": "Rare coins from a transitional period.",
+        "father": "Unknown",
+        "legend": "rajnomahaksatrapasaabhyadamasa",
+        "rules": [
+            "Shorter legend sequence matching \"abhyadamasa\" directly."
+        ]
     },
     "isvaradatta": {
         "era": "Isvaradatta",
@@ -171,6 +250,12 @@ ERA_CONTEXT: dict[str, dict[str, str]] = {
         "transliteration": "Mahākṣatrapa Īśvaradatta",
         "translation": "Great Satrap Isvaradatta",
         "description": "Usurper who briefly controlled western India; very rare coins.",
+        "father": "Unknown",
+        "legend": "rajnomahaksatrapasaisvaradattasa",
+        "rules": [
+            "Unique non-dynastic legend without the standard \"putrasa\" (son of) formula.",
+            "Explicitly names \"Isvaradattasa\" with regnal year on the obverse."
+        ]
     },
     "nahapana": {
         "era": "Nahapana",
@@ -179,6 +264,12 @@ ERA_CONTEXT: dict[str, dict[str, str]] = {
         "transliteration": "Kṣaharāta Nahapāna",
         "translation": "Kshaharata Nahapana",
         "description": "Early bilingual silver coinage; predecessor dynasty to Kardamakas.",
+        "father": "Bhumaka",
+        "legend": "rajnoksaharatasanahapanasa",
+        "rules": [
+            "Uses the distinct dynasty title \"Ksaharatasa\" (Kshaharata).",
+            "Obverse features Greek legend; reverse features bilingual Brahmi and Kharoshthi script."
+        ]
     },
     "rudradaman_i": {
         "era": "Rudradaman I",
@@ -187,6 +278,12 @@ ERA_CONTEXT: dict[str, dict[str, str]] = {
         "transliteration": "Mahākṣatrapa Rudradāman",
         "translation": "Great Satrap Rudradaman I",
         "description": "Most celebrated Kshatrapa ruler; issued famous Junagadh inscription.",
+        "father": "Jayadaman",
+        "legend": "rajnoksatrapasajayadamaputrasarajnomahaksatrapasarudradamasa",
+        "rules": [
+            "Identified by the father \"Jayadaman\" (jayadamaputrasa).",
+            "Ruler's name is \"Rudradamasa\" with title \"Mahaksatrapasa\"."
+        ]
     },
     "brahmi_kshatrap": {
         "era": "Brahmi Kshatrap",
@@ -195,14 +292,22 @@ ERA_CONTEXT: dict[str, dict[str, str]] = {
         "transliteration": "Mahākṣatrapa",
         "translation": "Great Satrap",
         "description": "Western Kshatrapa silver dramma with standard Brahmi legend.",
+        "father": "Various",
+        "legend": "rajnomahaksatrapasa...",
+        "rules": [
+            "A generic Western Kshatrapa designation when titles are detected but names are missing."
+        ]
     },
     "unknown": {
         "era": "Unknown / Other Era",
-        "dynasty": "Unidentified",
+        "dynasty": "Unknown Dynasty",
         "script": "Unknown",
-        "transliteration": "—",
-        "translation": "Could not identify era",
-        "description": "This coin does not match any era in the current training set.",
+        "transliteration": "???",
+        "translation": "Unknown meaning",
+        "description": "The inscription did not match any known templates with high enough confidence.",
+        "father": "Unknown",
+        "legend": "Unknown",
+        "rules": []
     },
 }
 
@@ -678,17 +783,24 @@ def infer_coin(image_path: str) -> dict:
         
         # Update the regions with the historically accurate dynasty context
         for r in regions:
-            r["dynastyContext"] = ctx.get('dynasty', 'Unknown Dynasty')
+            r["dynastyContext"] = f"{ctx.get('dynasty', 'Unknown Dynasty')} - {ctx.get('description', '')}".strip(" -")
 
         # Build era_scores based on the matched template
         era_scores = []
         if primary_class != "unknown":
             display_era = match_info["king"] if match_info else ERA_CONTEXT.get(primary_class, {}).get("era", "Unknown")
+            ctx = ERA_CONTEXT.get(primary_class, ERA_CONTEXT["unknown"])
             era_scores.append({
                 "era": display_era,
                 "class_name": primary_class,
                 "confidence": 1.0,
                 "is_primary": True,
+                "dynasty": ctx.get("dynasty", ""),
+                "transliteration": ctx.get("transliteration", ""),
+                "translation": ctx.get("translation", ""),
+                "father": ctx.get("father", ""),
+                "legend": ctx.get("legend", ""),
+                "rules": ctx.get("rules", []),
             })
 
         if not regions:
