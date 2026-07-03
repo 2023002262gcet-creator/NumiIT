@@ -34,8 +34,8 @@ class BoundingBoxPainter extends CustomPainter {
         region.boundingBox.height * size.height,
       );
 
-      // We'll use a dynamic color based on index to look like the YOLO output
-      final color = Colors.primaries[i % Colors.primaries.length];
+      // Color the box red for clear visibility on the selected region
+      final color = Colors.red;
 
       final paint = Paint()
         ..color = color

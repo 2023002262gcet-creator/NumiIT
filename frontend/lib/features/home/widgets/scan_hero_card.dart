@@ -154,7 +154,6 @@ class ScanHeroCard extends ConsumerWidget {
                     children: [
                       _statItem('6', 'Scripts'),
                       _statItem('<3s', 'Speed'),
-                      _statItem('100%', 'Offline'),
                       _statItem('${history.scansThisWeek}', 'Scans/Wk'),
                     ],
                   ),
