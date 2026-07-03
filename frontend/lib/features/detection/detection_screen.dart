@@ -157,8 +157,18 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
                     ),
                   const SizedBox(height: AppSpacing.lg),
                   GoldButton(
-                    label: 'Translate All Regions →',
-                    onTap: processing.isComplete ? _translate : null,
+                    label: (processing.isComplete && (processing.regions.isEmpty || (processing.eraScores.isNotEmpty && processing.eraScores.first.confidence == 0.0)))
+                        ? 'Retake'
+                        : 'Translate All Regions →',
+                    onTap: processing.isComplete 
+                        ? () {
+                            if (processing.regions.isEmpty || (processing.eraScores.isNotEmpty && processing.eraScores.first.confidence == 0.0)) {
+                              context.pop();
+                            } else {
+                              _translate();
+                            }
+                          }
+                        : null,
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Center(

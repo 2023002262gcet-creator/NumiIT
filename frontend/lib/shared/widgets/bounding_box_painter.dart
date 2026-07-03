@@ -15,6 +15,10 @@ class BoundingBoxPainter extends CustomPainter {
     if (size.width == 0 || size.height == 0) return;
 
     for (int i = 0; i < regions.length; i++) {
+      if (selectedIndex != null && selectedIndex != i) {
+        continue;
+      }
+
       final region = regions[i];
 
       // Skip drawing if the region is unidentifiable (dash)
@@ -22,9 +26,6 @@ class BoundingBoxPainter extends CustomPainter {
       if (trans == '—' || trans == '-') {
         continue;
       }
-
-      final isSelected = selectedIndex == null || selectedIndex == i;
-      final isPrimary = selectedIndex == null; // If null, highlight all, or maybe distinct colors
 
       final rect = Rect.fromLTWH(
         region.boundingBox.left * size.width,
@@ -34,49 +35,14 @@ class BoundingBoxPainter extends CustomPainter {
       );
 
       // We'll use a dynamic color based on index to look like the YOLO output
-      final color = isSelected
-          ? Colors.primaries[i % Colors.primaries.length]
-          : Colors.white.withOpacity(0.3);
+      final color = Colors.primaries[i % Colors.primaries.length];
 
       final paint = Paint()
         ..color = color
         ..style = PaintingStyle.stroke
-        ..strokeWidth = isSelected ? 2.5 : 1.0;
+        ..strokeWidth = 2.5;
 
       canvas.drawRect(rect, paint);
-
-      if (isSelected) {
-        // Draw label background
-        final text = '${region.transliteration} ${(region.confidence * 100).toStringAsFixed(0)}%';
-        final textSpan = TextSpan(
-          text: text,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 10,
-            fontWeight: FontWeight.bold,
-          ),
-        );
-        final textPainter = TextPainter(
-          text: textSpan,
-          textDirection: TextDirection.ltr,
-        );
-        textPainter.layout(maxWidth: size.width);
-
-        // Draw background box for text
-        final textBgRect = Rect.fromLTWH(
-          rect.left,
-          rect.top > 16 ? rect.top - 16 : rect.top, // Prevent drawing off top
-          textPainter.width + 4,
-          16,
-        );
-
-        final bgPaint = Paint()
-          ..color = color.withOpacity(0.8)
-          ..style = PaintingStyle.fill;
-        canvas.drawRect(textBgRect, bgPaint);
-
-        textPainter.paint(canvas, Offset(textBgRect.left + 2, textBgRect.top + 1));
-      }
     }
   }
 

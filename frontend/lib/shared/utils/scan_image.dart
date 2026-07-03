@@ -11,6 +11,7 @@ class ScanImage extends StatelessWidget {
     this.height,
     this.fit = BoxFit.cover,
     this.borderRadius,
+    this.onImageError,
   });
 
   final String path;
@@ -18,10 +19,11 @@ class ScanImage extends StatelessWidget {
   final double? height;
   final BoxFit fit;
   final BorderRadius? borderRadius;
+  final VoidCallback? onImageError;
 
   @override
   Widget build(BuildContext context) {
-    Widget child = buildScanImage(path, width: width, height: height, fit: fit);
+    Widget child = buildScanImage(path, width: width, height: height, fit: fit, onError: onImageError);
 
     if (borderRadius != null) {
       child = ClipRRect(borderRadius: borderRadius!, child: child);

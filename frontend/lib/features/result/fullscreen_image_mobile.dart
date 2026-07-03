@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import '../../core/models/scan_result.dart';
+import '../../shared/utils/scan_image.dart';
 import '../../shared/widgets/bounding_box_painter.dart';
 
 void openFullscreenImage(BuildContext context, ScanResult scan, int selectedIndex) {
@@ -22,9 +23,7 @@ void openFullscreenImage(BuildContext context, ScanResult scan, int selectedInde
                 regions: scan.regions,
                 selectedIndex: selectedIndex,
               ),
-              child: scan.imageLocalPath.startsWith('http')
-                  ? Image.network(scan.imageLocalPath)
-                  : Image.file(File(scan.imageLocalPath)),
+              child: ScanImage(path: scan.imageLocalPath),
             ),
           ),
         ),

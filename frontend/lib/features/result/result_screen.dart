@@ -32,6 +32,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
   ScanResult? _scan;
   int _regionIndex = 0;
   bool _saved = false;
+  bool _imageError = false;
 
   @override
   void initState() {
@@ -225,7 +226,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     GestureDetector(
-                      onTap: () => openFullscreenImage(context, scan, _regionIndex),
+                      onTap: _imageError ? null : () => openFullscreenImage(context, scan, _regionIndex),
                       child: Container(
                         height: imageHeight,
                         width: double.infinity,
@@ -238,13 +239,20 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                           alignment: Alignment.center,
                           children: [
                             CustomPaint(
-                              foregroundPainter: BoundingBoxPainter(
+                              foregroundPainter: _imageError ? null : BoundingBoxPainter(
                                 regions: scan.regions,
                                 selectedIndex: scan.regions.length > 1 ? _regionIndex : null,
                               ),
                               child: ScanImage(
                                 path: scan.imageLocalPath,
                                 height: imageHeight,
+                                onImageError: () {
+                                  if (mounted && !_imageError) {
+                                    setState(() {
+                                      _imageError = true;
+                                    });
+                                  }
+                                },
                               ),
                             ),
                             Positioned(
@@ -270,7 +278,14 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
               Expanded(
                 child: TabBarView(
                   children: [
-                    CharactersTab(scan: scan),
+                    CharactersTab(
+                      scan: scan,
+                      onRegionSelected: (index) {
+                        setState(() {
+                          _regionIndex = index;
+                        });
+                      },
+                    ),
                     DetailsTab(scan: scan),
                   ],
                 ),

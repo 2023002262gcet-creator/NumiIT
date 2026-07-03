@@ -90,7 +90,10 @@ class ScanRepository {
 
   Future<ScanResult?> getScanById(int id) async {
     try {
-      final response = await _dioClient.dio.get('/scans/$id');
+      final response = await _dioClient.dio.get(
+        '/scans/$id',
+        queryParameters: {'_t': DateTime.now().millisecondsSinceEpoch},
+      );
       final data = response.data as Map<String, dynamic>;
       return _fromApiResponse(data);
     } catch (e) {
@@ -141,6 +144,7 @@ class ScanRepository {
         if (query != null && query.isNotEmpty) {
           params['query'] = query;
         }
+        params['_t'] = DateTime.now().millisecondsSinceEpoch;
 
         final response = await _dioClient.dio.get(
           '/scans',

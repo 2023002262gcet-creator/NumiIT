@@ -5,13 +5,21 @@ Widget buildScanImage(
   double? width,
   double? height,
   BoxFit fit = BoxFit.cover,
+  VoidCallback? onError,
 }) {
+  Widget errorBuilder(BuildContext context, Object error, StackTrace? stackTrace) {
+    if (onError != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => onError());
+    }
+    return _placeholder(width, height);
+  }
+
   return Image.network(
     path,
     width: width,
     height: height,
     fit: fit,
-    errorBuilder: (_, __, ___) => _placeholder(width, height),
+    errorBuilder: errorBuilder,
   );
 }
 

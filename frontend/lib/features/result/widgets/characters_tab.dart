@@ -7,26 +7,49 @@ import '../../../core/models/scan_result.dart';
 import '../../../core/models/detected_region.dart';
 import 'confidence_bar.dart';
 
-class CharactersTab extends StatelessWidget {
-  const CharactersTab({super.key, required this.scan});
+class CharactersTab extends StatefulWidget {
+  const CharactersTab({super.key, required this.scan, required this.onRegionSelected});
 
   final ScanResult scan;
+  final ValueChanged<int> onRegionSelected;
+
+  @override
+  State<CharactersTab> createState() => _CharactersTabState();
+}
+
+class _CharactersTabState extends State<CharactersTab> with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: widget.scan.regions.length, vsync: this);
+    _tabController.addListener(() {
+      widget.onRegionSelected(_tabController.index);
+    });
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final scan = widget.scan;
     if (scan.regions.isEmpty) {
       return const Center(child: Text('No regions detected.'));
     }
 
-    return DefaultTabController(
-      length: scan.regions.length,
-      child: Column(
+    return Column(
         children: [
           Container(
             color: Theme.of(context).brightness == Brightness.dark 
                 ? Colors.black12 
                 : Colors.black.withOpacity(0.02),
             child: TabBar(
+              controller: _tabController,
               isScrollable: true,
               tabAlignment: TabAlignment.start,
               indicatorColor: AppColors.accent,
@@ -40,6 +63,7 @@ class CharactersTab extends StatelessWidget {
           ),
           Expanded(
             child: TabBarView(
+              controller: _tabController,
               children: scan.regions.map((region) {
                 return ListView(
                   padding: const EdgeInsets.all(16),
@@ -83,8 +107,7 @@ class CharactersTab extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
+      );
   }
 
   Widget _field(
