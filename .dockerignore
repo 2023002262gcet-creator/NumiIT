@@ -1,0 +1,49 @@
+# Ignore python virtual environments and cache files
+.venv/
+venv/
+env/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Ignore database files
+*.sqlite3
+*.db
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Ignore local environment configurations
+.env
+.env.local
+.env.*.local
+backend/.env
+backend/.env.*
+
+# Ignore frontend build files except the web distribution (if served by backend)
+frontend/.dart_tool/
+frontend/.flutter-plugins
+frontend/.flutter-plugins-dependencies
+frontend/build/ios/
+frontend/build/android/
+frontend/build/windows/
+frontend/build/linux/
+frontend/build/macos/
+frontend/ios/
+frontend/android/
+frontend/windows/
+frontend/linux/
+frontend/macos/
+
+# Ignore Git files
+.git
+.github
+.gitignore
+.dockerignore
+README.md
+RUN.md
+*.html
+*.pdf

@@ -3,6 +3,7 @@ from functools import lru_cache
 import os
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_PATH = Path(__file__).resolve().parents[2] / ".env"
@@ -17,7 +18,15 @@ class Settings(BaseSettings):
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
 
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def format_database_url(cls, v: str) -> str:
+        if isinstance(v, str) and v.startswith("postgresql://"):
+            return v.replace("postgresql://", "postgresql+psycopg://", 1)
+        return v
+
 
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+

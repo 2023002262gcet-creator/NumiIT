@@ -539,7 +539,7 @@ def _get_circular_order(characters: list[dict], regions: list[dict]) -> tuple[li
 def _align_and_match_sequence(characters: list[dict], regions: list[dict]) -> tuple[list[dict], list[dict], str | None, dict | None]:
     """Find the best circular shift that matches a known legend template."""
     if not characters:
-        return characters, regions, None
+        return characters, regions, None, None
         
     # The standard Kshatrapa coin legend is mostly titles (rajnoksatrapasa...putrasa...).
     # If the model only detects title characters, it's impossible to uniquely identify the king.
@@ -785,22 +785,106 @@ def infer_coin(image_path: str) -> dict:
         for r in regions:
             r["dynastyContext"] = f"{ctx.get('dynasty', 'Unknown Dynasty')} - {ctx.get('description', '')}".strip(" -")
 
-        # Build era_scores based on the matched template
+        # Build era_scores based on the matched template (Negative Calling)
         era_scores = []
-        if primary_class != "unknown":
-            display_era = match_info["king"] if match_info else ERA_CONTEXT.get(primary_class, {}).get("era", "Unknown")
-            ctx = ERA_CONTEXT.get(primary_class, ERA_CONTEXT["unknown"])
+        avg_char_conf = sum(c["confidence"] for c in characters) / len(characters) if characters else 0.0
+        candidate_str = "".join(c.get("iast", "").lower().replace(" ", "") for c in characters) if characters else ""
+
+        # For each class in ERA_CONTEXT, calculate its confidence
+        for class_key, class_ctx in ERA_CONTEXT.items():
+            if class_key == "unknown":
+                continue
+            
+            is_primary = (class_key == primary_class)
+            
+            if not characters:
+                conf = 0.0
+            elif class_key == "brahmi_kshatrap":
+                if primary_class != "brahmi_kshatrap" and primary_class != "unknown":
+                    # A specific king was matched, so generic kshatrap is low (0-10%)
+                    conf = 0.05
+                else:
+                    conf = avg_char_conf
+            elif class_key in KNOWN_LEGENDS:
+                # Calculate similarity score to this specific legend
+                legend = KNOWN_LEGENDS[class_key]["legend"]
+                legend_full = legend + legend
+                window_size = len(candidate_str)
+                
+                if window_size >= len(legend):
+                    dist = _levenshtein_distance(candidate_str, legend)
+                else:
+                    dist = float('inf')
+                    for idx in range(len(legend)):
+                        sub_legend = legend_full[idx:idx+window_size]
+                        d = _levenshtein_distance(candidate_str, sub_legend)
+                        if d < dist:
+                            dist = d
+                sim_score = max(0.0, 1.0 - (dist / window_size))
+                
+                # Combine similarity score with average character detection confidence
+                conf = sim_score * avg_char_conf
+                
+                # If this is the identified primary class, ensure a solid confidence
+                if is_primary:
+                    conf = max(conf, avg_char_conf)
+            else:
+                conf = 0.0
+
+            # Round to 4 decimal places
+            conf = round(conf, 4)
+            
+            # Format display era name correctly
+            display_era = class_ctx["era"]
+            if class_key == primary_class and match_info:
+                display_era = match_info["king"]
+
             era_scores.append({
                 "era": display_era,
-                "class_name": primary_class,
-                "confidence": 1.0,
+                "class_name": class_key,
+                "confidence": conf,
+                "is_primary": is_primary,
+                "dynasty": class_ctx.get("dynasty", ""),
+                "transliteration": class_ctx.get("transliteration", ""),
+                "translation": class_ctx.get("translation", ""),
+                "father": class_ctx.get("father", ""),
+                "legend": class_ctx.get("legend", ""),
+                "rules": class_ctx.get("rules", []),
+            })
+
+        # Sort the era_scores descending by confidence
+        era_scores.sort(key=lambda x: x["confidence"], reverse=True)
+
+        # If primary class was unknown, or if no characters were detected,
+        # ensure there is an 'unknown' score at the very top (or as primary)
+        if primary_class == "unknown":
+            max_sim_score = max([x["confidence"] for x in era_scores]) if era_scores else 0.0
+            unknown_ctx = ERA_CONTEXT["unknown"]
+            era_scores.insert(0, {
+                "era": unknown_ctx["era"],
+                "class_name": "unknown",
+                "confidence": 1.0 if not characters else round(max(0.0, 1.0 - max_sim_score), 4),
                 "is_primary": True,
-                "dynasty": ctx.get("dynasty", ""),
-                "transliteration": ctx.get("transliteration", ""),
-                "translation": ctx.get("translation", ""),
-                "father": ctx.get("father", ""),
-                "legend": ctx.get("legend", ""),
-                "rules": ctx.get("rules", []),
+                "dynasty": unknown_ctx.get("dynasty", ""),
+                "transliteration": unknown_ctx.get("transliteration", ""),
+                "translation": unknown_ctx.get("translation", ""),
+                "father": unknown_ctx.get("father", ""),
+                "legend": unknown_ctx.get("legend", ""),
+                "rules": unknown_ctx.get("rules", []),
+            })
+        else:
+            unknown_ctx = ERA_CONTEXT["unknown"]
+            era_scores.append({
+                "era": unknown_ctx["era"],
+                "class_name": "unknown",
+                "confidence": 0.0,
+                "is_primary": False,
+                "dynasty": unknown_ctx.get("dynasty", ""),
+                "transliteration": unknown_ctx.get("transliteration", ""),
+                "translation": unknown_ctx.get("translation", ""),
+                "father": unknown_ctx.get("father", ""),
+                "legend": unknown_ctx.get("legend", ""),
+                "rules": unknown_ctx.get("rules", []),
             })
 
         if not regions:
@@ -819,11 +903,17 @@ def infer_coin(image_path: str) -> dict:
                 }
             ]
 
+        primary_conf = 0.0
+        for score_item in era_scores:
+            if score_item["is_primary"]:
+                primary_conf = score_item["confidence"]
+                break
+
         return {
             "scan_mode": "coin",
             "era_scores": era_scores,
             "primary_era": ctx["era"],
-            "primary_confidence": 1.0 if primary_class != "unknown" else 0.0,
+            "primary_confidence": primary_conf,
             "dynasty_context": ctx["dynasty"],
             "script": ctx["script"],
             "transliteration": ctx["transliteration"],
