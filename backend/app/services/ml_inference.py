@@ -28,10 +28,17 @@ logger = logging.getLogger(__name__)
 # Absolute paths to the two trained model weights
 # ─────────────────────────────────────────────────────────────────────────────
 
+# Try to find the models inside the backend folder first (new location), then fall back to the repo root (old location)
+_BACKEND_ROOT = Path(__file__).resolve().parents[2]
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
+if (_BACKEND_ROOT / "runs_coins_final").exists():
+    _MODEL_ROOT = _BACKEND_ROOT
+else:
+    _MODEL_ROOT = _REPO_ROOT
+
 COIN_MODEL_PATH = (
-    _REPO_ROOT
+    _MODEL_ROOT
     / "runs_coins_final"
     / "segment"
     / "brahmi_coins_identification"
@@ -41,7 +48,7 @@ COIN_MODEL_PATH = (
 )
 
 CHAR_MODEL_PATH = (
-    _REPO_ROOT
+    _MODEL_ROOT
     / "runs_characters"
     / "segment"
     / "brahmi_character_handwritten_identification"
