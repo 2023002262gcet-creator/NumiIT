@@ -85,7 +85,9 @@ def seed_default_users() -> None:
     from app.db.session import SessionLocal
     from app.models.user import User
     from app.core.security import hash_password
+    from app.core.config import get_settings
     
+    settings = get_settings()
     db = SessionLocal()
     try:
         # Seed Admin
@@ -95,7 +97,7 @@ def seed_default_users() -> None:
             admin = User(
                 email=admin_email,
                 name="Admin User",
-                hashed_password=hash_password("adminpassword"),
+                hashed_password=hash_password(settings.admin_seed_password),
                 role="admin"
             )
             db.add(admin)
@@ -109,7 +111,7 @@ def seed_default_users() -> None:
             std_user = User(
                 email=user_email,
                 name="Standard User",
-                hashed_password=hash_password("userpassword"),
+                hashed_password=hash_password(settings.user_seed_password),
                 role="user"
             )
             db.add(std_user)

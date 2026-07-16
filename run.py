@@ -124,6 +124,21 @@ def cmd_backend():
     )
 
 
+def _load_env_file(env_path: Path) -> dict[str, str]:
+    """Read a .env file into a dict, ignoring comments and blank lines."""
+    values: dict[str, str] = {}
+    if not env_path.exists():
+        return values
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "=" in line:
+            key, _, val = line.partition("=")
+            values[key.strip()] = val.strip().strip('"').strip("'")
+    return values
+
+
 def cmd_frontend(args: list[str]):
     """Run the Flutter frontend with the correct API URL for the target device."""
     flutter = find_flutter()
@@ -138,11 +153,18 @@ def cmd_frontend(args: list[str]):
         if idx + 1 < len(args):
             custom_ip = args[idx + 1]
 
+    # Load API URL from root .env
+    root_env = _load_env_file(REPO_ROOT / ".env")
+    env_api_url = root_env.get("NUMIIT_API_BASE_URL", "")
+
     cmd = [flutter, "run"]
 
     if target == "chrome":
         cmd += ["-d", "chrome"]
-        # Web app resolves API from same origin, no dart-define needed
+        # For web/chrome: inject production URL from .env if available
+        if env_api_url:
+            cmd += [f"--dart-define=NUMIIT_API_BASE_URL={env_api_url}"]
+            print(f"  Chrome API URL -> {env_api_url}")
     elif target == "android":
         # For physical Android device, use laptop's network IP
         ip = custom_ip or local_ip
@@ -156,8 +178,12 @@ def cmd_frontend(args: list[str]):
         print(f"  iOS API URL -> {api_url}")
     elif target == "windows":
         cmd += ["-d", "windows"]
+        if env_api_url:
+            cmd += [f"--dart-define=NUMIIT_API_BASE_URL={env_api_url}"]
     elif target:
         cmd += ["-d", target]
+        if env_api_url:
+            cmd += [f"--dart-define=NUMIIT_API_BASE_URL={env_api_url}"]
 
     print(f"\n  Running: {' '.join(cmd)}\n")
     subprocess.run(cmd, cwd=str(FRONTEND_ROOT))
