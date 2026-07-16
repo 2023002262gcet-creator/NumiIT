@@ -36,7 +36,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Map<String, List<ScanResult>> _grouped(List<ScanResult> scans) {
     final map = <String, List<ScanResult>>{};
     for (final s in scans) {
-      final key = DateFormatter.groupLabel(s.scannedAt);
+      final key = DateFormatter.groupLabel(context, s.scannedAt);
       map.putIfAbsent(key, () => []).add(s);
     }
     return map;

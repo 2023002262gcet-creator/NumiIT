@@ -87,5 +87,64 @@
   "encyclopediaDesc": "Browse 6 historical Indic scripts",
   "statisticsDesc": "View script distribution & scans",
   "exportDataDesc": "Export your scan history as CSV",
-  "exportData": "Export Data"
+  "exportData": "Export Data",
+  "heroSubtitle": "AI-POWERED NUMISMATIC RESEARCH",
+  "heroTitle": "Decode Ancient Coin\nInscriptions Instantly",
+  "heroDesc": "Upload or scan any ancient Indian coin and our ML engine identifies the script, transliterates, and translates inscriptions from 6 historical writing systems.",
+  "scriptsCount": "Scripts",
+  "speedLabel": "Speed",
+  "scansPerWk": "Scans/Wk",
+  "webFooterDesc": "AI-driven ancient Indic inscription translation and historical numismatics portal.",
+  "navigation": "NAVIGATION",
+  "dashboard": "Dashboard",
+  "resources": "RESOURCES",
+  "settingsAndTools": "Settings & Tools",
+  "version100": "Version 1.0.0",
+  "creditsResearch": "Credits: Archaeological AI Research",
+  "copyright": "© 2026 NumiIT Research Project. All rights reserved.",
+  "heritagePreservation": "Archaeological Heritage preservation",
+  "loadingStatistics": "Loading statistics...",
+  "errorLoadingStats": "Error loading statistics",
+  "unknownError": "Unknown error",
+  "noScanData": "No scan data yet",
+  "totalScans": "Total Scans",
+  "averageConfidence": "Average Confidence",
+  "topScript": "Top Script",
+  "scriptsBreakdown": "Scripts Breakdown",
+  "scansThisWeekTitle": "Scans this Week",
+  "mon": "Mon",
+  "tue": "Tue",
+  "wed": "Wed",
+  "thu": "Thu",
+  "fri": "Fri",
+  "sat": "Sat",
+  "sun": "Sun",
+  "sampleInscription": "Sample Inscription:",
+  "unicodeLabel": "Unicode: ",
+  "thisWeek": "This Week",
+  "thisMonth": "This Month",
+  "mAgo": "{minutes}m ago",
+  "@mAgo": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "hAgo": "{hours}h ago",
+  "@hAgo": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "dAgo": "{days}d ago",
+  "@dAgo": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  }
 }

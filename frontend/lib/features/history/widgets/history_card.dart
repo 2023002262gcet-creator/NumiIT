@@ -101,7 +101,7 @@ class HistoryCard extends StatelessWidget {
                             .copyWith(fontStyle: FontStyle.italic),
                       ),
                       Text(
-                        DateFormatter.formatScanDate(scan.scannedAt),
+                        DateFormatter.formatScanDate(context, scan.scannedAt),
                         style: AppTypography.body(11, color: Colors.grey),
                       ),
                     ],

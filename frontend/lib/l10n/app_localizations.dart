@@ -627,6 +627,234 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Export Data'**
   String get exportData;
+
+  /// No description provided for @heroSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI-POWERED NUMISMATIC RESEARCH'**
+  String get heroSubtitle;
+
+  /// No description provided for @heroTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Decode Ancient Coin\nInscriptions Instantly'**
+  String get heroTitle;
+
+  /// No description provided for @heroDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload or scan any ancient Indian coin and our ML engine identifies the script, transliterates, and translates inscriptions from 6 historical writing systems.'**
+  String get heroDesc;
+
+  /// No description provided for @scriptsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Scripts'**
+  String get scriptsCount;
+
+  /// No description provided for @speedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get speedLabel;
+
+  /// No description provided for @scansPerWk.
+  ///
+  /// In en, this message translates to:
+  /// **'Scans/Wk'**
+  String get scansPerWk;
+
+  /// No description provided for @webFooterDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'AI-driven ancient Indic inscription translation and historical numismatics portal.'**
+  String get webFooterDesc;
+
+  /// No description provided for @navigation.
+  ///
+  /// In en, this message translates to:
+  /// **'NAVIGATION'**
+  String get navigation;
+
+  /// No description provided for @dashboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashboard'**
+  String get dashboard;
+
+  /// No description provided for @resources.
+  ///
+  /// In en, this message translates to:
+  /// **'RESOURCES'**
+  String get resources;
+
+  /// No description provided for @settingsAndTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings & Tools'**
+  String get settingsAndTools;
+
+  /// No description provided for @version100.
+  ///
+  /// In en, this message translates to:
+  /// **'Version 1.0.0'**
+  String get version100;
+
+  /// No description provided for @creditsResearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Credits: Archaeological AI Research'**
+  String get creditsResearch;
+
+  /// No description provided for @copyright.
+  ///
+  /// In en, this message translates to:
+  /// **'© 2026 NumiIT Research Project. All rights reserved.'**
+  String get copyright;
+
+  /// No description provided for @heritagePreservation.
+  ///
+  /// In en, this message translates to:
+  /// **'Archaeological Heritage preservation'**
+  String get heritagePreservation;
+
+  /// No description provided for @loadingStatistics.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading statistics...'**
+  String get loadingStatistics;
+
+  /// No description provided for @errorLoadingStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Error loading statistics'**
+  String get errorLoadingStats;
+
+  /// No description provided for @unknownError.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown error'**
+  String get unknownError;
+
+  /// No description provided for @noScanData.
+  ///
+  /// In en, this message translates to:
+  /// **'No scan data yet'**
+  String get noScanData;
+
+  /// No description provided for @totalScans.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Scans'**
+  String get totalScans;
+
+  /// No description provided for @averageConfidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Average Confidence'**
+  String get averageConfidence;
+
+  /// No description provided for @topScript.
+  ///
+  /// In en, this message translates to:
+  /// **'Top Script'**
+  String get topScript;
+
+  /// No description provided for @scriptsBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Scripts Breakdown'**
+  String get scriptsBreakdown;
+
+  /// No description provided for @scansThisWeekTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scans this Week'**
+  String get scansThisWeekTitle;
+
+  /// No description provided for @mon.
+  ///
+  /// In en, this message translates to:
+  /// **'Mon'**
+  String get mon;
+
+  /// No description provided for @tue.
+  ///
+  /// In en, this message translates to:
+  /// **'Tue'**
+  String get tue;
+
+  /// No description provided for @wed.
+  ///
+  /// In en, this message translates to:
+  /// **'Wed'**
+  String get wed;
+
+  /// No description provided for @thu.
+  ///
+  /// In en, this message translates to:
+  /// **'Thu'**
+  String get thu;
+
+  /// No description provided for @fri.
+  ///
+  /// In en, this message translates to:
+  /// **'Fri'**
+  String get fri;
+
+  /// No description provided for @sat.
+  ///
+  /// In en, this message translates to:
+  /// **'Sat'**
+  String get sat;
+
+  /// No description provided for @sun.
+  ///
+  /// In en, this message translates to:
+  /// **'Sun'**
+  String get sun;
+
+  /// No description provided for @sampleInscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample Inscription:'**
+  String get sampleInscription;
+
+  /// No description provided for @unicodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Unicode: '**
+  String get unicodeLabel;
+
+  /// No description provided for @thisWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'This Week'**
+  String get thisWeek;
+
+  /// No description provided for @thisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This Month'**
+  String get thisMonth;
+
+  /// No description provided for @mAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes}m ago'**
+  String mAgo(int minutes);
+
+  /// No description provided for @hAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h ago'**
+  String hAgo(int hours);
+
+  /// No description provided for @dAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{days}d ago'**
+  String dAgo(int days);
 }
 
 class _AppLocalizationsDelegate

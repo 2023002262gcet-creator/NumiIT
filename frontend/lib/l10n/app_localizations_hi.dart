@@ -279,4 +279,127 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get exportData => 'डेटा निर्यात करें';
+
+  @override
+  String get heroSubtitle => 'AI-संचालित मुद्राशास्त्र अनुसंधान';
+
+  @override
+  String get heroTitle => 'प्राचीन सिक्का शिलालेखों को\nतुरंत डिकोड करें';
+
+  @override
+  String get heroDesc =>
+      'कोई भी प्राचीन भारतीय सिक्का अपलोड या स्कैन करें और हमारा ML इंजन लिपि की पहचान करता है, 6 ऐतिहासिक लेखन प्रणालियों से शिलालेखों का लिप्यंतरण और अनुवाद करता है।';
+
+  @override
+  String get scriptsCount => 'लिपियां';
+
+  @override
+  String get speedLabel => 'गति';
+
+  @override
+  String get scansPerWk => 'स्कैन/सप्ताह';
+
+  @override
+  String get webFooterDesc =>
+      'AI-संचालित प्राचीन इंडिक शिलालेख अनुवाद और ऐतिहासिक मुद्राशास्त्र पोर्टल।';
+
+  @override
+  String get navigation => 'नेविगेशन';
+
+  @override
+  String get dashboard => 'डैशबोर्ड';
+
+  @override
+  String get resources => 'संसाधन';
+
+  @override
+  String get settingsAndTools => 'सेटिंग्स और टूल';
+
+  @override
+  String get version100 => 'संस्करण 1.0.0';
+
+  @override
+  String get creditsResearch => 'क्रेडिट: पुरातात्विक AI अनुसंधान';
+
+  @override
+  String get copyright =>
+      '© 2026 NumiIT अनुसंधान परियोजना। सर्वाधिकार सुरक्षित।';
+
+  @override
+  String get heritagePreservation => 'पुरातात्विक विरासत संरक्षण';
+
+  @override
+  String get loadingStatistics => 'आंकड़े लोड हो रहे हैं...';
+
+  @override
+  String get errorLoadingStats => 'आंकड़े लोड करने में त्रुटि';
+
+  @override
+  String get unknownError => 'अज्ञात त्रुटि';
+
+  @override
+  String get noScanData => 'अभी तक कोई स्कैन डेटा नहीं';
+
+  @override
+  String get totalScans => 'कुल स्कैन';
+
+  @override
+  String get averageConfidence => 'औसत विश्वास';
+
+  @override
+  String get topScript => 'शीर्ष लिपि';
+
+  @override
+  String get scriptsBreakdown => 'लिपियों का विवरण';
+
+  @override
+  String get scansThisWeekTitle => 'इस सप्ताह के स्कैन';
+
+  @override
+  String get mon => 'सोम';
+
+  @override
+  String get tue => 'मंगल';
+
+  @override
+  String get wed => 'बुध';
+
+  @override
+  String get thu => 'गुरु';
+
+  @override
+  String get fri => 'शुक्र';
+
+  @override
+  String get sat => 'शनि';
+
+  @override
+  String get sun => 'रवि';
+
+  @override
+  String get sampleInscription => 'नमूना शिलालेख:';
+
+  @override
+  String get unicodeLabel => 'यूनिकोड: ';
+
+  @override
+  String get thisWeek => 'इस सप्ताह';
+
+  @override
+  String get thisMonth => 'इस महीने';
+
+  @override
+  String mAgo(int minutes) {
+    return '$minutes मिनट पहले';
+  }
+
+  @override
+  String hAgo(int hours) {
+    return '$hours घंटे पहले';
+  }
+
+  @override
+  String dAgo(int days) {
+    return '$days दिन पहले';
+  }
 }

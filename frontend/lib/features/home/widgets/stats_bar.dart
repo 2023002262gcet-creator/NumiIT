@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_typography.dart';
 import '../../../core/providers/history_provider.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/animated_counter.dart';
 
 class StatsBar extends ConsumerWidget {
@@ -19,19 +20,19 @@ class StatsBar extends ConsumerWidget {
         children: [
           Expanded(
             child: _stat(
-              'Total Scans',
+              AppLocalizations.of(context)?.totalScans ?? 'Total Scans',
               AnimatedCounter(value: history.totalScans),
             ),
           ),
           Expanded(
             child: _stat(
-              'Scripts',
+              AppLocalizations.of(context)?.scriptsCount ?? 'Scripts',
               AnimatedCounter(value: history.scriptsDetected),
             ),
           ),
           Expanded(
             child: _stat(
-              'This Week',
+              AppLocalizations.of(context)?.thisWeek ?? 'This Week',
               AnimatedCounter(value: history.scansThisWeek),
             ),
           ),

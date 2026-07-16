@@ -5,27 +5,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/providers/history_provider.dart';
+import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/web_footer.dart';
 
 class StatisticsScreen extends ConsumerWidget {
   const StatisticsScreen({super.key});
 
-  String _dayName(DateTime date) {
+  String _dayName(BuildContext context, DateTime date) {
     switch (date.weekday) {
       case DateTime.monday:
-        return 'Mon';
+        return AppLocalizations.of(context)?.mon ?? 'Mon';
       case DateTime.tuesday:
-        return 'Tue';
+        return AppLocalizations.of(context)?.tue ?? 'Tue';
       case DateTime.wednesday:
-        return 'Wed';
+        return AppLocalizations.of(context)?.wed ?? 'Wed';
       case DateTime.thursday:
-        return 'Thu';
+        return AppLocalizations.of(context)?.thu ?? 'Thu';
       case DateTime.friday:
-        return 'Fri';
+        return AppLocalizations.of(context)?.fri ?? 'Fri';
       case DateTime.saturday:
-        return 'Sat';
+        return AppLocalizations.of(context)?.sat ?? 'Sat';
       case DateTime.sunday:
-        return 'Sun';
+        return AppLocalizations.of(context)?.sun ?? 'Sun';
       default:
         return '';
     }
@@ -86,7 +87,7 @@ class StatisticsScreen extends ConsumerWidget {
               const CircularProgressIndicator(),
               const SizedBox(height: 16),
               Text(
-                'Loading statistics...',
+                AppLocalizations.of(context)?.loadingStatistics ?? 'Loading statistics...',
                 style: AppTypography.body(14, color: AppColors.textSecondary),
               ),
             ],
@@ -105,12 +106,12 @@ class StatisticsScreen extends ConsumerWidget {
               const Icon(Icons.error_outline, size: 64, color: AppColors.warningOrange),
               const SizedBox(height: 16),
               Text(
-                'Error loading statistics',
+                AppLocalizations.of(context)?.errorLoadingStats ?? 'Error loading statistics',
                 style: AppTypography.body(16, color: AppColors.textPrimary, weight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
               Text(
-                history.error ?? 'Unknown error',
+                history.error ?? AppLocalizations.of(context)?.unknownError ?? 'Unknown error',
                 style: AppTypography.body(13, color: AppColors.textSecondary),
                 textAlign: TextAlign.center,
               ),
@@ -155,7 +156,7 @@ class StatisticsScreen extends ConsumerWidget {
             const Icon(Icons.bar_chart, size: 64, color: AppColors.textSecondary),
             const SizedBox(height: 16),
             Text(
-              'No scan data yet',
+              AppLocalizations.of(context)?.noScanData ?? 'No scan data yet',
               style: AppTypography.body(16, color: AppColors.textSecondary, weight: FontWeight.w600),
             ),
           ],
@@ -171,7 +172,7 @@ class StatisticsScreen extends ConsumerWidget {
               Expanded(
                 child: _metricCard(
                   context: context,
-                  title: 'Total Scans',
+                  title: AppLocalizations.of(context)?.totalScans ?? 'Total Scans',
                   value: '${scans.length}',
                   icon: Icons.history,
                   color: AppColors.accent,
@@ -181,7 +182,7 @@ class StatisticsScreen extends ConsumerWidget {
               Expanded(
                 child: _metricCard(
                   context: context,
-                  title: 'Average Confidence',
+                  title: AppLocalizations.of(context)?.averageConfidence ?? 'Average Confidence',
                   value: '${(avgConf * 100).round()}%',
                   icon: Icons.insights,
                   color: AppColors.successGreen,
@@ -191,7 +192,7 @@ class StatisticsScreen extends ConsumerWidget {
               Expanded(
                 child: _metricCard(
                   context: context,
-                  title: 'Top Script',
+                  title: AppLocalizations.of(context)?.topScript ?? 'Top Script',
                   value: topScript,
                   icon: Icons.translate,
                   color: Colors.blueAccent,
@@ -208,7 +209,7 @@ class StatisticsScreen extends ConsumerWidget {
                   height: 380,
                   child: _chartContainer(
                     context: context,
-                    title: 'Scripts Breakdown',
+                    title: AppLocalizations.of(context)?.scriptsBreakdown ?? 'Scripts Breakdown',
                     expandChild: true,
                     child: Row(
                       children: [
@@ -256,7 +257,7 @@ class StatisticsScreen extends ConsumerWidget {
                   height: 380,
                   child: _chartContainer(
                     context: context,
-                    title: 'Scans this Week',
+                    title: AppLocalizations.of(context)?.scansThisWeekTitle ?? 'Scans this Week',
                     expandChild: true,
                     child: BarChart(
                       BarChartData(
@@ -285,7 +286,7 @@ class StatisticsScreen extends ConsumerWidget {
                                 final date = DateTime.now().subtract(Duration(days: 6 - idx));
                                 return Padding(
                                   padding: const EdgeInsets.only(top: 8),
-                                  child: Text(_dayName(date), style: AppTypography.body(11, color: AppColors.textSecondary)),
+                                  child: Text(_dayName(context, date), style: AppTypography.body(11, color: AppColors.textSecondary)),
                                 );
                               },
                             ),
@@ -325,7 +326,7 @@ class StatisticsScreen extends ConsumerWidget {
         children: [
           _metricCard(
             context: context,
-            title: 'Total Scans',
+            title: AppLocalizations.of(context)?.totalScans ?? 'Total Scans',
             value: '${scans.length}',
             icon: Icons.history,
             color: AppColors.accent,
@@ -333,7 +334,7 @@ class StatisticsScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           _metricCard(
             context: context,
-            title: 'Average Confidence',
+            title: AppLocalizations.of(context)?.averageConfidence ?? 'Average Confidence',
             value: '${(avgConf * 100).round()}%',
             icon: Icons.insights,
             color: AppColors.successGreen,
@@ -341,7 +342,7 @@ class StatisticsScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           _metricCard(
             context: context,
-            title: 'Top Script',
+            title: AppLocalizations.of(context)?.topScript ?? 'Top Script',
             value: topScript,
             icon: Icons.translate,
             color: Colors.blueAccent,
@@ -349,7 +350,7 @@ class StatisticsScreen extends ConsumerWidget {
           const SizedBox(height: 24),
           _chartContainer(
             context: context,
-            title: 'Scripts Breakdown',
+            title: AppLocalizations.of(context)?.scriptsBreakdown ?? 'Scripts Breakdown',
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -384,7 +385,7 @@ class StatisticsScreen extends ConsumerWidget {
             height: 260,
             child: _chartContainer(
               context: context,
-              title: 'Scans this Week',
+              title: AppLocalizations.of(context)?.scansThisWeekTitle ?? 'Scans this Week',
               expandChild: true,
               child: BarChart(
                 BarChartData(
@@ -413,7 +414,7 @@ class StatisticsScreen extends ConsumerWidget {
                           final date = DateTime.now().subtract(Duration(days: 6 - idx));
                           return Padding(
                             padding: const EdgeInsets.only(top: 8),
-                            child: Text(_dayName(date), style: AppTypography.body(11, color: AppColors.textSecondary)),
+                            child: Text(_dayName(context, date), style: AppTypography.body(11, color: AppColors.textSecondary)),
                           );
                         },
                       ),

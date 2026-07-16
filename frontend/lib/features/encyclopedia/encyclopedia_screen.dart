@@ -4,6 +4,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/data/encyclopedia_data.dart';
 import '../../core/models/coin_inscription.dart';
+import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/web_footer.dart';
 
 class EncyclopediaScreen extends StatelessWidget {
@@ -104,7 +105,7 @@ class EncyclopediaScreen extends StatelessWidget {
           ),
           const Divider(height: 24, color: Colors.white10),
           Text(
-            'Sample Inscription:',
+            AppLocalizations.of(context)?.sampleInscription ?? 'Sample Inscription:',
             style: AppTypography.body(10, color: color, weight: FontWeight.w700).copyWith(letterSpacing: 0.5),
           ),
           const SizedBox(height: 6),
@@ -125,7 +126,7 @@ class EncyclopediaScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
-              'Unicode: ${e.unicodeBlock}',
+              '${AppLocalizations.of(context)?.unicodeLabel ?? "Unicode: "}${e.unicodeBlock}',
               style: AppTypography.body(9, color: AppColors.textSecondary, weight: FontWeight.w600),
             ),
           ),

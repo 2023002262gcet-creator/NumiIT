@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
+import '../../l10n/app_localizations.dart';
 
 class WebFooter extends StatelessWidget {
   const WebFooter({super.key});
@@ -49,7 +50,7 @@ class WebFooter extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          'NumiIT',
+                          AppLocalizations.of(context)?.appTitle ?? 'NumiIT',
                           style: AppTypography.display(
                             18,
                             color: AppColors.accent,
@@ -60,7 +61,7 @@ class WebFooter extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'AI-driven ancient Indic inscription translation and historical numismatics portal.',
+                      AppLocalizations.of(context)?.webFooterDesc ?? 'AI-driven ancient Indic inscription translation and historical numismatics portal.',
                       style: AppTypography.body(12,
                           color: AppColors.textSecondary),
                     ),
@@ -75,15 +76,15 @@ class WebFooter extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'NAVIGATION',
+                      AppLocalizations.of(context)?.navigation ?? 'NAVIGATION',
                       style: AppTypography.body(11,
                           color: AppColors.accent, weight: FontWeight.bold),
                     ),
                     const SizedBox(height: 12),
-                    _footerLink(context, 'Dashboard', '/home'),
-                    _footerLink(context, 'Scan History', '/history'),
-                    _footerLink(context, 'Encyclopedia', '/encyclopedia'),
-                    _footerLink(context, 'Statistics', '/statistics'),
+                    _footerLink(context, AppLocalizations.of(context)?.dashboard ?? 'Dashboard', '/home'),
+                    _footerLink(context, AppLocalizations.of(context)?.scanHistory ?? 'Scan History', '/history'),
+                    _footerLink(context, AppLocalizations.of(context)?.encyclopedia ?? 'Encyclopedia', '/encyclopedia'),
+                    _footerLink(context, AppLocalizations.of(context)?.statistics ?? 'Statistics', '/statistics'),
                   ],
                 ),
               ),
@@ -94,19 +95,19 @@ class WebFooter extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'RESOURCES',
+                      AppLocalizations.of(context)?.resources ?? 'RESOURCES',
                       style: AppTypography.body(11,
                           color: AppColors.accent, weight: FontWeight.bold),
                     ),
                     const SizedBox(height: 12),
-                    _footerLink(context, 'Settings & Tools', '/settings'),
+                    _footerLink(context, AppLocalizations.of(context)?.settingsAndTools ?? 'Settings & Tools', '/settings'),
                     Text(
-                      'Version 1.0.0',
+                      AppLocalizations.of(context)?.version100 ?? 'Version 1.0.0',
                       style: AppTypography.body(12, color: AppColors.textSecondary),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Credits: Archaeological AI Research',
+                      AppLocalizations.of(context)?.creditsResearch ?? 'Credits: Archaeological AI Research',
                       style: AppTypography.body(11, color: AppColors.textSecondary),
                     ),
                   ],
@@ -121,13 +122,13 @@ class WebFooter extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '© 2026 NumiIT Research Project. All rights reserved.',
+                AppLocalizations.of(context)?.copyright ?? '© 2026 NumiIT Research Project. All rights reserved.',
                 style: AppTypography.body(11, color: AppColors.textSecondary),
               ),
               Row(
                 children: [
                   Text(
-                    'Archaeological Heritage preservation',
+                    AppLocalizations.of(context)?.heritagePreservation ?? 'Archaeological Heritage preservation',
                     style: AppTypography.body(11, color: AppColors.textSecondary),
                   ),
                   const SizedBox(width: 8),

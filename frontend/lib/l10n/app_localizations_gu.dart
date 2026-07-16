@@ -276,4 +276,127 @@ class AppLocalizationsGu extends AppLocalizations {
 
   @override
   String get exportData => 'Export Data';
+
+  @override
+  String get heroSubtitle => 'AI-POWERED NUMISMATIC RESEARCH';
+
+  @override
+  String get heroTitle => 'Decode Ancient Coin\nInscriptions Instantly';
+
+  @override
+  String get heroDesc =>
+      'Upload or scan any ancient Indian coin and our ML engine identifies the script, transliterates, and translates inscriptions from 6 historical writing systems.';
+
+  @override
+  String get scriptsCount => 'Scripts';
+
+  @override
+  String get speedLabel => 'Speed';
+
+  @override
+  String get scansPerWk => 'Scans/Wk';
+
+  @override
+  String get webFooterDesc =>
+      'AI-driven ancient Indic inscription translation and historical numismatics portal.';
+
+  @override
+  String get navigation => 'NAVIGATION';
+
+  @override
+  String get dashboard => 'Dashboard';
+
+  @override
+  String get resources => 'RESOURCES';
+
+  @override
+  String get settingsAndTools => 'Settings & Tools';
+
+  @override
+  String get version100 => 'Version 1.0.0';
+
+  @override
+  String get creditsResearch => 'Credits: Archaeological AI Research';
+
+  @override
+  String get copyright =>
+      '© 2026 NumiIT Research Project. All rights reserved.';
+
+  @override
+  String get heritagePreservation => 'Archaeological Heritage preservation';
+
+  @override
+  String get loadingStatistics => 'Loading statistics...';
+
+  @override
+  String get errorLoadingStats => 'Error loading statistics';
+
+  @override
+  String get unknownError => 'Unknown error';
+
+  @override
+  String get noScanData => 'No scan data yet';
+
+  @override
+  String get totalScans => 'Total Scans';
+
+  @override
+  String get averageConfidence => 'Average Confidence';
+
+  @override
+  String get topScript => 'Top Script';
+
+  @override
+  String get scriptsBreakdown => 'Scripts Breakdown';
+
+  @override
+  String get scansThisWeekTitle => 'Scans this Week';
+
+  @override
+  String get mon => 'Mon';
+
+  @override
+  String get tue => 'Tue';
+
+  @override
+  String get wed => 'Wed';
+
+  @override
+  String get thu => 'Thu';
+
+  @override
+  String get fri => 'Fri';
+
+  @override
+  String get sat => 'Sat';
+
+  @override
+  String get sun => 'Sun';
+
+  @override
+  String get sampleInscription => 'Sample Inscription:';
+
+  @override
+  String get unicodeLabel => 'Unicode: ';
+
+  @override
+  String get thisWeek => 'This Week';
+
+  @override
+  String get thisMonth => 'This Month';
+
+  @override
+  String mAgo(int minutes) {
+    return '${minutes}m ago';
+  }
+
+  @override
+  String hAgo(int hours) {
+    return '${hours}h ago';
+  }
+
+  @override
+  String dAgo(int days) {
+    return '${days}d ago';
+  }
 }

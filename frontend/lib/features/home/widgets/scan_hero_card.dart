@@ -73,7 +73,7 @@ class ScanHeroCard extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'AI-POWERED NUMISMATIC RESEARCH',
+                    AppLocalizations.of(context)?.heroSubtitle ?? 'AI-POWERED NUMISMATIC RESEARCH',
                     style: AppTypography.body(
                       10,
                       color: AppColors.accent,
@@ -82,7 +82,7 @@ class ScanHeroCard extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Decode Ancient Coin\nInscriptions Instantly',
+                    AppLocalizations.of(context)?.heroTitle ?? 'Decode Ancient Coin\nInscriptions Instantly',
                     style: AppTypography.display(
                       24,
                       color: Colors.white,
@@ -91,7 +91,7 @@ class ScanHeroCard extends ConsumerWidget {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    'Upload or scan any ancient Indian coin and our ML engine identifies the script, transliterates, and translates inscriptions from 6 historical writing systems.',
+                    AppLocalizations.of(context)?.heroDesc ?? 'Upload or scan any ancient Indian coin and our ML engine identifies the script, transliterates, and translates inscriptions from 6 historical writing systems.',
                     style: AppTypography.body(12, color: Colors.white70).copyWith(
                       height: 1.5,
                     ),
@@ -152,9 +152,9 @@ class ScanHeroCard extends ConsumerWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _statItem('6', 'Scripts'),
-                      _statItem('<3s', 'Speed'),
-                      _statItem('${history.scansThisWeek}', 'Scans/Wk'),
+                      _statItem('6', AppLocalizations.of(context)?.scriptsCount ?? 'Scripts'),
+                      _statItem('<3s', AppLocalizations.of(context)?.speedLabel ?? 'Speed'),
+                      _statItem('${history.scansThisWeek}', AppLocalizations.of(context)?.scansPerWk ?? 'Scans/Wk'),
                     ],
                   ),
                 ],
