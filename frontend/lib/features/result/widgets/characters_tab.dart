@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
+import '../../../../l10n/app_localizations.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_typography.dart';
 import '../../../core/models/scan_result.dart';
@@ -89,15 +89,15 @@ class _CharactersTabState extends State<CharactersTab> with SingleTickerProvider
                           ],
                         ),
                       ),
-                    _field(context, 'Detected Script', region.scriptName),
-                    _field(context, 'Original Inscription', region.fontChar.isNotEmpty ? region.fontChar : region.originalText,
+                    _field(context, AppLocalizations.of(context)?.detectedScript ?? 'Detected Script', region.scriptName),
+                    _field(context, AppLocalizations.of(context)?.originalInscription ?? 'Original Inscription', region.fontChar.isNotEmpty ? region.fontChar : region.originalText,
                         isScript: true, useCustomFont: region.fontChar.isNotEmpty),
-                    _field(context, 'Transliteration', region.transliteration),
-                    _field(context, 'English Translation', region.translation),
+                    _field(context, AppLocalizations.of(context)?.transliteration ?? 'Transliteration', region.transliteration),
+                    _field(context, AppLocalizations.of(context)?.englishTranslation ?? 'English Translation', region.translation),
                     _field(context, 'Dynasty Context', region.dynastyContext),
                     _field(
                       context,
-                      'Confidence',
+                      AppLocalizations.of(context)?.confidence ?? 'Confidence',
                       '${(region.confidence * 100).round()}%',
                       trailing: ConfidenceBar(confidence: region.confidence),
                     ),

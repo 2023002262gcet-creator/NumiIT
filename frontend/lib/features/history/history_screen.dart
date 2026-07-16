@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
-
+import '../../l10n/app_localizations.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/database/scan_repository.dart';
@@ -67,7 +67,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   onPressed: () => Scaffold.of(context).openDrawer(),
                 ),
                 title: Text(
-                  'Scan History',
+                  AppLocalizations.of(context)?.scanHistory ?? 'Scan History',
                   style: AppTypography.display(
                     18,
                     color: isDark ? Colors.white : AppColors.textPrimary,
@@ -130,7 +130,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     children: [
                       Row(
                         children: [
-                          Text('Scan History', style: AppTypography.display(28)),
+                          Text(AppLocalizations.of(context)?.scanHistory ?? 'Scan History', style: AppTypography.display(28)),
                           const SizedBox(width: 12),
                           CircleAvatar(
                             radius: 14,

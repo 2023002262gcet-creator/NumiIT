@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
+import '../../../../l10n/app_localizations.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_typography.dart';
 import '../../../core/providers/history_provider.dart';
@@ -107,7 +107,7 @@ class ScanHeroCard extends ConsumerWidget {
                             SizedBox(
                               width: double.infinity,
                               child: GoldButton(
-                                label: 'Scan Coin',
+                                label: AppLocalizations.of(context)?.scanACoin ?? 'Scan Coin',
                                 icon: Icons.camera_alt,
                                 onTap: () => context.push('/camera'),
                               ),
@@ -116,7 +116,7 @@ class ScanHeroCard extends ConsumerWidget {
                             SizedBox(
                               width: double.infinity,
                               child: GhostButton(
-                                label: 'History',
+                                label: AppLocalizations.of(context)?.scanHistory ?? 'History',
                                 onTap: () => context.push('/history'),
                               ),
                             ),
@@ -127,7 +127,7 @@ class ScanHeroCard extends ConsumerWidget {
                         children: [
                           Expanded(
                             child: GoldButton(
-                              label: 'Scan Coin',
+                              label: AppLocalizations.of(context)?.scanACoin ?? 'Scan Coin',
                               icon: Icons.camera_alt,
                               onTap: () => context.push('/camera'),
                             ),
@@ -135,7 +135,7 @@ class ScanHeroCard extends ConsumerWidget {
                           const SizedBox(width: 12),
                           Expanded(
                             child: GhostButton(
-                              label: 'History',
+                              label: AppLocalizations.of(context)?.scanHistory ?? 'History',
                               onTap: () => context.push('/history'),
                             ),
                           ),

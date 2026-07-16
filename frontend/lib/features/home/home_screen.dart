@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
+import '../../l10n/app_localizations.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/models/scan_result.dart';
 import '../../core/constants/app_typography.dart';
@@ -76,8 +76,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     children: [
                       Text(
                         auth.isAuthenticated
-                            ? 'Hello, ${auth.displayName ?? "Researcher"} 👋'
-                            : 'Welcome, Researcher 👋',
+                            ? '${AppLocalizations.of(context)?.helloResearcher ?? "Hello, Researcher"} 👋'
+                            : '${AppLocalizations.of(context)?.helloResearcher ?? "Welcome, Researcher"} 👋',
                         style: AppTypography.body(16, weight: FontWeight.w600),
                       ),
                       Text(
@@ -116,8 +116,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     children: [
                       Text(
                         auth.isAuthenticated
-                            ? 'Welcome, ${auth.displayName ?? "Researcher"} 👋'
-                            : 'Welcome, Guest Researcher 👋',
+                            ? '${AppLocalizations.of(context)?.helloResearcher ?? "Welcome, Researcher"} 👋'
+                            : '${AppLocalizations.of(context)?.helloResearcher ?? "Welcome, Guest Researcher"} 👋',
                         style: AppTypography.display(28),
                       ),
                       Text(

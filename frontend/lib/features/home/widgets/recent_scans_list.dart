@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
+import '../../../../l10n/app_localizations.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_spacing.dart';
@@ -44,9 +45,9 @@ class RecentScansList extends StatelessWidget {
         if (isLoading)
           _shimmerList()
         else if (scans.isEmpty)
-          const EmptyState(
+          EmptyState(
             icon: '🪙',
-            message: 'No scans yet. Tap Scan Now to start!',
+            message: AppLocalizations.of(context)?.noScansYet ?? 'No scans yet. Tap Scan Now to start!',
           )
         else
           ...scans.map((s) => _RecentScanCard(scan: s)),

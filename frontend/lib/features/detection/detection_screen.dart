@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
+import '../../l10n/app_localizations.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_typography.dart';
@@ -112,7 +112,7 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
         ),
-        title: const Text('Analyzing Inscription'),
+        title: Text(AppLocalizations.of(context)?.analyzingInscription ?? 'Analyzing Inscription'),
       ),
       body: _activePath == null
           ? const Center(child: Text('No image provided'))
@@ -159,7 +159,7 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
                   GoldButton(
                     label: (processing.isComplete && (processing.regions.isEmpty || (processing.eraScores.isNotEmpty && processing.eraScores.first.confidence == 0.0)))
                         ? 'Retake'
-                        : 'Translate All Regions →',
+                        : '${AppLocalizations.of(context)?.translateAllRegions ?? "Translate All Regions"} →',
                     onTap: processing.isComplete 
                         ? () {
                             if (processing.regions.isEmpty || (processing.eraScores.isNotEmpty && processing.eraScores.first.confidence == 0.0)) {

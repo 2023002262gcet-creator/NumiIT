@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_typography.dart';
@@ -107,7 +108,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                   .scale(begin: const Offset(0.8, 0.8)),
               const SizedBox(height: AppSpacing.lg),
               Text(
-                'NumiIT',
+                AppLocalizations.of(context)?.appTitle ?? 'NumiIT',
                 style: AppTypography.display(38, color: Colors.white).copyWith(
                   letterSpacing: -1,
                 ),
@@ -129,14 +130,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 32),
                 child: GoldButton(
-                  label: 'Scan a Coin',
+                  label: AppLocalizations.of(context)?.scanACoin ?? 'Scan a Coin',
                   icon: Icons.camera_alt,
                   onTap: () => context.push('/camera'),
                 ),
               ).animate().fadeIn(delay: 1200.ms),
               const SizedBox(height: AppSpacing.md),
               GhostButton(
-                label: 'Browse History',
+                label: AppLocalizations.of(context)?.browseHistory ?? 'Browse History',
                 onTap: () => context.go('/history'),
               ).animate().fadeIn(delay: 1200.ms),
               const SizedBox(height: AppSpacing.lg),
@@ -168,12 +169,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     return GestureDetector(
       onTap: () {
         HapticFeedback.selectionClick();
-        if (code == 'hi' || code == 'gu') {
+        if (code == 'gu') {
           showDialog(
             context: context,
             builder: (ctx) => AlertDialog(
               title: const Text('Language Unavailable'),
-              content: const Text('Only available in English now, may be available in later updates with other languages.'),
+              content: const Text('Only available in English and Hindi now, may be available in later updates with other languages.'),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
@@ -211,14 +212,16 @@ class _OnboardingSheetState extends State<_OnboardingSheet> {
   final _pageController = PageController();
   int _page = 0;
 
-  static const _steps = [
-    ('Scan', Icons.camera_alt, 'Capture coin inscriptions with your camera'),
-    ('Detect', Icons.crop_free, 'AI finds script regions on the coin'),
-    ('Translate', Icons.translate, 'Get transliteration and English translation'),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    
+    final steps = [
+      (loc?.onboardingTitle1 ?? 'Scan', Icons.camera_alt, loc?.onboardingDesc1 ?? 'Capture coin inscriptions with your camera'),
+      (loc?.onboardingTitle2 ?? 'Detect', Icons.crop_free, loc?.onboardingDesc2 ?? 'AI finds script regions on the coin'),
+      (loc?.onboardingTitle3 ?? 'Translate', Icons.translate, loc?.onboardingDesc3 ?? 'Get transliteration and English translation'),
+    ];
+
     return Container(
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.all(24),
@@ -236,7 +239,7 @@ class _OnboardingSheetState extends State<_OnboardingSheet> {
               onPageChanged: (i) => setState(() => _page = i),
               itemCount: 3,
               itemBuilder: (_, i) {
-                final step = _steps[i];
+                final step = steps[i];
                 return Column(
                   children: [
                     Icon(step.$2, size: 48, color: AppColors.accent),
@@ -270,7 +273,7 @@ class _OnboardingSheetState extends State<_OnboardingSheet> {
           ),
           const SizedBox(height: 16),
           GoldButton(
-            label: _page < 2 ? 'Next' : 'Got It',
+            label: _page < 2 ? 'Next' : (loc?.gotIt ?? 'Got It'),
             onTap: () {
               if (_page < 2) {
                 _pageController.nextPage(

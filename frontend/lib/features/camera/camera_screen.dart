@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:permission_handler/permission_handler.dart';
+import '../../l10n/app_localizations.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
@@ -279,7 +280,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
           }
         }),
         title: Text(
-          'Scan Coin',
+          AppLocalizations.of(context)?.scanACoin ?? 'Scan Coin',
           style: AppTypography.body(16, color: Colors.white, weight: FontWeight.w600),
         ),
         centerTitle: true,

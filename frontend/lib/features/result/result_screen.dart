@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
+import '../../l10n/app_localizations.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/models/detected_region.dart';
@@ -179,7 +179,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
       child: Scaffold(
         drawer: AppNavigationDrawer(),
         appBar: AppBar(
-          title: const Text('Translation Result'),
+          title: Text(AppLocalizations.of(context)?.translationResult ?? 'Translation Result'),
           leading: Builder(
             builder: (context) => IconButton(
               icon: const Icon(Icons.menu),
@@ -308,14 +308,14 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
               children: [
                 Expanded(
                   child: GoldButton(
-                    label: _saved ? 'Saved ✓' : 'Save to History',
+                    label: _saved ? 'Saved ✓' : (AppLocalizations.of(context)?.saveToHistory ?? 'Save to History'),
                     onTap: _saved ? null : _save,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: GhostButton(
-                    label: 'Scan Again',
+                    label: AppLocalizations.of(context)?.scanAgain ?? 'Scan Again',
                     light: isDark,
                     onTap: () => context.go('/camera'),
                   ),

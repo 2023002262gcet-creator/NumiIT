@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/database/db_helper.dart';
@@ -39,12 +40,12 @@ class SettingsScreen extends ConsumerWidget {
               ],
               onChanged: (code) {
                 if (code != null) {
-                  if (code == 'hi' || code == 'gu') {
+                  if (code == 'gu') {
                     showDialog(
                       context: context,
                       builder: (ctx) => AlertDialog(
                         title: const Text('Language Unavailable'),
-                        content: const Text('Only available in English now, may be available in later updates with other languages.'),
+                        content: const Text('Only available in English and Hindi now, may be available in later updates with other languages.'),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.pop(ctx),
