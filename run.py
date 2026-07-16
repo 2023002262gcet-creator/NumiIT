@@ -160,7 +160,7 @@ def cmd_frontend(args: list[str]):
     cmd = [flutter, "run"]
 
     if target == "chrome":
-        cmd += ["-d", "chrome"]
+        cmd += ["-d", "chrome", "--web-port=5000"]
         # For web/chrome: inject production URL from .env if available
         if env_api_url:
             cmd += [f"--dart-define=NUMIIT_API_BASE_URL={env_api_url}"]
