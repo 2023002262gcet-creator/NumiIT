@@ -255,6 +255,378 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Get transliteration and English translation instantly'**
   String get onboardingDesc3;
+
+  /// No description provided for @guestMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest Mode'**
+  String get guestMode;
+
+  /// No description provided for @homeDashboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Home Dashboard'**
+  String get homeDashboard;
+
+  /// No description provided for @encyclopedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Encyclopedia'**
+  String get encyclopedia;
+
+  /// No description provided for @statistics.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics'**
+  String get statistics;
+
+  /// No description provided for @profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get profile;
+
+  /// No description provided for @aboutNumiIT.
+  ///
+  /// In en, this message translates to:
+  /// **'About NumiIT'**
+  String get aboutNumiIT;
+
+  /// No description provided for @helpGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Help & Guide'**
+  String get helpGuide;
+
+  /// No description provided for @logOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Log Out'**
+  String get logOut;
+
+  /// No description provided for @signInRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In / Register'**
+  String get signInRegister;
+
+  /// No description provided for @close.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get close;
+
+  /// No description provided for @aboutDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'NumiIT v1.0.0 is an academic research application designed for automated Indic coin inscription detection, transliteration, and translation. Built for historians, researchers, and numismatic hobbyists.'**
+  String get aboutDescription;
+
+  /// No description provided for @helpStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Fill the Camera overlay grid frame with the coin.'**
+  String get helpStep1;
+
+  /// No description provided for @helpStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'2. Provide sufficient even lighting and capture.'**
+  String get helpStep2;
+
+  /// No description provided for @helpStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'3. Wait for the AI pipeline step milestones.'**
+  String get helpStep3;
+
+  /// No description provided for @helpStep4.
+  ///
+  /// In en, this message translates to:
+  /// **'4. Explore translations and read historical context.'**
+  String get helpStep4;
+
+  /// No description provided for @language.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get language;
+
+  /// No description provided for @appLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'App Language'**
+  String get appLanguage;
+
+  /// No description provided for @appearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get appearance;
+
+  /// No description provided for @gridOverlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid overlay (camera)'**
+  String get gridOverlay;
+
+  /// No description provided for @theme.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get theme;
+
+  /// No description provided for @light.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get light;
+
+  /// No description provided for @dark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get dark;
+
+  /// No description provided for @system.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get system;
+
+  /// No description provided for @detection.
+  ///
+  /// In en, this message translates to:
+  /// **'Detection'**
+  String get detection;
+
+  /// No description provided for @confidenceThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Confidence threshold'**
+  String get confidenceThreshold;
+
+  /// No description provided for @mlModel.
+  ///
+  /// In en, this message translates to:
+  /// **'ML Model'**
+  String get mlModel;
+
+  /// No description provided for @backend.
+  ///
+  /// In en, this message translates to:
+  /// **'Backend'**
+  String get backend;
+
+  /// No description provided for @apiConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'API connection'**
+  String get apiConnection;
+
+  /// No description provided for @backendStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Backend status'**
+  String get backendStatus;
+
+  /// No description provided for @checkingBackend.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking backend...'**
+  String get checkingBackend;
+
+  /// No description provided for @storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get storage;
+
+  /// No description provided for @savedScans.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved scans'**
+  String get savedScans;
+
+  /// No description provided for @items.
+  ///
+  /// In en, this message translates to:
+  /// **'items'**
+  String get items;
+
+  /// No description provided for @clearAllHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear All History'**
+  String get clearAllHistory;
+
+  /// No description provided for @export.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get export;
+
+  /// No description provided for @exportAsCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'Export as CSV'**
+  String get exportAsCsv;
+
+  /// No description provided for @exportAsJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Export as JSON'**
+  String get exportAsJson;
+
+  /// No description provided for @administration.
+  ///
+  /// In en, this message translates to:
+  /// **'Administration'**
+  String get administration;
+
+  /// No description provided for @adminConsole.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin Console'**
+  String get adminConsole;
+
+  /// No description provided for @accessDashboards.
+  ///
+  /// In en, this message translates to:
+  /// **'Access user & system dashboards'**
+  String get accessDashboards;
+
+  /// No description provided for @about.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get about;
+
+  /// No description provided for @version.
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get version;
+
+  /// No description provided for @credits.
+  ///
+  /// In en, this message translates to:
+  /// **'Credits'**
+  String get credits;
+
+  /// No description provided for @creditsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Numismatic AI research — Indian coin inscriptions'**
+  String get creditsDesc;
+
+  /// No description provided for @researcher.
+  ///
+  /// In en, this message translates to:
+  /// **'Researcher'**
+  String get researcher;
+
+  /// No description provided for @guestResearcher.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest Researcher'**
+  String get guestResearcher;
+
+  /// No description provided for @logInToSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Log in to sync search history'**
+  String get logInToSync;
+
+  /// No description provided for @signIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign In'**
+  String get signIn;
+
+  /// No description provided for @register.
+  ///
+  /// In en, this message translates to:
+  /// **'Register'**
+  String get register;
+
+  /// No description provided for @languageUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Language Unavailable'**
+  String get languageUnavailable;
+
+  /// No description provided for @languageUnavailableDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Only available in English and Hindi now, may be available in later updates with other languages.'**
+  String get languageUnavailableDesc;
+
+  /// No description provided for @ok.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get ok;
+
+  /// No description provided for @clearAllHistoryConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all history?'**
+  String get clearAllHistoryConfirm;
+
+  /// No description provided for @cannotBeUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone.'**
+  String get cannotBeUndone;
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @clear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clear;
+
+  /// No description provided for @galleryImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Gallery Import'**
+  String get galleryImport;
+
+  /// No description provided for @galleryImportDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload image from your phone gallery'**
+  String get galleryImportDesc;
+
+  /// No description provided for @encyclopediaDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse 6 historical Indic scripts'**
+  String get encyclopediaDesc;
+
+  /// No description provided for @statisticsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'View script distribution & scans'**
+  String get statisticsDesc;
+
+  /// No description provided for @exportDataDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Export your scan history as CSV'**
+  String get exportDataDesc;
+
+  /// No description provided for @exportData.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Data'**
+  String get exportData;
 }
 
 class _AppLocalizationsDelegate

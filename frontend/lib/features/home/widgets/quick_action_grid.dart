@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
+import '../../../../l10n/app_localizations.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_typography.dart';
 import '../../../core/providers/history_provider.dart';
@@ -14,8 +14,8 @@ class QuickActionGrid extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final actions = [
       _Action(
-        'Gallery Import',
-        'Upload image from your phone gallery',
+        AppLocalizations.of(context)?.galleryImport ?? 'Gallery Import',
+        AppLocalizations.of(context)?.galleryImportDesc ?? 'Upload image from your phone gallery',
         Icons.photo_library,
         Colors.purple,
         Colors.purple.withValues(alpha: 0.1),
@@ -36,24 +36,24 @@ class QuickActionGrid extends ConsumerWidget {
         },
       ),
       _Action(
-        'Encyclopedia',
-        'Browse 6 historical Indic scripts',
+        AppLocalizations.of(context)?.encyclopedia ?? 'Encyclopedia',
+        AppLocalizations.of(context)?.encyclopediaDesc ?? 'Browse 6 historical Indic scripts',
         Icons.menu_book,
         Colors.teal,
         Colors.teal.withValues(alpha: 0.1),
         () => context.push('/encyclopedia'),
       ),
       _Action(
-        'Statistics',
-        'View script distribution & scans',
+        AppLocalizations.of(context)?.statistics ?? 'Statistics',
+        AppLocalizations.of(context)?.statisticsDesc ?? 'View script distribution & scans',
         Icons.bar_chart,
         Colors.blue,
         Colors.blue.withValues(alpha: 0.1),
         () => context.push('/statistics'),
       ),
       _Action(
-        'Export Data',
-        'Export your scan history as CSV',
+        AppLocalizations.of(context)?.exportData ?? 'Export Data',
+        AppLocalizations.of(context)?.exportDataDesc ?? 'Export your scan history as CSV',
         Icons.download,
         Colors.orange,
         Colors.orange.withValues(alpha: 0.1),

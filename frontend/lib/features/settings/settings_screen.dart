@@ -27,9 +27,9 @@ class SettingsScreen extends ConsumerWidget {
       body: ListView(
         children: [
           _profileCard(context, ref),
-          _section('Language'),
+          _section(AppLocalizations.of(context)?.language ?? 'Language'),
           ListTile(
-            title: const Text('App Language'),
+            title: Text(AppLocalizations.of(context)?.appLanguage ?? 'App Language'),
             subtitle: Text(settings.locale.languageCode),
             trailing: DropdownButton<String>(
               value: settings.locale.languageCode,
@@ -44,12 +44,12 @@ class SettingsScreen extends ConsumerWidget {
                     showDialog(
                       context: context,
                       builder: (ctx) => AlertDialog(
-                        title: const Text('Language Unavailable'),
-                        content: const Text('Only available in English and Hindi now, may be available in later updates with other languages.'),
+                        title: Text(AppLocalizations.of(context)?.languageUnavailable ?? 'Language Unavailable'),
+                        content: Text(AppLocalizations.of(context)?.languageUnavailableDesc ?? 'Only available in English and Hindi now, may be available in later updates with other languages.'),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.pop(ctx),
-                            child: const Text('OK'),
+                            child: Text(AppLocalizations.of(context)?.ok ?? 'OK'),
                           ),
                         ],
                       ),
@@ -61,30 +61,30 @@ class SettingsScreen extends ConsumerWidget {
               },
             ),
           ),
-          _section('Appearance'),
+          _section(AppLocalizations.of(context)?.appearance ?? 'Appearance'),
           SwitchListTile(
-            title: const Text('Grid overlay (camera)'),
+            title: Text(AppLocalizations.of(context)?.gridOverlay ?? 'Grid overlay (camera)'),
             value: settings.gridOverlay,
             onChanged: (v) =>
                 ref.read(settingsProvider.notifier).setGridOverlay(v),
           ),
           ListTile(
-            title: const Text('Theme'),
+            title: Text(AppLocalizations.of(context)?.theme ?? 'Theme'),
             trailing: DropdownButton<AppThemeMode>(
               value: settings.themeMode,
-              items: const [
-                DropdownMenuItem(value: AppThemeMode.light, child: Text('Light')),
-                DropdownMenuItem(value: AppThemeMode.dark, child: Text('Dark')),
-                DropdownMenuItem(value: AppThemeMode.system, child: Text('System')),
+              items: [
+                DropdownMenuItem(value: AppThemeMode.light, child: Text(AppLocalizations.of(context)?.light ?? 'Light')),
+                DropdownMenuItem(value: AppThemeMode.dark, child: Text(AppLocalizations.of(context)?.dark ?? 'Dark')),
+                DropdownMenuItem(value: AppThemeMode.system, child: Text(AppLocalizations.of(context)?.system ?? 'System')),
               ],
               onChanged: (m) {
                 if (m != null) ref.read(settingsProvider.notifier).setThemeMode(m);
               },
             ),
           ),
-          _section('Detection'),
+          _section(AppLocalizations.of(context)?.detection ?? 'Detection'),
           ListTile(
-            title: const Text('Confidence threshold'),
+            title: Text(AppLocalizations.of(context)?.confidenceThreshold ?? 'Confidence threshold'),
             subtitle: Text('${(settings.confidenceThreshold * 100).round()}%'),
             trailing: SizedBox(
               width: 160,
@@ -99,36 +99,36 @@ class SettingsScreen extends ConsumerWidget {
           ),
           if (isAdmin)
             ListTile(
-              title: const Text('ML Model'),
+              title: Text(AppLocalizations.of(context)?.mlModel ?? 'ML Model'),
               subtitle: Text(
                 '${ref.watch(mlServiceProvider).modelName} v${ref.watch(mlServiceProvider).modelVersion}',
               ),
             ),
           if (isAdmin) ...[
-            _section('Backend'),
+            _section(AppLocalizations.of(context)?.backend ?? 'Backend'),
             ref.watch(backendHealthProvider).when(
                   data: (health) => ListTile(
                     leading: const Icon(Icons.cloud_done_outlined),
-                    title: const Text('API connection'),
-                    subtitle: Text('Backend status: ${health.status}'),
+                    title: Text(AppLocalizations.of(context)?.apiConnection ?? 'API connection'),
+                    subtitle: Text('${AppLocalizations.of(context)?.backendStatus ?? "Backend status"}: ${health.status}'),
                     trailing: IconButton(
                       tooltip: 'Refresh',
                       icon: const Icon(Icons.refresh),
                       onPressed: () => ref.invalidate(backendHealthProvider),
                     ),
                   ),
-                  loading: () => const ListTile(
-                    leading: SizedBox(
+                  loading: () => ListTile(
+                    leading: const SizedBox(
                       width: 24,
                       height: 24,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     ),
-                    title: Text('API connection'),
-                    subtitle: Text('Checking backend...'),
+                    title: Text(AppLocalizations.of(context)?.apiConnection ?? 'API connection'),
+                    subtitle: Text(AppLocalizations.of(context)?.checkingBackend ?? 'Checking backend...'),
                   ),
                   error: (error, _) => ListTile(
                     leading: const Icon(Icons.cloud_off_outlined),
-                    title: const Text('API connection'),
+                    title: Text(AppLocalizations.of(context)?.apiConnection ?? 'API connection'),
                     subtitle: Text(error.toString()),
                     trailing: IconButton(
                       tooltip: 'Retry',
@@ -138,50 +138,50 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ),
           ],
-          _section('Storage'),
+          _section(AppLocalizations.of(context)?.storage ?? 'Storage'),
           ListTile(
-            title: const Text('Saved scans'),
-            subtitle: Text('${history.totalScans} items'),
+            title: Text(AppLocalizations.of(context)?.savedScans ?? 'Saved scans'),
+            subtitle: Text('${history.totalScans} ${AppLocalizations.of(context)?.items ?? "items"}'),
           ),
           ListTile(
-            title: const Text('Clear All History'),
+            title: Text(AppLocalizations.of(context)?.clearAllHistory ?? 'Clear All History'),
             textColor: Colors.red,
             onTap: () => _confirmClear(context, ref),
           ),
           if (isAdmin) ...[
-            _section('Export'),
+            _section(AppLocalizations.of(context)?.export ?? 'Export'),
             ListTile(
               leading: const Icon(Icons.table_chart),
-              title: const Text('Export as CSV'),
+              title: Text(AppLocalizations.of(context)?.exportAsCsv ?? 'Export as CSV'),
               onTap: () =>
                   ref.read(shareServiceProvider).exportCsv(history.scans),
             ),
             ListTile(
               leading: const Icon(Icons.data_object),
-              title: const Text('Export as JSON'),
+              title: Text(AppLocalizations.of(context)?.exportAsJson ?? 'Export as JSON'),
               onTap: () =>
                   ref.read(shareServiceProvider).exportJson(history.scans),
             ),
           ],
           if (isAdmin) ...[
-            _section('Administration'),
+            _section(AppLocalizations.of(context)?.administration ?? 'Administration'),
             ListTile(
               leading: const Icon(Icons.admin_panel_settings, color: Colors.amber),
-              title: const Text('Admin Console'),
-              subtitle: const Text('Access user & system dashboards'),
+              title: Text(AppLocalizations.of(context)?.adminConsole ?? 'Admin Console'),
+              subtitle: Text(AppLocalizations.of(context)?.accessDashboards ?? 'Access user & system dashboards'),
               trailing: const Icon(Icons.arrow_forward_ios, size: 16),
               onTap: () => context.push('/admin-dashboard'),
             ),
           ],
-          _section('About'),
-          const ListTile(
-            title: Text('Version'),
-            subtitle: Text('v1.0.0 · NumiIT'),
+          _section(AppLocalizations.of(context)?.about ?? 'About'),
+          ListTile(
+            title: Text(AppLocalizations.of(context)?.version ?? 'Version'),
+            subtitle: const Text('v1.0.0 · NumiIT'),
           ),
           ListTile(
-            title: const Text('Credits'),
+            title: Text(AppLocalizations.of(context)?.credits ?? 'Credits'),
             subtitle: Text(
-              'Numismatic AI research — Indian coin inscriptions',
+              AppLocalizations.of(context)?.creditsDesc ?? 'Numismatic AI research — Indian coin inscriptions',
               style: AppTypography.body(12, color: AppColors.textSecondary),
             ),
           ),
@@ -222,7 +222,7 @@ class SettingsScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          auth.displayName ?? 'Researcher',
+                          auth.displayName ?? AppLocalizations.of(context)?.researcher ?? 'Researcher',
                           style: AppTypography.body(15, weight: FontWeight.bold),
                         ),
                         Text(
@@ -243,7 +243,7 @@ class SettingsScreen extends ConsumerWidget {
                       );
                       context.go('/home');
                     },
-                    child: const Text('Log Out'),
+                    child: Text(AppLocalizations.of(context)?.logOut ?? 'Log Out'),
                   ),
                 ],
               )
@@ -264,11 +264,11 @@ class SettingsScreen extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Guest Researcher',
+                              AppLocalizations.of(context)?.guestResearcher ?? 'Guest Researcher',
                               style: AppTypography.body(15, weight: FontWeight.bold),
                             ),
                             Text(
-                              'Log in to sync search history',
+                              AppLocalizations.of(context)?.logInToSync ?? 'Log in to sync search history',
                               style: AppTypography.body(11, color: AppColors.textSecondary),
                             ),
                           ],
@@ -288,7 +288,7 @@ class SettingsScreen extends ConsumerWidget {
                             elevation: 0,
                           ),
                           onPressed: () => context.push('/login', extra: '/settings'),
-                          child: Text('Sign In', style: AppTypography.body(12, weight: FontWeight.bold)),
+                          child: Text(AppLocalizations.of(context)?.signIn ?? 'Sign In', style: AppTypography.body(12, weight: FontWeight.bold)),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -303,7 +303,7 @@ class SettingsScreen extends ConsumerWidget {
                             '/login',
                             extra: {'redirect': '/settings', 'tab': 1},
                           ),
-                          child: Text('Register', style: AppTypography.body(12, weight: FontWeight.bold)),
+                          child: Text(AppLocalizations.of(context)?.register ?? 'Register', style: AppTypography.body(12, weight: FontWeight.bold)),
                         ),
                       ),
                     ],
@@ -329,13 +329,13 @@ class SettingsScreen extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Clear all history?'),
-        content: const Text('This cannot be undone.'),
+        title: Text(AppLocalizations.of(context)?.clearAllHistoryConfirm ?? 'Clear all history?'),
+        content: Text(AppLocalizations.of(context)?.cannotBeUndone ?? 'This cannot be undone.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(AppLocalizations.of(context)?.cancel ?? 'Cancel')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Clear', style: TextStyle(color: Colors.red)),
+            child: Text(AppLocalizations.of(context)?.clear ?? 'Clear', style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),

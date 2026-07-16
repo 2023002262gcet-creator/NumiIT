@@ -88,4 +88,195 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get onboardingDesc3 =>
       'तुरंत लिप्यंतरण और अंग्रेजी अनुवाद प्राप्त करें';
+
+  @override
+  String get guestMode => 'अतिथि मोड';
+
+  @override
+  String get homeDashboard => 'होम डैशबोर्ड';
+
+  @override
+  String get encyclopedia => 'विश्वकोश';
+
+  @override
+  String get statistics => 'आंकड़े';
+
+  @override
+  String get profile => 'प्रोफ़ाइल';
+
+  @override
+  String get aboutNumiIT => 'NumiIT के बारे में';
+
+  @override
+  String get helpGuide => 'सहायता और मार्गदर्शिका';
+
+  @override
+  String get logOut => 'लॉग आउट';
+
+  @override
+  String get signInRegister => 'साइन इन / रजिस्टर करें';
+
+  @override
+  String get close => 'बंद करें';
+
+  @override
+  String get aboutDescription =>
+      'NumiIT v1.0.0 एक अकादमिक शोध एप्लिकेशन है जिसे स्वचालित इंडिक सिक्का शिलालेख पहचान, लिप्यंतरण और अनुवाद के लिए डिज़ाइन किया गया है। इतिहासकारों, शोधकर्ताओं और मुद्राशास्त्र प्रेमियों के लिए निर्मित।';
+
+  @override
+  String get helpStep1 => '1. कैमरे के ओवरले ग्रिड फ्रेम में सिक्का भरें।';
+
+  @override
+  String get helpStep2 =>
+      '2. पर्याप्त और समान प्रकाश व्यवस्था प्रदान करें और कैप्चर करें।';
+
+  @override
+  String get helpStep3 =>
+      '3. AI पाइपलाइन के चरणों के पूरा होने की प्रतीक्षा करें।';
+
+  @override
+  String get helpStep4 => '4. अनुवाद देखें और ऐतिहासिक संदर्भ पढ़ें।';
+
+  @override
+  String get language => 'भाषा';
+
+  @override
+  String get appLanguage => 'ऐप की भाषा';
+
+  @override
+  String get appearance => 'दिखावट';
+
+  @override
+  String get gridOverlay => 'ग्रिड ओवरले (कैमरा)';
+
+  @override
+  String get theme => 'थीम';
+
+  @override
+  String get light => 'हल्का';
+
+  @override
+  String get dark => 'गहरा';
+
+  @override
+  String get system => 'सिस्टम';
+
+  @override
+  String get detection => 'पहचान';
+
+  @override
+  String get confidenceThreshold => 'विश्वास की सीमा';
+
+  @override
+  String get mlModel => 'ML मॉडल';
+
+  @override
+  String get backend => 'बैकएंड';
+
+  @override
+  String get apiConnection => 'API कनेक्शन';
+
+  @override
+  String get backendStatus => 'बैकएंड की स्थिति';
+
+  @override
+  String get checkingBackend => 'बैकएंड की जांच हो रही है...';
+
+  @override
+  String get storage => 'भंडारण';
+
+  @override
+  String get savedScans => 'सहेजे गए स्कैन';
+
+  @override
+  String get items => 'आइटम';
+
+  @override
+  String get clearAllHistory => 'पूरा इतिहास साफ़ करें';
+
+  @override
+  String get export => 'निर्यात करें';
+
+  @override
+  String get exportAsCsv => 'CSV के रूप में निर्यात करें';
+
+  @override
+  String get exportAsJson => 'JSON के रूप में निर्यात करें';
+
+  @override
+  String get administration => 'प्रशासन';
+
+  @override
+  String get adminConsole => 'एडमिन कंसोल';
+
+  @override
+  String get accessDashboards => 'उपयोगकर्ता और सिस्टम डैशबोर्ड तक पहुंचें';
+
+  @override
+  String get about => 'के बारे में';
+
+  @override
+  String get version => 'संस्करण';
+
+  @override
+  String get credits => 'क्रेडिट';
+
+  @override
+  String get creditsDesc => 'मुद्राशास्त्र AI शोध — भारतीय सिक्का शिलालेख';
+
+  @override
+  String get researcher => 'शोधकर्ता';
+
+  @override
+  String get guestResearcher => 'अतिथि शोधकर्ता';
+
+  @override
+  String get logInToSync => 'खोज इतिहास को सिंक करने के लिए लॉग इन करें';
+
+  @override
+  String get signIn => 'साइन इन';
+
+  @override
+  String get register => 'रजिस्टर करें';
+
+  @override
+  String get languageUnavailable => 'भाषा उपलब्ध नहीं है';
+
+  @override
+  String get languageUnavailableDesc =>
+      'अभी केवल अंग्रेजी और हिंदी में उपलब्ध है, अन्य भाषाओं के साथ बाद के अपडेट में उपलब्ध हो सकता है।';
+
+  @override
+  String get ok => 'ठीक है';
+
+  @override
+  String get clearAllHistoryConfirm =>
+      'क्या आप पूरा इतिहास साफ़ करना चाहते हैं?';
+
+  @override
+  String get cannotBeUndone => 'इसे पूर्ववत नहीं किया जा सकता है।';
+
+  @override
+  String get cancel => 'रद्द करें';
+
+  @override
+  String get clear => 'साफ़ करें';
+
+  @override
+  String get galleryImport => 'गैलरी से आयात करें';
+
+  @override
+  String get galleryImportDesc => 'अपने फोन की गैलरी से छवि अपलोड करें';
+
+  @override
+  String get encyclopediaDesc => '6 ऐतिहासिक इंडिक लिपियों को ब्राउज़ करें';
+
+  @override
+  String get statisticsDesc => 'लिपि वितरण और स्कैन देखें';
+
+  @override
+  String get exportDataDesc => 'अपना स्कैन इतिहास CSV के रूप में निर्यात करें';
+
+  @override
+  String get exportData => 'डेटा निर्यात करें';
 }

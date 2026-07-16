@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
+import '../../l10n/app_localizations.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/providers/auth_provider.dart';
@@ -35,7 +35,7 @@ class AppNavigationDrawer extends ConsumerWidget {
               ),
             ),
             accountName: Text(
-              auth.isAuthenticated ? (auth.displayName ?? 'Researcher') : 'Guest Mode',
+              auth.isAuthenticated ? (auth.displayName ?? AppLocalizations.of(context)?.researcher ?? 'Researcher') : (AppLocalizations.of(context)?.guestMode ?? 'Guest Mode'),
               style: AppTypography.display(16, color: isDark ? Colors.white : AppColors.textPrimary),
             ),
             accountEmail: Text(
@@ -51,7 +51,7 @@ class AppNavigationDrawer extends ConsumerWidget {
               children: [
                 _drawerTile(
                   icon: Icons.home_outlined,
-                  label: 'Home Dashboard',
+                  label: AppLocalizations.of(context)?.homeDashboard ?? 'Home Dashboard',
                   onTap: () {
                     Navigator.pop(context);
                     context.go('/home');
@@ -59,7 +59,7 @@ class AppNavigationDrawer extends ConsumerWidget {
                 ),
                 _drawerTile(
                   icon: Icons.camera_alt_outlined,
-                  label: 'Scan Coin',
+                  label: AppLocalizations.of(context)?.scanACoin ?? 'Scan Coin',
                   onTap: () {
                     Navigator.pop(context);
                     context.push('/camera');
@@ -67,7 +67,7 @@ class AppNavigationDrawer extends ConsumerWidget {
                 ),
                 _drawerTile(
                   icon: Icons.history,
-                  label: 'Scan History',
+                  label: AppLocalizations.of(context)?.scanHistory ?? 'Scan History',
                   onTap: () {
                     Navigator.pop(context);
                     context.go('/history');
@@ -75,7 +75,7 @@ class AppNavigationDrawer extends ConsumerWidget {
                 ),
                 _drawerTile(
                   icon: Icons.menu_book,
-                  label: 'Encyclopedia',
+                  label: AppLocalizations.of(context)?.encyclopedia ?? 'Encyclopedia',
                   onTap: () {
                     Navigator.pop(context);
                     context.go('/encyclopedia');
@@ -83,7 +83,7 @@ class AppNavigationDrawer extends ConsumerWidget {
                 ),
                 _drawerTile(
                   icon: Icons.bar_chart_outlined,
-                  label: 'Statistics',
+                  label: AppLocalizations.of(context)?.statistics ?? 'Statistics',
                   onTap: () {
                     Navigator.pop(context);
                     context.go('/statistics');
@@ -91,7 +91,7 @@ class AppNavigationDrawer extends ConsumerWidget {
                 ),
                 _drawerTile(
                   icon: Icons.settings_outlined,
-                  label: 'Settings',
+                  label: AppLocalizations.of(context)?.settings ?? 'Settings',
                   onTap: () {
                     Navigator.pop(context);
                     context.go('/settings');
@@ -99,7 +99,7 @@ class AppNavigationDrawer extends ConsumerWidget {
                 ),
                 _drawerTile(
                   icon: Icons.person_outline,
-                  label: 'Profile',
+                  label: AppLocalizations.of(context)?.profile ?? 'Profile',
                   onTap: () {
                     Navigator.pop(context);
                     context.go('/profile');
@@ -108,7 +108,7 @@ class AppNavigationDrawer extends ConsumerWidget {
                 const Divider(color: Colors.white10),
                 _drawerTile(
                   icon: Icons.info_outline,
-                  label: 'About NumiIT',
+                  label: AppLocalizations.of(context)?.aboutNumiIT ?? 'About NumiIT',
                   onTap: () {
                     Navigator.pop(context);
                     _showAboutDialog(context);
@@ -116,7 +116,7 @@ class AppNavigationDrawer extends ConsumerWidget {
                 ),
                 _drawerTile(
                   icon: Icons.help_outline,
-                  label: 'Help & Guide',
+                  label: AppLocalizations.of(context)?.helpGuide ?? 'Help & Guide',
                   onTap: () {
                     Navigator.pop(context);
                     _showHelpDialog(context);
@@ -148,7 +148,7 @@ class AppNavigationDrawer extends ConsumerWidget {
                       context.go('/home');
                     },
                     icon: const Icon(Icons.logout, size: 18),
-                    label: const Text('Log Out'),
+                    label: Text(AppLocalizations.of(context)?.logOut ?? 'Log Out'),
                   )
                 : ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
@@ -165,7 +165,7 @@ class AppNavigationDrawer extends ConsumerWidget {
                       context.push('/login', extra: '/home');
                     },
                     icon: const Icon(Icons.login, size: 18),
-                    label: const Text('Sign In / Register'),
+                    label: Text(AppLocalizations.of(context)?.signInRegister ?? 'Sign In / Register'),
                   ),
           ),
         ],
@@ -195,15 +195,15 @@ class AppNavigationDrawer extends ConsumerWidget {
         backgroundColor: Theme.of(context).brightness == Brightness.dark
             ? AppColors.primaryMid
             : Colors.white,
-        title: Text('About NumiIT', style: AppTypography.display(18)),
+        title: Text(AppLocalizations.of(context)?.aboutNumiIT ?? 'About NumiIT', style: AppTypography.display(18)),
         content: Text(
-          'NumiIT v1.0.0 is an academic research application designed for automated Indic coin inscription detection, transliteration, and translation. Built for historians, researchers, and numismatic hobbyists.',
+          AppLocalizations.of(context)?.aboutDescription ?? 'NumiIT v1.0.0 is an academic research application designed for automated Indic coin inscription detection, transliteration, and translation. Built for historians, researchers, and numismatic hobbyists.',
           style: AppTypography.body(13),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close', style: TextStyle(color: AppColors.accent)),
+            child: Text(AppLocalizations.of(context)?.close ?? 'Close', style: const TextStyle(color: AppColors.accent)),
           ),
         ],
       ),
@@ -217,21 +217,21 @@ class AppNavigationDrawer extends ConsumerWidget {
         backgroundColor: Theme.of(context).brightness == Brightness.dark
             ? AppColors.primaryMid
             : Colors.white,
-        title: Text('Help Guide', style: AppTypography.display(18)),
+        title: Text(AppLocalizations.of(context)?.helpGuide ?? 'Help Guide', style: AppTypography.display(18)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _helpRow('1.', 'Fill the Camera overlay grid frame with the coin.'),
-            _helpRow('2.', 'Provide sufficient even lighting and capture.'),
-            _helpRow('3.', 'Wait for the AI pipeline step milestones.'),
-            _helpRow('4.', 'Explore translations and read historical context.'),
+            _helpRow('', AppLocalizations.of(context)?.helpStep1 ?? '1. Fill the Camera overlay grid frame with the coin.'),
+            _helpRow('', AppLocalizations.of(context)?.helpStep2 ?? '2. Provide sufficient even lighting and capture.'),
+            _helpRow('', AppLocalizations.of(context)?.helpStep3 ?? '3. Wait for the AI pipeline step milestones.'),
+            _helpRow('', AppLocalizations.of(context)?.helpStep4 ?? '4. Explore translations and read historical context.'),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Got It', style: TextStyle(color: AppColors.accent)),
+            child: Text(AppLocalizations.of(context)?.gotIt ?? 'Got It', style: const TextStyle(color: AppColors.accent)),
           ),
         ],
       ),

@@ -88,4 +88,194 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get onboardingDesc3 =>
       'Get transliteration and English translation instantly';
+
+  @override
+  String get guestMode => 'Guest Mode';
+
+  @override
+  String get homeDashboard => 'Home Dashboard';
+
+  @override
+  String get encyclopedia => 'Encyclopedia';
+
+  @override
+  String get statistics => 'Statistics';
+
+  @override
+  String get profile => 'Profile';
+
+  @override
+  String get aboutNumiIT => 'About NumiIT';
+
+  @override
+  String get helpGuide => 'Help & Guide';
+
+  @override
+  String get logOut => 'Log Out';
+
+  @override
+  String get signInRegister => 'Sign In / Register';
+
+  @override
+  String get close => 'Close';
+
+  @override
+  String get aboutDescription =>
+      'NumiIT v1.0.0 is an academic research application designed for automated Indic coin inscription detection, transliteration, and translation. Built for historians, researchers, and numismatic hobbyists.';
+
+  @override
+  String get helpStep1 =>
+      '1. Fill the Camera overlay grid frame with the coin.';
+
+  @override
+  String get helpStep2 => '2. Provide sufficient even lighting and capture.';
+
+  @override
+  String get helpStep3 => '3. Wait for the AI pipeline step milestones.';
+
+  @override
+  String get helpStep4 =>
+      '4. Explore translations and read historical context.';
+
+  @override
+  String get language => 'Language';
+
+  @override
+  String get appLanguage => 'App Language';
+
+  @override
+  String get appearance => 'Appearance';
+
+  @override
+  String get gridOverlay => 'Grid overlay (camera)';
+
+  @override
+  String get theme => 'Theme';
+
+  @override
+  String get light => 'Light';
+
+  @override
+  String get dark => 'Dark';
+
+  @override
+  String get system => 'System';
+
+  @override
+  String get detection => 'Detection';
+
+  @override
+  String get confidenceThreshold => 'Confidence threshold';
+
+  @override
+  String get mlModel => 'ML Model';
+
+  @override
+  String get backend => 'Backend';
+
+  @override
+  String get apiConnection => 'API connection';
+
+  @override
+  String get backendStatus => 'Backend status';
+
+  @override
+  String get checkingBackend => 'Checking backend...';
+
+  @override
+  String get storage => 'Storage';
+
+  @override
+  String get savedScans => 'Saved scans';
+
+  @override
+  String get items => 'items';
+
+  @override
+  String get clearAllHistory => 'Clear All History';
+
+  @override
+  String get export => 'Export';
+
+  @override
+  String get exportAsCsv => 'Export as CSV';
+
+  @override
+  String get exportAsJson => 'Export as JSON';
+
+  @override
+  String get administration => 'Administration';
+
+  @override
+  String get adminConsole => 'Admin Console';
+
+  @override
+  String get accessDashboards => 'Access user & system dashboards';
+
+  @override
+  String get about => 'About';
+
+  @override
+  String get version => 'Version';
+
+  @override
+  String get credits => 'Credits';
+
+  @override
+  String get creditsDesc => 'Numismatic AI research — Indian coin inscriptions';
+
+  @override
+  String get researcher => 'Researcher';
+
+  @override
+  String get guestResearcher => 'Guest Researcher';
+
+  @override
+  String get logInToSync => 'Log in to sync search history';
+
+  @override
+  String get signIn => 'Sign In';
+
+  @override
+  String get register => 'Register';
+
+  @override
+  String get languageUnavailable => 'Language Unavailable';
+
+  @override
+  String get languageUnavailableDesc =>
+      'Only available in English and Hindi now, may be available in later updates with other languages.';
+
+  @override
+  String get ok => 'OK';
+
+  @override
+  String get clearAllHistoryConfirm => 'Clear all history?';
+
+  @override
+  String get cannotBeUndone => 'This cannot be undone.';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get clear => 'Clear';
+
+  @override
+  String get galleryImport => 'Gallery Import';
+
+  @override
+  String get galleryImportDesc => 'Upload image from your phone gallery';
+
+  @override
+  String get encyclopediaDesc => 'Browse 6 historical Indic scripts';
+
+  @override
+  String get statisticsDesc => 'View script distribution & scans';
+
+  @override
+  String get exportDataDesc => 'Export your scan history as CSV';
+
+  @override
+  String get exportData => 'Export Data';
 }
