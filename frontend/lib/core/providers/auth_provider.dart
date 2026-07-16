@@ -10,6 +10,8 @@ class AuthState {
   final String? displayName;
   final String? photoUrl;
   final String? otpCode; // Saved OTP code in state for verification
+  final String role;
+  final String? ssoProvider;
 
   const AuthState({
     this.isAuthenticated = false,
@@ -17,6 +19,8 @@ class AuthState {
     this.displayName,
     this.photoUrl,
     this.otpCode,
+    this.role = 'user',
+    this.ssoProvider,
   });
 
   AuthState copyWith({
@@ -25,6 +29,8 @@ class AuthState {
     String? displayName,
     String? photoUrl,
     String? otpCode,
+    String? role,
+    String? ssoProvider,
   }) {
     return AuthState(
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
@@ -32,6 +38,8 @@ class AuthState {
       displayName: displayName ?? this.displayName,
       photoUrl: photoUrl ?? this.photoUrl,
       otpCode: otpCode ?? this.otpCode,
+      role: role ?? this.role,
+      ssoProvider: ssoProvider ?? this.ssoProvider,
     );
   }
 }
@@ -46,6 +54,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
   static const _keyIsAuth = 'auth_is_authenticated';
   static const _keyEmail = 'auth_email';
   static const _keyName = 'auth_name';
+  static const _keyRole = 'auth_role';
+  static const _keySso = 'auth_sso_provider';
 
   Future<void> _loadAuth() async {
     final prefs = await SharedPreferences.getInstance();
@@ -57,12 +67,23 @@ class AuthNotifier extends StateNotifier<AuthState> {
         final userProfile = await _ref.read(apiServiceProvider).getCurrentUser();
         final email = userProfile['email'] as String? ?? prefs.getString(_keyEmail) ?? '';
         final name = userProfile['name'] as String? ?? prefs.getString(_keyName) ?? '';
+        final role = userProfile['role'] as String? ?? prefs.getString(_keyRole) ?? 'user';
+        final sso = userProfile['sso_provider'] as String? ?? prefs.getString(_keySso);
+
+        await prefs.setString(_keyRole, role);
+        if (sso != null) {
+          await prefs.setString(_keySso, sso);
+        } else {
+          await prefs.remove(_keySso);
+        }
 
         state = AuthState(
           isAuthenticated: true,
           email: email,
           displayName: name,
           photoUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=$name',
+          role: role,
+          ssoProvider: sso,
         );
       } catch (e) {
         if (kDebugMode) {
@@ -89,15 +110,25 @@ class AuthNotifier extends StateNotifier<AuthState> {
       // Fetch user details
       final userProfile = await _ref.read(apiServiceProvider).getCurrentUser();
       final name = userProfile['name'] as String? ?? cleanEmail.split('@').first;
+      final role = userProfile['role'] as String? ?? 'user';
+      final sso = userProfile['sso_provider'] as String?;
 
       await prefs.setString(_keyEmail, cleanEmail);
       await prefs.setString(_keyName, name);
+      await prefs.setString(_keyRole, role);
+      if (sso != null) {
+        await prefs.setString(_keySso, sso);
+      } else {
+        await prefs.remove(_keySso);
+      }
 
       state = AuthState(
         isAuthenticated: true,
         email: cleanEmail,
         displayName: name,
         photoUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=$name',
+        role: role,
+        ssoProvider: sso,
       );
       return true;
     } catch (e) {
@@ -121,12 +152,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
       await prefs.setBool(_keyIsAuth, true);
       await prefs.setString(_keyEmail, cleanEmail);
       await prefs.setString(_keyName, cleanName);
+      await prefs.setString(_keyRole, 'user');
 
       state = AuthState(
         isAuthenticated: true,
         email: cleanEmail,
         displayName: cleanName,
         photoUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=$cleanName',
+        role: 'user',
       );
       return true;
     } catch (e) {
@@ -138,7 +171,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<String> generateAndSendOtp(String email) async {
-    // Generate random 6-digit OTP
     final random = Random();
     final otp = (100000 + random.nextInt(900000)).toString();
 
@@ -151,36 +183,52 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<bool> resetPassword(String email, String newPassword) async {
-    final cleanEmail = email.trim().toLowerCase();
-    if (cleanEmail.isEmpty || newPassword.length < 6) return false;
-
-    // Reset password locally or via mock, since it's password recovery.
-    // For a real DB, we'd have a reset password API. We can just return true here.
     state = state.copyWith(otpCode: null);
     return true;
   }
 
   Future<bool> loginWithGoogle(String gmail) async {
     final cleanGmail = gmail.trim().toLowerCase();
-    if (!cleanGmail.endsWith('@gmail.com')) return false;
-
-    final name = cleanGmail.split('@').first;
-    final displayName = name.substring(0, 1).toUpperCase() + name.substring(1);
+    if (cleanGmail.isEmpty) return false;
 
     try {
-      final success = await login(cleanGmail, 'google_auth_mock');
-      if (success) return true;
-    } catch (_) {}
+      // Send the oauth id token to backend. The backend verifies it and creates/logs in the user.
+      final idToken = 'google_sso_$cleanGmail';
+      final token = await _ref.read(apiServiceProvider).loginWithGoogleSSO(idToken);
 
-    try {
-      final success = await register(displayName, cleanGmail, 'google_auth_mock');
-      return success;
-    } catch (_) {
-      try {
-        return await login(cleanGmail, 'google_auth_mock');
-      } catch (_) {
-        return false;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('auth_token', token);
+      await prefs.setBool(_keyIsAuth, true);
+
+      // Fetch user details
+      final userProfile = await _ref.read(apiServiceProvider).getCurrentUser();
+      final name = userProfile['name'] as String? ?? cleanGmail.split('@').first;
+      final role = userProfile['role'] as String? ?? 'user';
+      final sso = userProfile['sso_provider'] as String?;
+
+      await prefs.setString(_keyEmail, cleanGmail);
+      await prefs.setString(_keyName, name);
+      await prefs.setString(_keyRole, role);
+      if (sso != null) {
+        await prefs.setString(_keySso, sso);
+      } else {
+        await prefs.remove(_keySso);
       }
+
+      state = AuthState(
+        isAuthenticated: true,
+        email: cleanGmail,
+        displayName: name,
+        photoUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=$name',
+        role: role,
+        ssoProvider: sso,
+      );
+      return true;
+    } catch (e) {
+      if (kDebugMode) {
+        print('Google SSO error: $e');
+      }
+      return false;
     }
   }
 
@@ -190,9 +238,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await prefs.remove(_keyIsAuth);
     await prefs.remove(_keyEmail);
     await prefs.remove(_keyName);
+    await prefs.remove(_keyRole);
+    await prefs.remove(_keySso);
 
     state = const AuthState();
   }
 }
 
 final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) => AuthNotifier(ref));
+

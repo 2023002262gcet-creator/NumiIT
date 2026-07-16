@@ -54,10 +54,53 @@ class ApiService {
     return data['access_token'] as String;
   }
 
+  Future<String> loginWithGoogleSSO(String idToken) async {
+    final response = await _client.dio.post(
+      '/auth/sso/google',
+      data: {
+        'id_token': idToken,
+      },
+    );
+    final data = response.data as Map<String, dynamic>;
+    return data['access_token'] as String;
+  }
+
   Future<Map<String, dynamic>> getCurrentUser() async {
     final response = await _client.dio.get('/users/me');
     return response.data as Map<String, dynamic>;
   }
+
+  Future<List<dynamic>> getAllUsers() async {
+    final response = await _client.dio.get('/users');
+    return response.data as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> updateUserRole(int userId, String role) async {
+    final response = await _client.dio.put(
+      '/users/$userId/role',
+      queryParameters: {
+        'role': role,
+      },
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<void> deleteUser(int userId) async {
+    await _client.dio.delete('/users/$userId');
+  }
+
+  Future<List<dynamic>> getAllScansAdmin() async {
+    final response = await _client.dio.get('/scans/all');
+    return response.data as List<dynamic>;
+  }
+
+  Future<void> deleteScan(int scanId) async {
+    await _client.dio.delete('/scans/$scanId');
+  }
+
+  /// Returns the API base URL (e.g. `http://localhost:8000/api/v1`).
+  String get baseUrl => _client.dio.options.baseUrl;
+
 
   Future<Map<String, dynamic>> uploadImage({
     required String filePath,

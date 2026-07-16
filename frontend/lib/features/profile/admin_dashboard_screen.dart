@@ -1,0 +1,421 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_typography.dart';
+import '../../core/services/api_service.dart';
+
+class AdminDashboardScreen extends ConsumerStatefulWidget {
+  const AdminDashboardScreen({super.key});
+
+  @override
+  ConsumerState<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
+}
+
+class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  List<dynamic> _users = [];
+  List<dynamic> _scans = [];
+  bool _isLoadingUsers = true;
+  bool _isLoadingScans = true;
+  String? _usersError;
+  String? _scansError;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+    _loadUsers();
+    _loadScans();
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadUsers() async {
+    setState(() {
+      _isLoadingUsers = true;
+      _usersError = null;
+    });
+    try {
+      final users = await ref.read(apiServiceProvider).getAllUsers();
+      setState(() {
+        _users = users;
+        _isLoadingUsers = false;
+      });
+    } catch (e) {
+      setState(() {
+        _usersError = 'Failed to load users: $e';
+        _isLoadingUsers = false;
+      });
+    }
+  }
+
+  Future<void> _loadScans() async {
+    setState(() {
+      _isLoadingScans = true;
+      _scansError = null;
+    });
+    try {
+      final scans = await ref.read(apiServiceProvider).getAllScansAdmin();
+      setState(() {
+        _scans = scans;
+        _isLoadingScans = false;
+      });
+    } catch (e) {
+      setState(() {
+        _scansError = 'Failed to load scans: $e';
+        _isLoadingScans = false;
+      });
+    }
+  }
+
+  Future<void> _changeRole(int userId, String newRole) async {
+    try {
+      await ref.read(apiServiceProvider).updateUserRole(userId, newRole);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Successfully updated user role to $newRole')),
+      );
+      _loadUsers(); // Refresh users list
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to update role: $e')),
+      );
+    }
+  }
+
+  Future<void> _deleteUser(int userId, String userEmail) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete User?'),
+        content: Text('Are you sure you want to delete user "$userEmail"? This action is permanent.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      try {
+        await ref.read(apiServiceProvider).deleteUser(userId);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('User deleted successfully')),
+        );
+        _loadUsers();
+      } catch (e) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to delete user: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteScan(int scanId) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Scan globally?'),
+        content: const Text('Are you sure you want to delete this scan from database?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      try {
+        await ref.read(apiServiceProvider).deleteScan(scanId);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Scan deleted successfully')),
+        );
+        _loadScans();
+      } catch (e) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to delete scan: $e')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Admin Console'),
+        bottom: TabBar(
+          controller: _tabController,
+          indicatorColor: AppColors.accent,
+          labelColor: AppColors.accent,
+          unselectedLabelColor: isDark ? Colors.white70 : Colors.black54,
+          labelStyle: AppTypography.body(14, weight: FontWeight.bold),
+          tabs: const [
+            Tab(icon: Icon(Icons.people), text: 'Users'),
+            Tab(icon: Icon(Icons.history), text: 'Global Scans'),
+          ],
+        ),
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          _buildUsersTab(isDark),
+          _buildScansTab(isDark),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUsersTab(bool isDark) {
+    if (_isLoadingUsers) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_usersError != null) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(_usersError!, style: const TextStyle(color: Colors.red)),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _loadUsers,
+              child: const Text('Retry'),
+            )
+          ],
+        ),
+      );
+    }
+    if (_users.isEmpty) {
+      return const Center(child: Text('No users registered.'));
+    }
+
+    return RefreshIndicator(
+      onRefresh: _loadUsers,
+      child: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: _users.length,
+        itemBuilder: (context, index) {
+          final user = _users[index];
+          final userId = user['id'] as int;
+          final userName = user['name'] as String? ?? 'No Name';
+          final userEmail = user['email'] as String? ?? '';
+          final userRole = user['role'] as String? ?? 'user';
+          final ssoProvider = user['sso_provider'] as String?;
+
+          return Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(
+                color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05),
+              ),
+            ),
+            color: isDark ? AppColors.primaryMid.withOpacity(0.4) : Colors.white,
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              leading: CircleAvatar(
+                backgroundColor: userRole == 'admin'
+                    ? Colors.amber.withOpacity(0.2)
+                    : AppColors.accent.withOpacity(0.2),
+                foregroundColor: userRole == 'admin' ? Colors.amber : AppColors.accent,
+                child: Text(userName.isNotEmpty ? userName[0].toUpperCase() : 'U'),
+              ),
+              title: Row(
+                children: [
+                  Text(userName, style: AppTypography.body(15, weight: FontWeight.bold)),
+                  const SizedBox(width: 8),
+                  if (ssoProvider == 'google')
+                    const Tooltip(
+                      message: 'Connected with Google SSO',
+                      child: Icon(Icons.g_mobiledata, color: Colors.blue, size: 24),
+                    ),
+                ],
+              ),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 4),
+                  Text(userEmail, style: AppTypography.body(12, color: AppColors.textSecondary)),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: userRole == 'admin'
+                          ? Colors.amber.withOpacity(0.1)
+                          : Colors.grey.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      userRole.toUpperCase(),
+                      style: AppTypography.body(10,
+                          color: userRole == 'admin' ? Colors.amber : AppColors.textSecondary,
+                          weight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Promote/Demote Dropdown
+                  DropdownButton<String>(
+                    value: userRole,
+                    underline: const SizedBox(),
+                    icon: const Icon(Icons.arrow_drop_down),
+                    onChanged: (newRole) {
+                      if (newRole != null && newRole != userRole) {
+                        _changeRole(userId, newRole);
+                      }
+                    },
+                    items: const [
+                      DropdownMenuItem(value: 'user', child: Text('User')),
+                      DropdownMenuItem(value: 'admin', child: Text('Admin')),
+                    ],
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                    onPressed: () => _deleteUser(userId, userEmail),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildScansTab(bool isDark) {
+    if (_isLoadingScans) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_scansError != null) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(_scansError!, style: const TextStyle(color: Colors.red)),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _loadScans,
+              child: const Text('Retry'),
+            )
+          ],
+        ),
+      );
+    }
+    if (_scans.isEmpty) {
+      return const Center(child: Text('No scans recorded in database.'));
+    }
+
+    return RefreshIndicator(
+      onRefresh: _loadScans,
+      child: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: _scans.length,
+        itemBuilder: (context, index) {
+          final scan = _scans[index];
+          final scanId = scan['id'] as int;
+          final userEmail = scan['user_email'] as String? ?? 'guest';
+          final primaryScript = scan['primary_script'] as String? ?? 'Unknown';
+          final confidence = (scan['primary_confidence'] as num? ?? 0.0) * 100;
+          final scannedAtStr = scan['scanned_at'] as String? ?? '';
+          final thumbnail = scan['thumbnail_path'] as String? ?? '';
+          
+          DateTime? scannedAt;
+          try {
+            scannedAt = DateTime.parse(scannedAtStr);
+          } catch (_) {}
+
+          final timeText = scannedAt != null
+              ? '${scannedAt.day}/${scannedAt.month}/${scannedAt.year} ${scannedAt.hour}:${scannedAt.minute.toString().padLeft(2, '0')}'
+              : scannedAtStr;
+
+          final settings = ref.read(apiServiceProvider);
+          // Set base url context
+          final backendUrl = settings.baseUrl.replaceAll('/api/v1', '');
+          final thumbnailUrl = thumbnail.startsWith('http') ? thumbnail : '$backendUrl/$thumbnail';
+
+          return Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(
+                color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05),
+              ),
+            ),
+            color: isDark ? AppColors.primaryMid.withOpacity(0.4) : Colors.white,
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              leading: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(
+                  thumbnailUrl,
+                  width: 48,
+                  height: 48,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    width: 48,
+                    height: 48,
+                    color: Colors.white10,
+                    child: const Icon(Icons.image_not_supported_outlined, size: 20),
+                  ),
+                ),
+              ),
+              title: Text(
+                'Script: $primaryScript (${confidence.round()}%)',
+                style: AppTypography.body(14, weight: FontWeight.bold),
+              ),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 4),
+                  Text('Owner: $userEmail', style: AppTypography.body(12, color: AppColors.textSecondary)),
+                  const SizedBox(height: 4),
+                  Text(timeText, style: AppTypography.body(11, color: Colors.grey)),
+                ],
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.arrow_forward_ios, size: 16),
+                    onPressed: () {
+                      context.push('/result/$scanId');
+                    },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                    onPressed: () => _deleteScan(scanId),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

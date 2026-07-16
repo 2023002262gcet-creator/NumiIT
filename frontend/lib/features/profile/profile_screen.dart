@@ -93,6 +93,53 @@ class ProfileScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 20),
 
+                if (auth.isAuthenticated && auth.role == 'admin') ...[
+                  Card(
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      side: const BorderSide(color: Colors.amber, width: 1.5),
+                    ),
+                    color: Colors.amber.withOpacity(0.08),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => context.push('/admin-dashboard'),
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Row(
+                          children: [
+                            const CircleAvatar(
+                              backgroundColor: Colors.amber,
+                              foregroundColor: AppColors.primaryDark,
+                              child: Icon(Icons.admin_panel_settings),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Admin Console',
+                                    style: AppTypography.display(16,
+                                        color: isDark ? Colors.amber : Colors.orange.shade800),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Manage user roles and review all scans.',
+                                    style: AppTypography.body(12, color: AppColors.textSecondary),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.arrow_forward_ios, color: Colors.amber, size: 16),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                ],
+
                 // Statistics Card
                 Card(
                   elevation: 0,

@@ -17,6 +17,7 @@ import 'features/splash/splash_screen.dart';
 import 'features/statistics/statistics_screen.dart';
 import 'features/auth/auth_screen.dart';
 import 'features/profile/profile_screen.dart';
+import 'features/profile/admin_dashboard_screen.dart';
 import 'shared/widgets/app_layout_shell.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -102,6 +103,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/profile',
             builder: (_, __) => const ProfileScreen(),
+          ),
+          GoRoute(
+            path: '/admin-dashboard',
+            builder: (_, __) => const AdminDashboardScreen(),
           ),
         ],
       ),

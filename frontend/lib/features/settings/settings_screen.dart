@@ -18,6 +18,8 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     final history = ref.watch(historyProvider);
+    final auth = ref.watch(authProvider);
+    final isAdmin = auth.isAuthenticated && auth.role == 'admin';
     final isWide = MediaQuery.sizeOf(context).width > 600;
 
     return Scaffold(
@@ -94,44 +96,47 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
           ),
-          ListTile(
-            title: const Text('ML Model'),
-            subtitle: Text(
-              '${ref.watch(mlServiceProvider).modelName} v${ref.watch(mlServiceProvider).modelVersion}',
-            ),
-          ),
-          _section('Backend'),
-          ref.watch(backendHealthProvider).when(
-                data: (health) => ListTile(
-                  leading: const Icon(Icons.cloud_done_outlined),
-                  title: const Text('API connection'),
-                  subtitle: Text('Backend status: ${health.status}'),
-                  trailing: IconButton(
-                    tooltip: 'Refresh',
-                    icon: const Icon(Icons.refresh),
-                    onPressed: () => ref.invalidate(backendHealthProvider),
-                  ),
-                ),
-                loading: () => const ListTile(
-                  leading: SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  title: Text('API connection'),
-                  subtitle: Text('Checking backend...'),
-                ),
-                error: (error, _) => ListTile(
-                  leading: const Icon(Icons.cloud_off_outlined),
-                  title: const Text('API connection'),
-                  subtitle: Text(error.toString()),
-                  trailing: IconButton(
-                    tooltip: 'Retry',
-                    icon: const Icon(Icons.refresh),
-                    onPressed: () => ref.invalidate(backendHealthProvider),
-                  ),
-                ),
+          if (isAdmin)
+            ListTile(
+              title: const Text('ML Model'),
+              subtitle: Text(
+                '${ref.watch(mlServiceProvider).modelName} v${ref.watch(mlServiceProvider).modelVersion}',
               ),
+            ),
+          if (isAdmin) ...[
+            _section('Backend'),
+            ref.watch(backendHealthProvider).when(
+                  data: (health) => ListTile(
+                    leading: const Icon(Icons.cloud_done_outlined),
+                    title: const Text('API connection'),
+                    subtitle: Text('Backend status: ${health.status}'),
+                    trailing: IconButton(
+                      tooltip: 'Refresh',
+                      icon: const Icon(Icons.refresh),
+                      onPressed: () => ref.invalidate(backendHealthProvider),
+                    ),
+                  ),
+                  loading: () => const ListTile(
+                    leading: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    title: Text('API connection'),
+                    subtitle: Text('Checking backend...'),
+                  ),
+                  error: (error, _) => ListTile(
+                    leading: const Icon(Icons.cloud_off_outlined),
+                    title: const Text('API connection'),
+                    subtitle: Text(error.toString()),
+                    trailing: IconButton(
+                      tooltip: 'Retry',
+                      icon: const Icon(Icons.refresh),
+                      onPressed: () => ref.invalidate(backendHealthProvider),
+                    ),
+                  ),
+                ),
+          ],
           _section('Storage'),
           ListTile(
             title: const Text('Saved scans'),
@@ -142,19 +147,31 @@ class SettingsScreen extends ConsumerWidget {
             textColor: Colors.red,
             onTap: () => _confirmClear(context, ref),
           ),
-          _section('Export'),
-          ListTile(
-            leading: const Icon(Icons.table_chart),
-            title: const Text('Export as CSV'),
-            onTap: () =>
-                ref.read(shareServiceProvider).exportCsv(history.scans),
-          ),
-          ListTile(
-            leading: const Icon(Icons.data_object),
-            title: const Text('Export as JSON'),
-            onTap: () =>
-                ref.read(shareServiceProvider).exportJson(history.scans),
-          ),
+          if (isAdmin) ...[
+            _section('Export'),
+            ListTile(
+              leading: const Icon(Icons.table_chart),
+              title: const Text('Export as CSV'),
+              onTap: () =>
+                  ref.read(shareServiceProvider).exportCsv(history.scans),
+            ),
+            ListTile(
+              leading: const Icon(Icons.data_object),
+              title: const Text('Export as JSON'),
+              onTap: () =>
+                  ref.read(shareServiceProvider).exportJson(history.scans),
+            ),
+          ],
+          if (isAdmin) ...[
+            _section('Administration'),
+            ListTile(
+              leading: const Icon(Icons.admin_panel_settings, color: Colors.amber),
+              title: const Text('Admin Console'),
+              subtitle: const Text('Access user & system dashboards'),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+              onTap: () => context.push('/admin-dashboard'),
+            ),
+          ],
           _section('About'),
           const ListTile(
             title: Text('Version'),
