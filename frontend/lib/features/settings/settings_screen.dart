@@ -40,23 +40,7 @@ class SettingsScreen extends ConsumerWidget {
               ],
               onChanged: (code) {
                 if (code != null) {
-                  if (code == 'gu') {
-                    showDialog(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: Text(AppLocalizations.of(context)?.languageUnavailable ?? 'Language Unavailable'),
-                        content: Text(AppLocalizations.of(context)?.languageUnavailableDesc ?? 'Only available in English and Hindi now, may be available in later updates with other languages.'),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(ctx),
-                            child: Text(AppLocalizations.of(context)?.ok ?? 'OK'),
-                          ),
-                        ],
-                      ),
-                    );
-                  } else {
-                    ref.read(settingsProvider.notifier).setLocale(Locale(code));
-                  }
+                  ref.read(settingsProvider.notifier).setLocale(Locale(code));
                 }
               },
             ),

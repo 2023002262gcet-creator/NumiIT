@@ -169,23 +169,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     return GestureDetector(
       onTap: () {
         HapticFeedback.selectionClick();
-        if (code == 'gu') {
-          showDialog(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              title: const Text('Language Unavailable'),
-              content: const Text('Only available in English and Hindi now, may be available in later updates with other languages.'),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('OK'),
-                ),
-              ],
-            ),
-          );
-        } else {
-          ref.read(settingsProvider.notifier).setLocale(Locale(code));
-        }
+        ref.read(settingsProvider.notifier).setLocale(Locale(code));
       },
       child: Text(
         label,

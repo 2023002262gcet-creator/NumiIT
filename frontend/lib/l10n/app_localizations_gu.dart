@@ -88,315 +88,315 @@ class AppLocalizationsGu extends AppLocalizations {
   String get onboardingDesc3 => 'તરત લિપ્યંતરણ અને અંગ્રેજી અનુવાદ મેળવો';
 
   @override
-  String get guestMode => 'Guest Mode';
+  String get guestMode => 'અતિથિ મોડ';
 
   @override
-  String get homeDashboard => 'Home Dashboard';
+  String get homeDashboard => 'હોમ ડેશબોર્ડ';
 
   @override
-  String get encyclopedia => 'Encyclopedia';
+  String get encyclopedia => 'જ્ઞાનકોશ';
 
   @override
-  String get statistics => 'Statistics';
+  String get statistics => 'આંકડા';
 
   @override
-  String get profile => 'Profile';
+  String get profile => 'પ્રોફાઇલ';
 
   @override
-  String get aboutNumiIT => 'About NumiIT';
+  String get aboutNumiIT => 'NumiIT વિશે';
 
   @override
-  String get helpGuide => 'Help & Guide';
+  String get helpGuide => 'મદદ અને માર્ગદર્શિકા';
 
   @override
-  String get logOut => 'Log Out';
+  String get logOut => 'લૉગ આઉટ';
 
   @override
-  String get signInRegister => 'Sign In / Register';
+  String get signInRegister => 'સાઇન ઇન / રજીસ્ટર કરો';
 
   @override
-  String get close => 'Close';
+  String get close => 'બંધ કરો';
 
   @override
   String get aboutDescription =>
-      'NumiIT v1.0.0 is an academic research application designed for automated Indic coin inscription detection, transliteration, and translation. Built for historians, researchers, and numismatic hobbyists.';
+      'NumiIT v1.0.0 એક શૈક્ષણિક સંશોધન એપ્લિકેશન છે જે સ્વચાલિત ભારતીય સિક્કા શિલાલેખ ઓળખ, લિપ્યંતરણ અને અનુવાદ માટે રચાયેલ છે. ઇતિહાસકારો, સંશોધકો અને સિક્કાશાસ્ત્ર પ્રેમીઓ માટે બનાવેલ છે.';
 
   @override
-  String get helpStep1 =>
-      '1. Fill the Camera overlay grid frame with the coin.';
+  String get helpStep1 => '1. કેમેરાના ઓવરલે ગ્રીડ ફ્રેમમાં સિક્કો ભરો.';
 
   @override
-  String get helpStep2 => '2. Provide sufficient even lighting and capture.';
+  String get helpStep2 =>
+      '2. પર્યાપ્ત અને સમાન પ્રકાશ પ્રદાન કરો અને કેપ્ચર કરો.';
 
   @override
-  String get helpStep3 => '3. Wait for the AI pipeline step milestones.';
+  String get helpStep3 => '3. AI પાઇપલાઇનના તબક્કા પૂર્ણ થવાની રાહ જુઓ.';
 
   @override
-  String get helpStep4 =>
-      '4. Explore translations and read historical context.';
+  String get helpStep4 => '4. અનુવાદ જુઓ અને ઐતિહાસિક સંદર્ભ વાંચો.';
 
   @override
-  String get language => 'Language';
+  String get language => 'ભાષા';
 
   @override
-  String get appLanguage => 'App Language';
+  String get appLanguage => 'એપની ભાષા';
 
   @override
-  String get appearance => 'Appearance';
+  String get appearance => 'દેખાવ';
 
   @override
-  String get gridOverlay => 'Grid overlay (camera)';
+  String get gridOverlay => 'ગ્રીડ ઓવરલે (કેમેરા)';
 
   @override
-  String get theme => 'Theme';
+  String get theme => 'થીમ';
 
   @override
-  String get light => 'Light';
+  String get light => 'પ્રકાશ';
 
   @override
-  String get dark => 'Dark';
+  String get dark => 'અંધારું';
 
   @override
-  String get system => 'System';
+  String get system => 'સિસ્ટમ';
 
   @override
-  String get detection => 'Detection';
+  String get detection => 'શોધ';
 
   @override
-  String get confidenceThreshold => 'Confidence threshold';
+  String get confidenceThreshold => 'વિશ્વાસ મર્યાદા';
 
   @override
-  String get mlModel => 'ML Model';
+  String get mlModel => 'ML મોડેલ';
 
   @override
-  String get backend => 'Backend';
+  String get backend => 'બેકએન્ડ';
 
   @override
-  String get apiConnection => 'API connection';
+  String get apiConnection => 'API કનેક્શન';
 
   @override
-  String get backendStatus => 'Backend status';
+  String get backendStatus => 'બેકએન્ડ સ્થિતિ';
 
   @override
-  String get checkingBackend => 'Checking backend...';
+  String get checkingBackend => 'બેકએન્ડ તપાસી રહ્યા છીએ...';
 
   @override
-  String get storage => 'Storage';
+  String get storage => 'સંગ્રહ';
 
   @override
-  String get savedScans => 'Saved scans';
+  String get savedScans => 'સાચવેલા સ્કેન';
 
   @override
-  String get items => 'items';
+  String get items => 'આઇટમ્સ';
 
   @override
-  String get clearAllHistory => 'Clear All History';
+  String get clearAllHistory => 'બધો ઇતિહાસ સાફ કરો';
 
   @override
-  String get export => 'Export';
+  String get export => 'નિકાસ કરો';
 
   @override
-  String get exportAsCsv => 'Export as CSV';
+  String get exportAsCsv => 'CSV તરીકે નિકાસ કરો';
 
   @override
-  String get exportAsJson => 'Export as JSON';
+  String get exportAsJson => 'JSON તરીકે નિકાસ કરો';
 
   @override
-  String get administration => 'Administration';
+  String get administration => 'વહીવટ';
 
   @override
-  String get adminConsole => 'Admin Console';
+  String get adminConsole => 'એડમિન કન્સોલ';
 
   @override
-  String get accessDashboards => 'Access user & system dashboards';
+  String get accessDashboards => 'વપરાશકર્તા અને સિસ્ટમ ડેશબોર્ડ્સ ઍક્સેસ કરો';
 
   @override
-  String get about => 'About';
+  String get about => 'વિશે';
 
   @override
-  String get version => 'Version';
+  String get version => 'આવૃત્તિ';
 
   @override
-  String get credits => 'Credits';
+  String get credits => 'ક્રેડિટ્સ';
 
   @override
-  String get creditsDesc => 'Numismatic AI research — Indian coin inscriptions';
+  String get creditsDesc =>
+      'સિક્કાશાસ્ત્ર AI સંશોધન — ભારતીય સિક્કાના શિલાલેખો';
 
   @override
-  String get researcher => 'Researcher';
+  String get researcher => 'સંશોધક';
 
   @override
-  String get guestResearcher => 'Guest Researcher';
+  String get guestResearcher => 'અતિથિ સંશોધક';
 
   @override
-  String get logInToSync => 'Log in to sync search history';
+  String get logInToSync => 'શોધ ઇતિહાસને સિંક કરવા માટે લોગ ઇન કરો';
 
   @override
-  String get signIn => 'Sign In';
+  String get signIn => 'સાઇન ઇન';
 
   @override
-  String get register => 'Register';
+  String get register => 'રજીસ્ટર કરો';
 
   @override
-  String get languageUnavailable => 'Language Unavailable';
+  String get languageUnavailable => 'ભાષા ઉપલબ્ધ નથી';
 
   @override
   String get languageUnavailableDesc =>
-      'Only available in English and Hindi now, may be available in later updates with other languages.';
+      'હાલમાં માત્ર અંગ્રેજી અને હિન્દીમાં ઉપલબ્ધ છે, અન્ય ભાષાઓ સાથે પછીના અપડેટ્સમાં ઉપલબ્ધ થઈ શકે છે.';
 
   @override
-  String get ok => 'OK';
+  String get ok => 'બરાબર';
 
   @override
-  String get clearAllHistoryConfirm => 'Clear all history?';
+  String get clearAllHistoryConfirm => 'શું તમે બધો ઇતિહાસ સાફ કરવા માંગો છો?';
 
   @override
-  String get cannotBeUndone => 'This cannot be undone.';
+  String get cannotBeUndone => 'આ પૂર્વવત્ કરી શકાતું નથી.';
 
   @override
-  String get cancel => 'Cancel';
+  String get cancel => 'રદ કરો';
 
   @override
-  String get clear => 'Clear';
+  String get clear => 'સાફ કરો';
 
   @override
-  String get galleryImport => 'Gallery Import';
+  String get galleryImport => 'ગેલેરીથી આયાત કરો';
 
   @override
-  String get galleryImportDesc => 'Upload image from your phone gallery';
+  String get galleryImportDesc => 'તમારા ફોનની ગેલેરીમાંથી છબી અપલોડ કરો';
 
   @override
-  String get encyclopediaDesc => 'Browse 6 historical Indic scripts';
+  String get encyclopediaDesc => '6 ઐતિહાસિક ભારતીય લિપિઓ બ્રાઉઝ કરો';
 
   @override
-  String get statisticsDesc => 'View script distribution & scans';
+  String get statisticsDesc => 'લિપિ વિતરણ અને સ્કેન જુઓ';
 
   @override
-  String get exportDataDesc => 'Export your scan history as CSV';
+  String get exportDataDesc => 'તમારો સ્કેન ઇતિહાસ CSV તરીકે નિકાસ કરો';
 
   @override
-  String get exportData => 'Export Data';
+  String get exportData => 'ડેટા નિકાસ કરો';
 
   @override
-  String get heroSubtitle => 'AI-POWERED NUMISMATIC RESEARCH';
+  String get heroSubtitle => 'AI-સંચાલિત સિક્કાશાસ્ત્ર સંશોધન';
 
   @override
-  String get heroTitle => 'Decode Ancient Coin\nInscriptions Instantly';
+  String get heroTitle => 'પ્રાચીન સિક્કાના શિલાલેખોને\nતરત ઉકેલો';
 
   @override
   String get heroDesc =>
-      'Upload or scan any ancient Indian coin and our ML engine identifies the script, transliterates, and translates inscriptions from 6 historical writing systems.';
+      'કોઈપણ પ્રાચીન ભારતીય સિક્કો અપલોડ કરો અથવા સ્કેન કરો અને અમારું ML એન્જિન લિપિ ઓળખે છે, 6 ઐતિહાસિક લેખન પ્રણાલીઓમાંથી શિલાલેખોનું લિપ્યંતરણ અને અનુવાદ કરે છે.';
 
   @override
-  String get scriptsCount => 'Scripts';
+  String get scriptsCount => 'લિપિઓ';
 
   @override
-  String get speedLabel => 'Speed';
+  String get speedLabel => 'ઝડપ';
 
   @override
-  String get scansPerWk => 'Scans/Wk';
+  String get scansPerWk => 'સ્કેન/અઠવાડિયું';
 
   @override
   String get webFooterDesc =>
-      'AI-driven ancient Indic inscription translation and historical numismatics portal.';
+      'AI-સંચાલિત પ્રાચીન ભારતીય શિલાલેખ અનુવાદ અને ઐતિહાસિક સિક્કાશાસ્ત્ર પોર્ટલ.';
 
   @override
-  String get navigation => 'NAVIGATION';
+  String get navigation => 'નેવિગેશન';
 
   @override
-  String get dashboard => 'Dashboard';
+  String get dashboard => 'ડેશબોર્ડ';
 
   @override
-  String get resources => 'RESOURCES';
+  String get resources => 'સંસાધનો';
 
   @override
-  String get settingsAndTools => 'Settings & Tools';
+  String get settingsAndTools => 'સેટિંગ્સ અને સાધનો';
 
   @override
-  String get version100 => 'Version 1.0.0';
+  String get version100 => 'આવૃત્તિ 1.0.0';
 
   @override
-  String get creditsResearch => 'Credits: Archaeological AI Research';
+  String get creditsResearch => 'ક્રેડિટ્સ: આર્કિયોલોજિકલ એઆઈ રિસર્ચ';
 
   @override
   String get copyright =>
-      '© 2026 NumiIT Research Project. All rights reserved.';
+      '© 2026 NumiIT સંશોધન પ્રોજેક્ટ. સર્વાધિકાર સુરક્ષિત.';
 
   @override
-  String get heritagePreservation => 'Archaeological Heritage preservation';
+  String get heritagePreservation => 'આર્કિયોલોજિકલ હેરિટેજ સંરક્ષણ';
 
   @override
-  String get loadingStatistics => 'Loading statistics...';
+  String get loadingStatistics => 'આંકડા લોડ થઈ રહ્યા છે...';
 
   @override
-  String get errorLoadingStats => 'Error loading statistics';
+  String get errorLoadingStats => 'આંકડા લોડ કરવામાં ભૂલ';
 
   @override
-  String get unknownError => 'Unknown error';
+  String get unknownError => 'અજ્ઞાત ભૂલ';
 
   @override
-  String get noScanData => 'No scan data yet';
+  String get noScanData => 'હજુ સુધી કોઈ સ્કેન ડેટા નથી';
 
   @override
-  String get totalScans => 'Total Scans';
+  String get totalScans => 'કુલ સ્કેન';
 
   @override
-  String get averageConfidence => 'Average Confidence';
+  String get averageConfidence => 'સરેરાશ વિશ્વાસ';
 
   @override
-  String get topScript => 'Top Script';
+  String get topScript => 'ટોચની લિપિ';
 
   @override
-  String get scriptsBreakdown => 'Scripts Breakdown';
+  String get scriptsBreakdown => 'લિપિઓનું વિભાજન';
 
   @override
-  String get scansThisWeekTitle => 'Scans this Week';
+  String get scansThisWeekTitle => 'આ અઠવાડિયે સ્કેન';
 
   @override
-  String get mon => 'Mon';
+  String get mon => 'સોમ';
 
   @override
-  String get tue => 'Tue';
+  String get tue => 'મંગળ';
 
   @override
-  String get wed => 'Wed';
+  String get wed => 'બુધ';
 
   @override
-  String get thu => 'Thu';
+  String get thu => 'ગુરુ';
 
   @override
-  String get fri => 'Fri';
+  String get fri => 'શુક્ર';
 
   @override
-  String get sat => 'Sat';
+  String get sat => 'શનિ';
 
   @override
-  String get sun => 'Sun';
+  String get sun => 'રવિ';
 
   @override
-  String get sampleInscription => 'Sample Inscription:';
+  String get sampleInscription => 'નમૂના શિલાલેખ:';
 
   @override
-  String get unicodeLabel => 'Unicode: ';
+  String get unicodeLabel => 'યુનિકોડ: ';
 
   @override
-  String get thisWeek => 'This Week';
+  String get thisWeek => 'આ અઠવાડિયે';
 
   @override
-  String get thisMonth => 'This Month';
+  String get thisMonth => 'આ મહિને';
 
   @override
   String mAgo(int minutes) {
-    return '${minutes}m ago';
+    return '$minutes મિનિટ પહેલાં';
   }
 
   @override
   String hAgo(int hours) {
-    return '${hours}h ago';
+    return '$hours કલાક પહેલાં';
   }
 
   @override
   String dAgo(int days) {
-    return '${days}d ago';
+    return '$days દિવસ પહેલાં';
   }
 }
