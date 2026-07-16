@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/api_service.dart';
 
@@ -187,13 +188,20 @@ class AuthNotifier extends StateNotifier<AuthState> {
     return true;
   }
 
-  Future<bool> loginWithGoogle(String gmail) async {
-    final cleanGmail = gmail.trim().toLowerCase();
-    if (cleanGmail.isEmpty) return false;
-
+  Future<bool> loginWithGoogle() async {
     try {
-      // Send the oauth id token to backend. The backend verifies it and creates/logs in the user.
-      final idToken = 'google_sso_$cleanGmail';
+      final googleSignIn = GoogleSignIn(
+        clientId: const String.fromEnvironment('GOOGLE_CLIENT_ID', defaultValue: '347777432422-561d2jndftafgplavfeimck4j8v2ahmc.apps.googleusercontent.com'),
+      );
+      
+      final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
+      if (googleUser == null) return false;
+
+      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+      final idToken = googleAuth.idToken;
+      if (idToken == null) return false;
+
+      // Send the real idToken to the backend
       final token = await _ref.read(apiServiceProvider).loginWithGoogleSSO(idToken);
 
       final prefs = await SharedPreferences.getInstance();
@@ -202,6 +210,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       // Fetch user details
       final userProfile = await _ref.read(apiServiceProvider).getCurrentUser();
+      final cleanGmail = userProfile['email'] as String? ?? googleUser.email;
       final name = userProfile['name'] as String? ?? cleanGmail.split('@').first;
       final role = userProfile['role'] as String? ?? 'user';
       final sso = userProfile['sso_provider'] as String?;

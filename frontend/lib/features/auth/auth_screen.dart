@@ -262,101 +262,24 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
   }
 
   Future<void> _handleGoogleSignIn() async {
-    final emailController = TextEditingController(text: 'researcher@gmail.com');
-    final googleFormKey = GlobalKey<FormState>();
+    setState(() => _isLoading = true);
+    final success = await ref.read(authProvider.notifier).loginWithGoogle();
+    setState(() => _isLoading = false);
 
-    final gmail = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.primaryMid,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Image.network(
-              'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Google_%22G%22_logo.svg/24px-Google_%22G%22_logo.svg.png',
-              height: 24,
-              width: 24,
-              errorBuilder: (_, __, ___) => const Icon(Icons.g_mobiledata, color: Colors.blue, size: 28),
-            ),
-            const SizedBox(width: 12),
-            Text('Sign in with Google', style: AppTypography.display(18, color: Colors.white)),
-          ],
+    if (success && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Successfully signed in with Google'),
+          backgroundColor: AppColors.successGreen,
         ),
-        content: Form(
-          key: googleFormKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Choose or enter Gmail account to continue to NumiIT:',
-                style: AppTypography.body(13, color: Colors.white70),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: emailController,
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  labelText: 'Gmail Address',
-                  labelStyle: const TextStyle(color: Colors.white70),
-                  filled: true,
-                  fillColor: Colors.black12,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(color: Colors.white24),
-                  ),
-                ),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'Email is required';
-                  if (!val.trim().toLowerCase().endsWith('@gmail.com')) {
-                    return 'Must be a valid Gmail account (@gmail.com)';
-                  }
-                  return null;
-                },
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.accent,
-              foregroundColor: AppColors.primaryDark,
-            ),
-            onPressed: () {
-              if (googleFormKey.currentState!.validate()) {
-                Navigator.pop(ctx, emailController.text.trim());
-              }
-            },
-            child: const Text('Continue'),
-          ),
-        ],
-      ),
-    );
-
-    if (gmail != null && gmail.isNotEmpty) {
-      setState(() => _isLoading = true);
-      final success = await ref.read(authProvider.notifier).loginWithGoogle(gmail);
-      setState(() => _isLoading = false);
-
-      if (success && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Signed in as $gmail via Google'),
-            backgroundColor: AppColors.successGreen,
-          ),
-        );
-        if (widget.redirectTo != null) {
-          context.go(widget.redirectTo!);
-        } else {
-          context.go('/home');
-        }
+      );
+      if (widget.redirectTo != null) {
+        context.go(widget.redirectTo!);
+      } else {
+        context.go('/home');
       }
+    } else if (mounted) {
+      _showError('Google Sign-In failed or was canceled.');
     }
   }
 
