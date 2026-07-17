@@ -20,7 +20,7 @@ const int _defaultPort = 8000;
 String getEffectiveBaseUrl() {
   const envUrl = String.fromEnvironment(
     'NUMIIT_API_BASE_URL',
-    defaultValue: 'NUMIIT_API_BASE_URL',
+    defaultValue: 'https://numiit-backend-production.up.railway.app/api/v1/',
   );
 
   // If an explicit full URL was passed via --dart-define, use it as-is.

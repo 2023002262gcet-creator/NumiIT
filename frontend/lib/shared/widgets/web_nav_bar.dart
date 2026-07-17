@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/providers/auth_provider.dart';
+import '../../core/providers/backend_status_provider.dart';
 
 class WebNavBar extends ConsumerWidget implements PreferredSizeWidget {
   const WebNavBar({super.key, required this.activeTab});
@@ -17,6 +18,8 @@ class WebNavBar extends ConsumerWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authProvider);
+    final backendStatus = ref.watch(backendStatusProvider);
+    final isConnected = backendStatus.value ?? false;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final tabs = [
@@ -69,6 +72,18 @@ class WebNavBar extends ConsumerWidget implements PreferredSizeWidget {
                       20,
                       color: AppColors.accent,
                       weight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Tooltip(
+                    message: isConnected ? 'Backend Connected' : 'Backend Disconnected',
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isConnected ? Colors.green : Colors.red,
+                      ),
                     ),
                   ),
                 ],
