@@ -90,7 +90,25 @@ class AuthNotifier extends StateNotifier<AuthState> {
         if (kDebugMode) {
           print('Load auth profile error: $e');
         }
-        await logout();
+        
+        final errorString = e.toString().toLowerCase();
+        if (errorString.contains('401') || errorString.contains('403') || errorString.contains('unauthorized')) {
+          await logout();
+        } else {
+          final email = prefs.getString(_keyEmail) ?? '';
+          final name = prefs.getString(_keyName) ?? '';
+          final role = prefs.getString(_keyRole) ?? 'user';
+          final sso = prefs.getString(_keySso);
+
+          state = AuthState(
+            isAuthenticated: true,
+            email: email,
+            displayName: name,
+            photoUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=$name',
+            role: role,
+            ssoProvider: sso,
+          );
+        }
       }
     } else {
       state = const AuthState();

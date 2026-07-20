@@ -11,8 +11,8 @@ final backendStatusProvider = StreamProvider<bool>((ref) async* {
       final response = await dio.get(
         '/health', 
         options: Options(
-          sendTimeout: const Duration(seconds: 3),
-          receiveTimeout: const Duration(seconds: 3),
+          sendTimeout: const Duration(seconds: 30),
+          receiveTimeout: const Duration(seconds: 30),
         ),
       );
       return response.statusCode == 200;

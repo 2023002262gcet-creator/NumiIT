@@ -66,21 +66,7 @@ class SettingsScreen extends ConsumerWidget {
               },
             ),
           ),
-          _section(AppLocalizations.of(context)?.detection ?? 'Detection'),
-          ListTile(
-            title: Text(AppLocalizations.of(context)?.confidenceThreshold ?? 'Confidence threshold'),
-            subtitle: Text('${(settings.confidenceThreshold * 100).round()}%'),
-            trailing: SizedBox(
-              width: 160,
-              child: Slider(
-                value: settings.confidenceThreshold,
-                min: 0.4,
-                max: 0.95,
-                onChanged: (v) =>
-                    ref.read(settingsProvider.notifier).setConfidenceThreshold(v),
-              ),
-            ),
-          ),
+
           if (isAdmin)
             ListTile(
               title: Text(AppLocalizations.of(context)?.mlModel ?? 'ML Model'),

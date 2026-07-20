@@ -13,14 +13,14 @@ const int _defaultPort = 8000;
 /// 2. Platform-specific defaults:
 ///    - Web: same-origin `/api/v1`
 ///    - Android: `http://10.0.2.2:8000/api/v1` (emulator → host loopback)
-///    - iOS / Desktop: `http://127.0.0.1:8000/api/v1`
+///    - iOS / Desktop: `http://127.0.0.1:8000/api/v1/`
 ///
 /// For physical Android/iOS device testing, pass your laptop's WiFi IP:
 ///   `flutter run --dart-define=NUMIIT_API_BASE_URL=http://192.168.x.x:8000/api/v1`
 String getEffectiveBaseUrl() {
   const envUrl = String.fromEnvironment(
     'NUMIIT_API_BASE_URL',
-    defaultValue: 'https://numiit-backend-production.up.railway.app/api/v1/',
+    defaultValue: 'https://numiit-backend-production.up.railway.app/api/v1',
   );
 
   // If an explicit full URL was passed via --dart-define, use it as-is.
@@ -61,8 +61,8 @@ class DioClient {
         baseUrl: baseUrl.endsWith('/')
             ? baseUrl.substring(0, baseUrl.length - 1)
             : baseUrl,
-        connectTimeout: const Duration(seconds: 15),
-        receiveTimeout: const Duration(seconds: 15),
+        connectTimeout: const Duration(seconds: 30),
+        receiveTimeout: const Duration(seconds: 30),
       ),
     );
 

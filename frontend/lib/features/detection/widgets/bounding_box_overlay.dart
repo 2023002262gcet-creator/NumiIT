@@ -28,7 +28,12 @@ class BoundingBoxOverlay extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            ScanImage(path: imagePath, fit: BoxFit.cover),
+            ScanImage(
+              path: imagePath, 
+              fit: BoxFit.cover,
+              width: double.infinity,
+              height: height,
+            ),
             ...regions.asMap().entries.map((entry) {
               final i = entry.key;
               final r = entry.value;

@@ -8,9 +8,11 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'dart:io' show Platform;
 
 import 'app.dart';
+import 'core/providers/settings_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initPrefs();
 
   if (kIsWeb) {
     databaseFactory = databaseFactoryFfiWeb;
