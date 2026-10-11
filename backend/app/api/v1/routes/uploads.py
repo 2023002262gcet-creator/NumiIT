@@ -52,10 +52,12 @@ def upload_image(
 
     # ── Run real ML inference ─────────────────────────────────────────────────
     try:
-        from app.services.ml_inference import infer_coin, infer_character
+        from app.services.ml_inference import infer_coin, infer_character, infer_coin_classification
 
         if mode == "character":
             inference_result = infer_character(str(dest_path))
+        elif mode in ("classify", "classification"):
+            inference_result = infer_coin_classification(str(dest_path), use_tta=True)
         else:
             inference_result = infer_coin(str(dest_path))
 
