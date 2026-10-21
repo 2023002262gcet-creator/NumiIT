@@ -148,6 +148,10 @@ def create_app() -> FastAPI:
     )
     app.include_router(api_router, prefix="/api/v1")
 
+    @app.get("/health", tags=["health"])
+    def health_root() -> dict[str, str]:
+        return {"status": "ok"}
+
     # Serve uploads
     app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
 

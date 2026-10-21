@@ -37,11 +37,13 @@ def health_check() -> dict:
         
     # Try importing ml_inference
     try:
-        from app.services.ml_inference import infer_coin
+        from app.services.ml_inference import infer_coin, infer_paired_coins
         diagnostics["ml_inference"] = "ok"
+        diagnostics["paired_inference"] = "ok"
     except Exception as e:
         import traceback
         diagnostics["ml_inference"] = f"error: {e}\n{traceback.format_exc()}"
+        diagnostics["paired_inference"] = f"error: {e}\n{traceback.format_exc()}"
 
     return {
         "status": "ok",

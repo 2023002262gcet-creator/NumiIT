@@ -63,6 +63,15 @@ COIN_CLASSIFIER_PATH = (
     / "best_model.pth"
 )
 
+# Method 1 Two-Sided (Paired) Model Directory (stored in coins_classification)
+if (_MODEL_ROOT / "coins_classification" / "joint_siamese_224.pth").exists():
+    PAIRED_COIN_DIR = _MODEL_ROOT / "coins_classification"
+elif (_BACKEND_ROOT.parent / "final").exists():
+    PAIRED_COIN_DIR = _BACKEND_ROOT.parent / "final"
+else:
+    PAIRED_COIN_DIR = _REPO_ROOT / "final"
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Dynasty / era context lookup for coin classes
 #
@@ -804,9 +813,13 @@ class _ModelHolder:
         self._coin_model: Any | None = None
         self._char_model: Any | None = None
         self._classifier_model: Any | None = None
+        self._paired_models: Any | None = None
         self._coin_names: dict[int, str] = {}
         self._char_names: dict[int, str] = {}
         self._classifier_classes: list[str] = []
+        self._paired_classes: list[str] = []
+        self._paired_cache: Any | None = None
+        self._paired_device: Any | None = None
 
     def _load_coin_model(self) -> Any:
         if self._coin_model is None:
@@ -867,6 +880,47 @@ class _ModelHolder:
                 raise
         return self._classifier_model
 
+    def _load_paired_models(self) -> Any:
+        if self._paired_models is None:
+            try:
+                import json
+                import torch
+                from app.services.coin_classifier_paired import load_paired_models
+                logger.info("Loading Method 1 Paired models from %s", PAIRED_COIN_DIR)
+
+                summary_file = PAIRED_COIN_DIR / "final_summary.json"
+                if not summary_file.exists():
+                    summary_file = PAIRED_COIN_DIR / "results" / "final_summary.json"
+                if not summary_file.exists():
+                    raise FileNotFoundError(f"final_summary.json not found in {PAIRED_COIN_DIR}")
+
+                with open(summary_file, "r", encoding="utf-8") as f:
+                    summary = json.load(f)
+                self._paired_classes = [x["king"] for x in summary.get("per_king_stats", [])]
+
+                device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+                ckpt_dir = PAIRED_COIN_DIR if (PAIRED_COIN_DIR / "joint_siamese_224.pth").exists() else (PAIRED_COIN_DIR / "checkpoints")
+                self._paired_models = load_paired_models(ckpt_dir, len(self._paired_classes), device)
+
+                cache_file = PAIRED_COIN_DIR / "cached_embeddings.pt"
+                if not cache_file.exists():
+                    cache_file = PAIRED_COIN_DIR / "results" / "cached_embeddings.pt"
+
+                if cache_file.exists():
+                    loaded_cache = torch.load(cache_file, map_location="cpu", weights_only=False)
+                    if "train_embs_fused" in loaded_cache and isinstance(loaded_cache["train_embs_fused"], torch.Tensor):
+                        loaded_cache["train_embs_fused"] = loaded_cache["train_embs_fused"].to(device)
+                    self._paired_cache = loaded_cache
+                else:
+                    self._paired_cache = None
+
+                self._paired_device = device
+                logger.info("Method 1 Paired models loaded successfully. Total classes: %d (Device: %s)", len(self._paired_classes), device)
+            except Exception as exc:
+                logger.error("Failed to load Method 1 paired models: %s", exc)
+                raise
+        return self._paired_models
+
     @property
     def coin_model(self) -> Any:
         return self._load_coin_model()
@@ -888,6 +942,25 @@ class _ModelHolder:
     def classifier_device(self) -> Any:
         self._load_classifier_model()
         return self._classifier_device
+
+    @property
+    def paired_models(self) -> Any:
+        return self._load_paired_models()
+
+    @property
+    def paired_classes(self) -> list[str]:
+        self._load_paired_models()
+        return self._paired_classes
+
+    @property
+    def paired_cache(self) -> Any:
+        self._load_paired_models()
+        return self._paired_cache
+
+    @property
+    def paired_device(self) -> Any:
+        self._load_paired_models()
+        return self._paired_device
 
     @property
     def coin_names(self) -> dict[int, str]:
@@ -1638,4 +1711,68 @@ def infer_coin_classification(image_path: str, use_tta: bool = True) -> dict:
             "father": "Unknown",
             "error": str(exc),
         }
+
+
+def infer_paired_coins(obverse_path: str, reverse_path: str, use_genealogy: bool = True) -> dict:
+    """
+    Run Method 1 Two-Sided Classification on a Western Kshatrapa coin.
+    Takes both Obverse (Face/Portrait) and Reverse (Legend/Inscription) images.
+    Uses Multi-Scale Concentric Ring TTA + Joint Siamese 224+288 + Soft k-NN +
+    Genealogical Disambiguation Engine.
+    """
+    try:
+        from app.services.coin_classifier_paired import predict_paired_coins
+
+        models = _holder.paired_models
+        class_names = _holder.paired_classes
+        train_cache = _holder.paired_cache
+        device = _holder.paired_device
+
+        res = predict_paired_coins(
+            obverse_img_or_path=obverse_path,
+            reverse_img_or_path=reverse_path,
+            models_tuple=models,
+            class_names=class_names,
+            train_cache=train_cache,
+            device=device,
+            use_genealogy=use_genealogy,
+        )
+
+        predicted_king = res["predicted_king"]
+        ctx = _get_era_context(predicted_king)
+
+        return {
+            "scan_mode": "paired_classification",
+            "predicted_king": predicted_king,
+            "confidence": res["confidence"],
+            "top_predictions": res["top_predictions"],
+            "disambiguation_applied": res["disambiguation_applied"],
+            "disambiguation_note": res["disambiguation_note"],
+            "dynasty_context": ctx.get("dynasty", "Western Kshatrapas"),
+            "script": ctx.get("script", "Brahmi"),
+            "transliteration": ctx.get("transliteration", "—"),
+            "translation": ctx.get("translation", "—"),
+            "father": ctx.get("father", "Unknown"),
+            "description": ctx.get("description", ""),
+            "rules": ctx.get("rules", []),
+        }
+
+    except Exception as exc:
+        logger.exception("Paired coin inference failed: %s", exc)
+        return {
+            "scan_mode": "paired_classification",
+            "predicted_king": "Unknown",
+            "confidence": 0.0,
+            "top_predictions": [],
+            "disambiguation_applied": False,
+            "disambiguation_note": "Inference error",
+            "dynasty_context": "Unidentified",
+            "script": "Brahmi",
+            "transliteration": "—",
+            "translation": "Paired coin inference failed",
+            "father": "Unknown",
+            "error": str(exc),
+        }
+
+
 
