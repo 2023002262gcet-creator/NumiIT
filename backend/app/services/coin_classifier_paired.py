@@ -274,24 +274,33 @@ def load_paired_models(model_dir: str | Path, num_classes: int, device: torch.de
     legend_path = model_dir / "legend_model.pth"
     face_path = model_dir / "face_model.pth"
 
-    for p in (joint224_path, joint288_path, legend_path, face_path):
-        if not p.exists():
-            raise FileNotFoundError(f"Missing required Method 1 checkpoint: {p}")
+    def _load_ckpt(p: Path) -> dict:
+        if p.exists():
+            return torch.load(p, map_location=device, weights_only=False)
+        parts = sorted(p.parent.glob(f"{p.name}.part*"))
+        if parts:
+            import io
+            buf = io.BytesIO()
+            for part in parts:
+                buf.write(part.read_bytes())
+            buf.seek(0)
+            return torch.load(buf, map_location=device, weights_only=False)
+        raise FileNotFoundError(f"Missing required Method 1 checkpoint: {p}")
 
     joint224 = JointCoinNet(num_classes=num_classes, embedding_dim=512, pretrained=False).to(device)
-    joint224.load_state_dict(torch.load(joint224_path, map_location=device, weights_only=False)["model_state_dict"])
+    joint224.load_state_dict(_load_ckpt(joint224_path)["model_state_dict"])
     joint224.eval()
 
     joint288 = JointCoinNet(num_classes=num_classes, embedding_dim=512, pretrained=False).to(device)
-    joint288.load_state_dict(torch.load(joint288_path, map_location=device, weights_only=False)["model_state_dict"])
+    joint288.load_state_dict(_load_ckpt(joint288_path)["model_state_dict"])
     joint288.eval()
 
     leg_model = ImprovCoinNet(backbone="resnet18", num_classes=num_classes, embedding_dim=512, pretrained=False).to(device)
-    leg_model.load_state_dict(torch.load(legend_path, map_location=device, weights_only=False)["model_state_dict"])
+    leg_model.load_state_dict(_load_ckpt(legend_path)["model_state_dict"])
     leg_model.eval()
 
     face_model = ImprovCoinNet(backbone="resnet18", num_classes=num_classes, embedding_dim=512, pretrained=False).to(device)
-    face_model.load_state_dict(torch.load(face_path, map_location=device, weights_only=False)["model_state_dict"])
+    face_model.load_state_dict(_load_ckpt(face_path)["model_state_dict"])
     face_model.eval()
 
     # Pre-compute and cache L2-normalized centroid weights for zero-overhead inference
