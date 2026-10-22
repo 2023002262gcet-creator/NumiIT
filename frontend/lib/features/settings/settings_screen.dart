@@ -10,6 +10,7 @@ import '../../core/providers/auth_provider.dart';
 import '../../core/providers/history_provider.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../core/services/api_service.dart';
+import '../../core/services/dio_client.dart';
 import '../../shared/widgets/web_footer.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -74,40 +75,62 @@ class SettingsScreen extends ConsumerWidget {
                 '${ref.watch(mlServiceProvider).modelName} v${ref.watch(mlServiceProvider).modelVersion}',
               ),
             ),
-          if (isAdmin) ...[
-            _section(AppLocalizations.of(context)?.backend ?? 'Backend'),
-            ref.watch(backendHealthProvider).when(
-                  data: (health) => ListTile(
-                    leading: const Icon(Icons.cloud_done_outlined),
-                    title: Text(AppLocalizations.of(context)?.apiConnection ?? 'API connection'),
-                    subtitle: Text('${AppLocalizations.of(context)?.backendStatus ?? "Backend status"}: ${health.status}'),
-                    trailing: IconButton(
-                      tooltip: 'Refresh',
-                      icon: const Icon(Icons.refresh),
-                      onPressed: () => ref.invalidate(backendHealthProvider),
+          _section('Backend Server Connection'),
+          ListTile(
+            leading: const Icon(Icons.dns_outlined),
+            title: const Text('Server Address'),
+            subtitle: Text(ref.watch(activeBaseUrlProvider)),
+            trailing: IconButton(
+              tooltip: 'Change Server IP',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => _showServerAddressDialog(context, ref),
+            ),
+          ),
+          ref.watch(backendHealthProvider).when(
+                data: (health) => ListTile(
+                  leading: Icon(
+                    health.status == 'ok' ? Icons.cloud_done : Icons.cloud_off,
+                    color: health.status == 'ok' ? Colors.green : Colors.red,
+                  ),
+                  title: const Text('Server Status'),
+                  subtitle: Text(
+                    health.status == 'ok'
+                        ? 'Online (Connected to laptop)'
+                        : 'Offline (Cannot reach server)',
+                    style: TextStyle(
+                      color: health.status == 'ok' ? Colors.green : Colors.red,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  loading: () => ListTile(
-                    leading: const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                    title: Text(AppLocalizations.of(context)?.apiConnection ?? 'API connection'),
-                    subtitle: Text(AppLocalizations.of(context)?.checkingBackend ?? 'Checking backend...'),
-                  ),
-                  error: (error, _) => ListTile(
-                    leading: const Icon(Icons.cloud_off_outlined),
-                    title: Text(AppLocalizations.of(context)?.apiConnection ?? 'API connection'),
-                    subtitle: Text(error.toString()),
-                    trailing: IconButton(
-                      tooltip: 'Retry',
-                      icon: const Icon(Icons.refresh),
-                      onPressed: () => ref.invalidate(backendHealthProvider),
-                    ),
+                  trailing: IconButton(
+                    tooltip: 'Test Connection',
+                    icon: const Icon(Icons.refresh),
+                    onPressed: () => ref.invalidate(backendHealthProvider),
                   ),
                 ),
-          ],
+                loading: () => const ListTile(
+                  leading: SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  title: Text('Server Status'),
+                  subtitle: Text('Checking connection...'),
+                ),
+                error: (error, _) => ListTile(
+                  leading: const Icon(Icons.cloud_off, color: Colors.red),
+                  title: const Text('Server Status'),
+                  subtitle: const Text(
+                    'Offline — Tap pencil icon to verify laptop IP',
+                    style: TextStyle(color: Colors.red),
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Retry',
+                    icon: const Icon(Icons.refresh),
+                    onPressed: () => ref.invalidate(backendHealthProvider),
+                  ),
+                ),
+              ),
           _section(AppLocalizations.of(context)?.storage ?? 'Storage'),
           ListTile(
             title: Text(AppLocalizations.of(context)?.savedScans ?? 'Saved scans'),
@@ -314,5 +337,77 @@ class SettingsScreen extends ConsumerWidget {
       await ref.read(historyProvider.notifier).clearAll();
       await DbHelper.instance.clearAll();
     }
+  }
+
+  void _showServerAddressDialog(BuildContext context, WidgetRef ref) {
+    final current = getEffectiveBaseUrl();
+    final controller = TextEditingController(text: current);
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Change Backend Server IP'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Enter your laptop\'s local Wi-Fi IP address and port:',
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              decoration: InputDecoration(
+                hintText: 'http://10.78.108.10:8000/api/v1',
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                prefixIcon: const Icon(Icons.lan_outlined),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Example: http://10.78.108.10:8000/api/v1',
+              style: TextStyle(fontSize: 11, color: Colors.grey),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              sharedPrefs.remove('custom_backend_url');
+              final defUrl = getEffectiveBaseUrl();
+              ref.read(dioClientProvider).setBaseUrl(defUrl);
+              ref.read(activeBaseUrlProvider.notifier).state = defUrl;
+              ref.invalidate(backendHealthProvider);
+              Navigator.pop(ctx);
+            },
+            child: const Text('Reset Default'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              var newUrl = controller.text.trim();
+              if (newUrl.isNotEmpty) {
+                if (!newUrl.startsWith('http://') && !newUrl.startsWith('https://')) {
+                  newUrl = 'http://$newUrl';
+                }
+                if (!newUrl.contains('/api/v1')) {
+                  newUrl = newUrl.endsWith('/') ? '${newUrl}api/v1' : '$newUrl/api/v1';
+                }
+                sharedPrefs.setString('custom_backend_url', newUrl);
+                ref.read(dioClientProvider).setBaseUrl(newUrl);
+                ref.read(activeBaseUrlProvider.notifier).state = newUrl;
+                ref.invalidate(backendHealthProvider);
+              }
+              Navigator.pop(ctx);
+            },
+            child: const Text('Save & Connect'),
+          ),
+        ],
+      ),
+    );
   }
 }

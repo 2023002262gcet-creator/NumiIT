@@ -97,9 +97,27 @@ def cmd_setup():
     print(f"  Flutter:       {flutter}")
 
 
+def get_backend_python() -> str:
+    """Return python executable that has ML dependencies installed."""
+    candidates = []
+    # Check system python first if it has ML libraries
+    candidates.append(sys.executable)
+    if VENV_PYTHON.exists():
+        candidates.append(str(VENV_PYTHON))
+
+    for c in candidates:
+        try:
+            res = subprocess.run([c, "-c", "import cv2, torch"], capture_output=True)
+            if res.returncode == 0:
+                return c
+        except Exception:
+            pass
+    return candidates[0] if candidates else sys.executable
+
+
 def cmd_backend():
     """Start the FastAPI backend on 0.0.0.0:8000 so phones can reach it."""
-    python = str(VENV_PYTHON) if VENV_PYTHON.exists() else sys.executable
+    python = get_backend_python()
 
     env = os.environ.copy()
     env["PYTHONPATH"] = str(BACKEND_ROOT)
@@ -161,29 +179,21 @@ def cmd_frontend(args: list[str]):
 
     if target == "chrome":
         cmd += ["-d", "chrome", "--web-port=5000"]
-        # For web/chrome: inject production URL from .env if available
         if env_api_url:
             cmd += [f"--dart-define=NUMIIT_API_BASE_URL={env_api_url}"]
             print(f"  Chrome API URL -> {env_api_url}")
-    elif target == "android":
-        # For physical Android device, use laptop's network IP
-        ip = custom_ip or local_ip
-        api_url = f"http://{ip}:8000/api/v1"
-        cmd += [f"--dart-define=NUMIIT_API_BASE_URL={api_url}"]
-        print(f"  Android API URL -> {api_url}")
-    elif target == "ios":
-        ip = custom_ip or local_ip
-        api_url = f"http://{ip}:8000/api/v1"
-        cmd += [f"--dart-define=NUMIIT_API_BASE_URL={api_url}"]
-        print(f"  iOS API URL -> {api_url}")
     elif target == "windows":
         cmd += ["-d", "windows"]
         if env_api_url:
             cmd += [f"--dart-define=NUMIIT_API_BASE_URL={env_api_url}"]
-    elif target:
-        cmd += ["-d", target]
-        if env_api_url:
-            cmd += [f"--dart-define=NUMIIT_API_BASE_URL={env_api_url}"]
+    else:
+        # For physical Android / iOS phone or auto-detected USB/wireless device
+        ip = custom_ip or local_ip
+        api_url = f"http://{ip}:8000/api/v1"
+        if target and not target.startswith("-"):
+            cmd += ["-d", target]
+        cmd += [f"--dart-define=NUMIIT_API_BASE_URL={api_url}"]
+        print(f"  Mobile Device API URL -> {api_url}")
 
     print(f"\n  Running: {' '.join(cmd)}\n")
     subprocess.run(cmd, cwd=str(FRONTEND_ROOT))

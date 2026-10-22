@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import '../models/detected_region.dart';
 import '../models/scan_result.dart';
@@ -331,6 +330,8 @@ class ScanRepository {
         'is_saved': scan.isSaved ? 1 : 0,
         'is_starred': scan.isStarred ? 1 : 0,
         'user_email': scan.userEmail ?? 'guest',
+        'scan_mode': scan.scanMode,
+        'reverse_image_path': scan.reverseImagePath,
       };
 
   ScanResult _fromMap(Map<String, dynamic> row) => ScanResult(
@@ -338,13 +339,15 @@ class ScanRepository {
         imageLocalPath: row['image_path'] as String,
         imageThumbnailPath: row['thumbnail_path'] as String,
         scannedAt: DateTime.parse(row['scanned_at'] as String),
-        regions: DetectedRegion.decodeList(row['regions_json'] as String),
+        regions: DetectedRegion.decodeList(row['regions_json'] as String? ?? '[]'),
         primaryScript: row['primary_script'] as String? ?? 'Unknown',
         primaryConfidence: (row['primary_confidence'] as num?)?.toDouble() ?? 0,
         notes: row['notes'] as String?,
         isSaved: (row['is_saved'] as int? ?? 0) == 1,
         isStarred: (row['is_starred'] as int? ?? 0) == 1,
         userEmail: row['user_email'] as String? ?? 'guest',
+        scanMode: row['scan_mode'] as String? ?? 'coin',
+        reverseImagePath: row['reverse_image_path'] as String?,
       );
 
   ScanResult _fromApiResponse(Map<String, dynamic> json) {
@@ -365,6 +368,8 @@ class ScanRepository {
       isSaved: json['is_saved'] as bool? ?? false,
       isStarred: json['is_starred'] as bool? ?? false,
       userEmail: json['user_email'] as String? ?? 'guest',
+      scanMode: json['scan_mode'] as String? ?? 'coin',
+      reverseImagePath: json['reverse_image_path'] as String?,
     );
   }
 }

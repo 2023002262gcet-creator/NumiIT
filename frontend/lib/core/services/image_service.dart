@@ -17,6 +17,12 @@ class ImageService {
     return _persistImage(file.path);
   }
 
+  Future<String?> pickFromCamera() async {
+    final file = await _picker.pickImage(source: ImageSource.camera, maxWidth: 2048);
+    if (file == null) return null;
+    return _persistImage(file.path);
+  }
+
   Future<List<String>> pickMultipleFromGallery() async {
     final files = await _picker.pickMultiImage(maxWidth: 2048);
     final paths = <String>[];

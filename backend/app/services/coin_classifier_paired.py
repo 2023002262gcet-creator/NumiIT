@@ -206,14 +206,17 @@ def enhance_coin_image(img_rgb: np.ndarray, target_size: int = 224) -> np.ndarra
     return cv2.resize(enhanced, (target_size, target_size), interpolation=cv2.INTER_CUBIC)
 
 
-def get_ring_views(enh_img: np.ndarray, img_size: int = 224, mean: np.ndarray | None = None, std: np.ndarray | None = None) -> torch.Tensor:
+def get_ring_views(
+    enh_img: np.ndarray,
+    img_size: int = 224,
+    mean: np.ndarray | None = None,
+    std: np.ndarray | None = None,
+    fast_mode: bool = False,
+) -> torch.Tensor:
     """
     Generates multi-scale concentric ring rotation views for high-accuracy inference:
-    - 8 standard rotations (0..315 deg)
-    - 4 annular peripheral ring views (focuses on Brahmi rim legends)
-    - 4 zoom-out views (0.92x) for peripheral Brahmi letters
-    - 4 zoom-in views (1.08x) for portrait facial features
-    Total: 20 augmented viewpoints.
+    - In fast_mode: 4 orthogonal rotations (0, 90, 180, 270) + 1 annular rim view = 5 views.
+    - In full mode: 20 augmented viewpoints (8 rotations, 4 annular rings, 4 zoom-out, 4 zoom-in).
     """
     if mean is None:
         mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
@@ -224,8 +227,10 @@ def get_ring_views(enh_img: np.ndarray, img_size: int = 224, mean: np.ndarray | 
     center = (w // 2, h // 2)
     views = []
 
-    # 1. 8 standard rotations at 1.0x
-    for ang in [0, 45, 90, 135, 180, 225, 270, 315]:
+    rotations = [0, 90, 180, 270] if fast_mode else [0, 45, 90, 135, 180, 225, 270, 315]
+
+    # 1. Standard rotations at 1.0x
+    for ang in rotations:
         if ang == 0:
             r = enh_img
         else:
@@ -234,13 +239,14 @@ def get_ring_views(enh_img: np.ndarray, img_size: int = 224, mean: np.ndarray | 
         nv = (r.astype(np.float32) / 255.0 - mean) / std
         views.append(torch.tensor(nv, dtype=torch.float32).permute(2, 0, 1))
 
-    # 2. 4 annular peripheral ring views (focuses outer rim)
+    # 2. Annular peripheral ring views (focuses outer rim)
     Y, X = np.ogrid[:h, :w]
     dist = np.sqrt((X - center[0])**2 + (Y - center[1])**2)
     annular_mask = np.clip(0.70 + 0.30 * (dist / (min(h, w) / 2.0)), 0.70, 1.0)[:, :, np.newaxis]
     ann = (enh_img.astype(np.float32) * annular_mask).astype(np.uint8)
 
-    for ang in [0, 90, 180, 270]:
+    ann_rotations = [0] if fast_mode else [0, 90, 180, 270]
+    for ang in ann_rotations:
         if ang == 0:
             r = ann
         else:
@@ -249,19 +255,20 @@ def get_ring_views(enh_img: np.ndarray, img_size: int = 224, mean: np.ndarray | 
         nv = (r.astype(np.float32) / 255.0 - mean) / std
         views.append(torch.tensor(nv, dtype=torch.float32).permute(2, 0, 1))
 
-    # 3. 4 zoom-out views (0.92x)
-    for ang in [0, 90, 180, 270]:
-        M = cv2.getRotationMatrix2D(center, ang, 0.92)
-        r = cv2.warpAffine(enh_img, M, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
-        nv = (r.astype(np.float32) / 255.0 - mean) / std
-        views.append(torch.tensor(nv, dtype=torch.float32).permute(2, 0, 1))
+    if not fast_mode:
+        # 3. 4 zoom-out views (0.92x)
+        for ang in [0, 90, 180, 270]:
+            M = cv2.getRotationMatrix2D(center, ang, 0.92)
+            r = cv2.warpAffine(enh_img, M, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+            nv = (r.astype(np.float32) / 255.0 - mean) / std
+            views.append(torch.tensor(nv, dtype=torch.float32).permute(2, 0, 1))
 
-    # 4. 4 zoom-in views (1.08x)
-    for ang in [0, 90, 180, 270]:
-        M = cv2.getRotationMatrix2D(center, ang, 1.08)
-        r = cv2.warpAffine(enh_img, M, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
-        nv = (r.astype(np.float32) / 255.0 - mean) / std
-        views.append(torch.tensor(nv, dtype=torch.float32).permute(2, 0, 1))
+        # 4. 4 zoom-in views (1.08x)
+        for ang in [0, 90, 180, 270]:
+            M = cv2.getRotationMatrix2D(center, ang, 1.08)
+            r = cv2.warpAffine(enh_img, M, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+            nv = (r.astype(np.float32) / 255.0 - mean) / std
+            views.append(torch.tensor(nv, dtype=torch.float32).permute(2, 0, 1))
 
     return torch.stack(views)
 
@@ -359,11 +366,12 @@ def predict_paired_coins(
     enh_l_288 = enhance_coin_image(rgb_l, target_size=288)
     enh_f_288 = enhance_coin_image(rgb_f, target_size=288)
 
-    # 2. Multi-view Concentric Ring TTA (Non-blocking GPU upload)
-    v_l_224 = get_ring_views(enh_l_224, 224, mean, std).to(device, non_blocking=True)
-    v_f_224 = get_ring_views(enh_f_224, 224, mean, std).to(device, non_blocking=True)
-    v_l_288 = get_ring_views(enh_l_288, 288, mean, std).to(device, non_blocking=True)
-    v_f_288 = get_ring_views(enh_f_288, 288, mean, std).to(device, non_blocking=True)
+    # 2. Multi-view Concentric Ring TTA (adaptive fast mode on CPU for real-time inference)
+    fast_mode = (device.type == "cpu")
+    v_l_224 = get_ring_views(enh_l_224, 224, mean, std, fast_mode=fast_mode).to(device, non_blocking=True)
+    v_f_224 = get_ring_views(enh_f_224, 224, mean, std, fast_mode=fast_mode).to(device, non_blocking=True)
+    v_l_288 = get_ring_views(enh_l_288, 288, mean, std, fast_mode=fast_mode).to(device, non_blocking=True)
+    v_f_288 = get_ring_views(enh_f_288, 288, mean, std, fast_mode=fast_mode).to(device, non_blocking=True)
 
     use_cuda = device.type == "cuda"
     with torch.inference_mode(), torch.amp.autocast(device_type="cuda" if use_cuda else "cpu", enabled=use_cuda):

@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/settings_provider.dart';
 import 'dio_client.dart';
 
 class BackendHealth {
@@ -25,6 +26,25 @@ class ApiService {
       }
       return const BackendHealth(status: 'down');
     } catch (e) {
+      // Auto-fallback: If current baseUrl failed and is not 10.78.108.10, auto-switch to laptop IP
+      if (!_client.dio.options.baseUrl.contains('10.78.108.10')) {
+        try {
+          final fallbackDio = Dio(BaseOptions(
+            baseUrl: 'http://10.78.108.10:8000/api/v1',
+            connectTimeout: const Duration(seconds: 4),
+            receiveTimeout: const Duration(seconds: 4),
+          ));
+          final fallbackRes = await fallbackDio.get('/health');
+          if (fallbackRes.data is Map<String, dynamic> &&
+              (fallbackRes.data['status'] == 'ok' || fallbackRes.data['status'] == 'ready')) {
+            _client.setBaseUrl('http://10.78.108.10:8000/api/v1');
+            try {
+              sharedPrefs.setString('custom_backend_url', 'http://10.78.108.10:8000/api/v1');
+            } catch (_) {}
+            return BackendHealth.fromJson(fallbackRes.data as Map<String, dynamic>);
+          }
+        } catch (_) {}
+      }
       return const BackendHealth(status: 'down');
     }
   }
@@ -123,6 +143,46 @@ class ApiService {
       '/uploads',
       data: formData,
       queryParameters: {'mode': mode},
+    );
+
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> uploadPairedImages({
+    required String obversePath,
+    required String reversePath,
+    List<int>? obverseBytes,
+    List<int>? reverseBytes,
+    String? obverseFileName,
+    String? reverseFileName,
+    bool useGenealogy = true,
+  }) async {
+    MultipartFile obverseFile;
+    if (obverseBytes != null && obverseFileName != null) {
+      obverseFile = MultipartFile.fromBytes(obverseBytes, filename: obverseFileName);
+    } else {
+      obverseFile = await MultipartFile.fromFile(obversePath);
+    }
+
+    MultipartFile reverseFile;
+    if (reverseBytes != null && reverseFileName != null) {
+      reverseFile = MultipartFile.fromBytes(reverseBytes, filename: reverseFileName);
+    } else {
+      reverseFile = await MultipartFile.fromFile(reversePath);
+    }
+
+    final formData = FormData.fromMap({
+      'file': obverseFile,
+      'reverse': reverseFile,
+    });
+
+    final response = await _client.dio.post(
+      '/uploads',
+      data: formData,
+      queryParameters: {
+        'mode': 'paired',
+        'use_genealogy': useGenealogy,
+      },
     );
 
     return response.data as Map<String, dynamic>;

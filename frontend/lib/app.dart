@@ -9,10 +9,12 @@ import 'core/models/scan_result.dart';
 import 'core/providers/settings_provider.dart';
 import 'features/camera/camera_screen.dart';
 import 'features/detection/detection_screen.dart';
+import 'features/detection/paired_detection_screen.dart';
 import 'features/encyclopedia/encyclopedia_screen.dart';
 import 'features/history/history_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/result/result_screen.dart';
+import 'features/result/paired_result_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/splash/splash_screen.dart';
 import 'features/statistics/statistics_screen.dart';
@@ -75,6 +77,23 @@ final routerProvider = Provider<GoRouter>((ref) {
             },
           ),
           GoRoute(
+            path: '/paired-detection',
+            builder: (_, state) {
+              final extra = state.extra;
+              if (extra is Map<String, dynamic>) {
+                final obverse = extra['obverse'] as String? ?? '';
+                final reverse = extra['reverse'] as String? ?? '';
+                final useGenealogy = extra['useGenealogy'] as bool? ?? true;
+                return PairedDetectionScreen(
+                  obversePath: obverse,
+                  reversePath: reverse,
+                  useGenealogy: useGenealogy,
+                );
+              }
+              return const PairedDetectionScreen(obversePath: '', reversePath: '');
+            },
+          ),
+          GoRoute(
             path: '/result',
             builder: (_, state) {
               final extra = state.extra;
@@ -89,6 +108,23 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, state) {
               final id = int.tryParse(state.pathParameters['id'] ?? '');
               return ResultScreen(scanId: id);
+            },
+          ),
+          GoRoute(
+            path: '/paired-result',
+            builder: (_, state) {
+              final extra = state.extra;
+              if (extra is ScanResult) {
+                return PairedResultScreen(scanResult: extra);
+              }
+              return const PairedResultScreen();
+            },
+          ),
+          GoRoute(
+            path: '/paired-result/:id',
+            builder: (_, state) {
+              final id = int.tryParse(state.pathParameters['id'] ?? '');
+              return PairedResultScreen(scanId: id);
             },
           ),
           GoRoute(path: '/history', builder: (_, __) => const HistoryScreen()),

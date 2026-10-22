@@ -91,6 +91,17 @@ class ScanModeSheet extends StatelessWidget {
             isDark: isDark,
             isPrimary: false,
           ),
+          const SizedBox(height: 12),
+          _ModeCard(
+            icon: '👑',
+            title: 'Two-Sided Attribution (Face & Legend)',
+            subtitle: 'Upload Obverse (Portrait Face) and Reverse (Coin Legend)\nwith Genealogical Disambiguation for maximum accuracy.',
+            badge: 'NEW · DUAL STREAM',
+            badgeColor: const Color(0xFF10B981),
+            onTap: () => Navigator.pop(context, ScanMode.paired),
+            isDark: isDark,
+            isPrimary: false,
+          ),
           const SizedBox(height: 16),
           Center(
             child: TextButton(

@@ -8,7 +8,7 @@ import 'history_provider.dart';
 enum ProcessingStep { preprocess, classify, ocr }
 
 /// The scan mode selected by the user before scanning.
-enum ScanMode { coin, character }
+enum ScanMode { coin, character, paired }
 
 class ScanProcessingState {
   const ScanProcessingState({

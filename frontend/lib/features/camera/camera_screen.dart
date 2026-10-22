@@ -18,6 +18,7 @@ import '../../shared/utils/scan_image.dart';
 import 'widgets/camera_controls.dart';
 import 'widgets/mode_selector.dart';
 import 'widgets/scan_mode_sheet.dart';
+import 'widgets/two_sided_capture_dialog.dart';
 import 'widgets/viewfinder_overlay.dart';
 
 class CameraScreen extends ConsumerStatefulWidget {
@@ -207,6 +208,10 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
   Future<void> _navigateWithModeSelection(String imagePath) async {
     final mode = await ScanModeSheet.show(context);
     if (mode == null || !mounted) return;
+    if (mode == ScanMode.paired) {
+      await TwoSidedCaptureDialog.show(context, initialObversePath: imagePath);
+      return;
+    }
     context.push(
       '/detection',
       extra: {'path': imagePath, 'mode': mode.name},

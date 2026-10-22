@@ -2,34 +2,37 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../providers/settings_provider.dart';
 
 /// Default port the FastAPI backend runs on.
 const int _defaultPort = 8000;
 
-/// Returns the effective API base URL depending on the runtime platform.
-///
-/// Priority order:
-/// 1. Compile-time `--dart-define=NUMIIT_API_BASE_URL=http://...`
-/// 2. Platform-specific defaults:
-///    - Web: same-origin `/api/v1`
-///    - Android: `http://10.0.2.2:8000/api/v1` (emulator → host loopback)
-///    - iOS / Desktop: `http://127.0.0.1:8000/api/v1/`
-///
-/// For physical Android/iOS device testing, pass your laptop's WiFi IP:
-///   `flutter run --dart-define=NUMIIT_API_BASE_URL=http://192.168.x.x:8000/api/v1`
 String getEffectiveBaseUrl() {
-  const envUrl = String.fromEnvironment(
-    'NUMIIT_API_BASE_URL',
-    defaultValue: 'https://numiit-backend-production.up.railway.app/api/v1',
-  );
+  // 1. Check if user configured a custom server URL in App Settings
+  try {
+    final custom = sharedPrefs.getString('custom_backend_url');
+    if (custom != null) {
+      final clean = custom.trim();
+      // Purge any stale phone self-IP (.67) or dead railway cloud address
+      if (clean.contains('10.78.108.67') || clean.contains('railway.app')) {
+        sharedPrefs.remove('custom_backend_url');
+      } else if (clean.isNotEmpty && (clean.startsWith('http://') || clean.startsWith('https://'))) {
+        return clean.endsWith('/') ? clean.substring(0, clean.length - 1) : clean;
+      }
+    }
+  } catch (_) {}
 
-  // If an explicit full URL was passed via --dart-define, use it as-is.
+  // 2. Compile-time --dart-define override
+  const envUrl = String.fromEnvironment('NUMIIT_API_BASE_URL');
   if (envUrl.isNotEmpty &&
       (envUrl.startsWith('http://') || envUrl.startsWith('https://'))) {
-    return envUrl;
+    // If envUrl is the broken .67, ignore it and fall back to the laptop IP
+    if (!envUrl.contains('10.78.108.67')) {
+      return envUrl;
+    }
   }
 
-  // ----- Web: resolve relative to the page origin -----
+  // 3. Web browser environment
   if (kIsWeb) {
     const apiPath = '/api/v1';
     if (kDebugMode) {
@@ -45,12 +48,8 @@ String getEffectiveBaseUrl() {
     return '$origin$apiPath';
   }
 
-  // ----- Native (Android / iOS / Desktop) -----
-  // Android emulator maps 10.0.2.2 → host machine's 127.0.0.1.
-  // Everything else can reach localhost directly.
-  final isAndroid = defaultTargetPlatform == TargetPlatform.android;
-  final host = isAndroid ? '10.0.2.2' : '127.0.0.1';
-  return 'http://$host:$_defaultPort/api/v1';
+  // 4. Mobile / Physical Device default to local laptop Wi-Fi IP
+  return 'http://10.78.108.10:$_defaultPort/api/v1';
 }
 
 class DioClient {
@@ -61,8 +60,8 @@ class DioClient {
         baseUrl: baseUrl.endsWith('/')
             ? baseUrl.substring(0, baseUrl.length - 1)
             : baseUrl,
-        connectTimeout: const Duration(seconds: 30),
-        receiveTimeout: const Duration(seconds: 30),
+        connectTimeout: const Duration(seconds: 90),
+        receiveTimeout: const Duration(seconds: 90),
       ),
     );
 
@@ -99,6 +98,15 @@ class DioClient {
   late final Dio _dio;
 
   Dio get dio => _dio;
+
+  void setBaseUrl(String url) {
+    final clean = url.endsWith('/') ? url.substring(0, url.length - 1) : url;
+    _dio.options.baseUrl = clean;
+  }
 }
+
+final activeBaseUrlProvider = StateProvider<String>((ref) {
+  return getEffectiveBaseUrl();
+});
 
 final dioClientProvider = Provider<DioClient>((ref) => DioClient());

@@ -5,7 +5,11 @@ router = APIRouter()
 
 @router.get("/health")
 def health_check() -> dict:
-    diagnostics = {}
+    import sys
+    diagnostics = {
+        "executable": sys.executable,
+        "prefix": sys.prefix,
+    }
     
     # Try importing cv2
     try:

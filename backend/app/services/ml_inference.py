@@ -64,7 +64,11 @@ COIN_CLASSIFIER_PATH = (
 )
 
 # Method 1 Two-Sided (Paired) Model Directory (stored in coins_classification)
-if (_MODEL_ROOT / "coins_classification" / "joint_siamese_224.pth").exists():
+if (_BACKEND_ROOT / "coins_classification" / "final_summary.json").exists():
+    PAIRED_COIN_DIR = _BACKEND_ROOT / "coins_classification"
+elif (_MODEL_ROOT / "coins_classification" / "final_summary.json").exists():
+    PAIRED_COIN_DIR = _MODEL_ROOT / "coins_classification"
+elif (_MODEL_ROOT / "coins_classification" / "joint_siamese_224.pth").exists():
     PAIRED_COIN_DIR = _MODEL_ROOT / "coins_classification"
 elif (_BACKEND_ROOT.parent / "final").exists():
     PAIRED_COIN_DIR = _BACKEND_ROOT.parent / "final"
@@ -899,7 +903,10 @@ class _ModelHolder:
                 self._paired_classes = [x["king"] for x in summary.get("per_king_stats", [])]
 
                 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-                ckpt_dir = PAIRED_COIN_DIR if (PAIRED_COIN_DIR / "joint_siamese_224.pth").exists() else (PAIRED_COIN_DIR / "checkpoints")
+                if (PAIRED_COIN_DIR / "joint_siamese_224.pth").exists() or (PAIRED_COIN_DIR / "joint_siamese_224.pth.part1").exists() or (PAIRED_COIN_DIR / "legend_model.pth").exists():
+                    ckpt_dir = PAIRED_COIN_DIR
+                else:
+                    ckpt_dir = PAIRED_COIN_DIR / "checkpoints"
                 self._paired_models = load_paired_models(ckpt_dir, len(self._paired_classes), device)
 
                 cache_file = PAIRED_COIN_DIR / "cached_embeddings.pt"

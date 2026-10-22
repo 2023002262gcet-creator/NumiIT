@@ -12,6 +12,15 @@ class ScanResult {
     required this.primaryConfidence,
     this.eraScores = const [],
     this.scanMode = 'coin',
+    this.reverseImagePath,
+    this.father,
+    this.disambiguationApplied,
+    this.disambiguationNote,
+    this.description,
+    this.rules = const [],
+    this.transliteration,
+    this.translation,
+    this.dynastyContext,
     this.notes,
     this.isSaved = false,
     this.isStarred = false,
@@ -27,6 +36,15 @@ class ScanResult {
   final double primaryConfidence;
   final List<EraScore> eraScores;
   final String scanMode;
+  final String? reverseImagePath;
+  final String? father;
+  final bool? disambiguationApplied;
+  final String? disambiguationNote;
+  final String? description;
+  final List<String> rules;
+  final String? transliteration;
+  final String? translation;
+  final String? dynastyContext;
   final String? notes;
   bool isSaved;
   bool isStarred;
@@ -56,6 +74,15 @@ class ScanResult {
     double? primaryConfidence,
     List<EraScore>? eraScores,
     String? scanMode,
+    String? reverseImagePath,
+    String? father,
+    bool? disambiguationApplied,
+    String? disambiguationNote,
+    String? description,
+    List<String>? rules,
+    String? transliteration,
+    String? translation,
+    String? dynastyContext,
     String? notes,
     bool? isSaved,
     bool? isStarred,
@@ -71,6 +98,15 @@ class ScanResult {
       primaryConfidence: primaryConfidence ?? this.primaryConfidence,
       eraScores: eraScores ?? this.eraScores,
       scanMode: scanMode ?? this.scanMode,
+      reverseImagePath: reverseImagePath ?? this.reverseImagePath,
+      father: father ?? this.father,
+      disambiguationApplied: disambiguationApplied ?? this.disambiguationApplied,
+      disambiguationNote: disambiguationNote ?? this.disambiguationNote,
+      description: description ?? this.description,
+      rules: rules ?? this.rules,
+      transliteration: transliteration ?? this.transliteration,
+      translation: translation ?? this.translation,
+      dynastyContext: dynastyContext ?? this.dynastyContext,
       notes: notes ?? this.notes,
       isSaved: isSaved ?? this.isSaved,
       isStarred: isStarred ?? this.isStarred,

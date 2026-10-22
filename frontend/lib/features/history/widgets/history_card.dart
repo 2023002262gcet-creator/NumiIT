@@ -47,7 +47,13 @@ class HistoryCard extends StatelessWidget {
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         color: selected ? AppColors.accent.withValues(alpha: 0.1) : null,
         child: InkWell(
-          onTap: onTap ?? () => context.push('/result', extra: scan),
+          onTap: onTap ?? () {
+            if (scan.scanMode == 'paired' || scan.scanMode == 'paired_classification') {
+              context.push('/paired-result', extra: scan);
+            } else {
+              context.push('/result', extra: scan);
+            }
+          },
           onLongPress: onLongPress,
           child: Padding(
             padding: const EdgeInsets.all(12),
@@ -67,6 +73,21 @@ class HistoryCard extends StatelessWidget {
                       Row(
                         children: [
                           ScriptTag(script: scan.primaryScript, small: true),
+                          if (scan.scanMode == 'paired' || scan.scanMode == 'paired_classification') ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.accent.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: AppColors.accent.withValues(alpha: 0.4), width: 0.8),
+                              ),
+                              child: Text(
+                                '👑 2-Sided',
+                                style: AppTypography.body(9, color: AppColors.accent, weight: FontWeight.w700),
+                              ),
+                            ),
+                          ],
                           if (scan.isStarred) ...[
                             const SizedBox(width: 6),
                             const Icon(Icons.star, size: 14, color: AppColors.accent),

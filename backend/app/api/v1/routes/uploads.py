@@ -73,7 +73,12 @@ def upload_image(
         except Exception as e:
             inference_result = _fallback_mock("paired_classification", error=str(e))
 
-        return inference_result
+        return {
+            "image_path": image_url,
+            "thumbnail_path": image_url,
+            "reverse_image_path": rev_url,
+            **inference_result,
+        }
 
 
     # Single-side ML inference
@@ -136,7 +141,12 @@ def upload_paired_coins(
     except Exception as e:
         inference_result = _fallback_mock("paired_classification", error=str(e))
 
-    return inference_result
+    return {
+        "image_path": obv_url,
+        "thumbnail_path": obv_url,
+        "reverse_image_path": rev_url,
+        **inference_result,
+    }
 
 
 def _fallback_mock(mode: str, error: str | None = None) -> dict:

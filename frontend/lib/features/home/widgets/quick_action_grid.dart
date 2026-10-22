@@ -6,6 +6,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_typography.dart';
 import '../../../core/providers/history_provider.dart';
+import '../../camera/widgets/two_sided_capture_dialog.dart';
 
 class QuickActionGrid extends ConsumerWidget {
   const QuickActionGrid({super.key});
@@ -13,6 +14,17 @@ class QuickActionGrid extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final actions = [
+      _Action(
+        'Two-Sided Scan',
+        'Face + Legend dual-stream AI attribution',
+        Icons.flip,
+        AppColors.accent,
+        AppColors.accent.withValues(alpha: 0.15),
+        () {
+          HapticFeedback.lightImpact();
+          TwoSidedCaptureDialog.show(context);
+        },
+      ),
       _Action(
         AppLocalizations.of(context)?.galleryImport ?? 'Gallery Import',
         AppLocalizations.of(context)?.galleryImportDesc ?? 'Upload image from your phone gallery',
