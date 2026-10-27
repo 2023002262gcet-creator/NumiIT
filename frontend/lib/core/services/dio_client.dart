@@ -1,8 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/settings_provider.dart';
+import 'secure_storage_service.dart';
 
 /// Default port the FastAPI backend runs on.
 const int _defaultPort = 8000;
@@ -51,8 +51,6 @@ String getEffectiveBaseUrl() {
   // 4. Mobile / Physical Device default to local laptop Wi-Fi IP
   return 'http://10.78.108.10:$_defaultPort/api/v1';
 }
-
-import 'secure_storage_service.dart';
 
 class DioClient {
   DioClient({SecureStorageService? secureStorage})
