@@ -16,18 +16,28 @@ import '../../shared/widgets/web_footer.dart';
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
+  String _maskMobile(String mobile) {
+    if (mobile.length < 8) return mobile;
+    final prefix = mobile.length > 5 ? mobile.substring(0, 5) : mobile.substring(0, 3);
+    final suffix = mobile.substring(mobile.length - 3);
+    return '$prefix*****$suffix';
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     final history = ref.watch(historyProvider);
     final auth = ref.watch(authProvider);
-    final isAdmin = auth.isAuthenticated && auth.role == 'admin';
+    final isAdmin = auth.isAuthenticated && auth.isAdmin;
     final isWide = MediaQuery.sizeOf(context).width > 600;
 
     return Scaffold(
       body: ListView(
         children: [
-          _profileCard(context, ref),
+          // 1. User Profile Card with Role Badge
+          _profileCard(context, ref, auth),
+
+          // 2. Language Preferences
           _section(AppLocalizations.of(context)?.language ?? 'Language'),
           ListTile(
             title: Text(AppLocalizations.of(context)?.appLanguage ?? 'App Language'),
@@ -46,12 +56,13 @@ class SettingsScreen extends ConsumerWidget {
               },
             ),
           ),
+
+          // 3. Appearance & Camera Settings
           _section(AppLocalizations.of(context)?.appearance ?? 'Appearance'),
           SwitchListTile(
             title: Text(AppLocalizations.of(context)?.gridOverlay ?? 'Grid overlay (camera)'),
             value: settings.gridOverlay,
-            onChanged: (v) =>
-                ref.read(settingsProvider.notifier).setGridOverlay(v),
+            onChanged: (v) => ref.read(settingsProvider.notifier).setGridOverlay(v),
           ),
           ListTile(
             title: Text(AppLocalizations.of(context)?.theme ?? 'Theme'),
@@ -68,69 +79,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
 
-          if (isAdmin)
-            ListTile(
-              title: Text(AppLocalizations.of(context)?.mlModel ?? 'ML Model'),
-              subtitle: Text(
-                '${ref.watch(mlServiceProvider).modelName} v${ref.watch(mlServiceProvider).modelVersion}',
-              ),
-            ),
-          _section('Backend Server Connection'),
-          ListTile(
-            leading: const Icon(Icons.dns_outlined),
-            title: const Text('Server Address'),
-            subtitle: Text(ref.watch(activeBaseUrlProvider)),
-            trailing: IconButton(
-              tooltip: 'Change Server IP',
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: () => _showServerAddressDialog(context, ref),
-            ),
-          ),
-          ref.watch(backendHealthProvider).when(
-                data: (health) => ListTile(
-                  leading: Icon(
-                    health.status == 'ok' ? Icons.cloud_done : Icons.cloud_off,
-                    color: health.status == 'ok' ? Colors.green : Colors.red,
-                  ),
-                  title: const Text('Server Status'),
-                  subtitle: Text(
-                    health.status == 'ok'
-                        ? 'Online (Connected to laptop)'
-                        : 'Offline (Cannot reach server)',
-                    style: TextStyle(
-                      color: health.status == 'ok' ? Colors.green : Colors.red,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  trailing: IconButton(
-                    tooltip: 'Test Connection',
-                    icon: const Icon(Icons.refresh),
-                    onPressed: () => ref.invalidate(backendHealthProvider),
-                  ),
-                ),
-                loading: () => const ListTile(
-                  leading: SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  title: Text('Server Status'),
-                  subtitle: Text('Checking connection...'),
-                ),
-                error: (error, _) => ListTile(
-                  leading: const Icon(Icons.cloud_off, color: Colors.red),
-                  title: const Text('Server Status'),
-                  subtitle: const Text(
-                    'Offline — Tap pencil icon to verify laptop IP',
-                    style: TextStyle(color: Colors.red),
-                  ),
-                  trailing: IconButton(
-                    tooltip: 'Retry',
-                    icon: const Icon(Icons.refresh),
-                    onPressed: () => ref.invalidate(backendHealthProvider),
-                  ),
-                ),
-              ),
+          // 4. Local Storage
           _section(AppLocalizations.of(context)?.storage ?? 'Storage'),
           ListTile(
             title: Text(AppLocalizations.of(context)?.savedScans ?? 'Saved scans'),
@@ -138,171 +87,206 @@ class SettingsScreen extends ConsumerWidget {
           ),
           ListTile(
             title: Text(AppLocalizations.of(context)?.clearAllHistory ?? 'Clear All History'),
-            textColor: Colors.red,
+            textColor: Colors.redAccent,
             onTap: () => _confirmClear(context, ref),
           ),
+
+          // 5. System Administration (Strictly Admin-Only)
           if (isAdmin) ...[
-            _section(AppLocalizations.of(context)?.export ?? 'Export'),
+            _section('System Administration (Admin Only)'),
             ListTile(
-              leading: const Icon(Icons.table_chart),
-              title: Text(AppLocalizations.of(context)?.exportAsCsv ?? 'Export as CSV'),
-              onTap: () =>
-                  ref.read(shareServiceProvider).exportCsv(history.scans),
+              leading: const Icon(Icons.dns_outlined, color: Colors.amber),
+              title: const Text('Backend Server Address'),
+              subtitle: Text(ref.watch(activeBaseUrlProvider)),
+              trailing: IconButton(
+                tooltip: 'Change Server IP',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => _showServerAddressDialog(context, ref),
+              ),
+            ),
+            ref.watch(backendHealthProvider).when(
+                  data: (health) => ListTile(
+                    leading: Icon(
+                      health.status == 'ok' ? Icons.cloud_done : Icons.cloud_off,
+                      color: health.status == 'ok' ? Colors.green : Colors.red,
+                    ),
+                    title: const Text('Server Health & Connectivity'),
+                    subtitle: Text(
+                      health.status == 'ok'
+                          ? 'Online (Connected to server)'
+                          : 'Offline (Cannot reach server)',
+                      style: TextStyle(
+                        color: health.status == 'ok' ? Colors.green : Colors.red,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'Test Connection',
+                      icon: const Icon(Icons.refresh),
+                      onPressed: () => ref.invalidate(backendHealthProvider),
+                    ),
+                  ),
+                  loading: () => const ListTile(
+                    leading: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    title: Text('Server Status'),
+                    subtitle: Text('Checking connection...'),
+                  ),
+                  error: (error, _) => ListTile(
+                    leading: const Icon(Icons.cloud_off, color: Colors.red),
+                    title: const Text('Server Status'),
+                    subtitle: const Text(
+                      'Offline — Verify backend address and port',
+                      style: TextStyle(color: Colors.red),
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'Retry',
+                      icon: const Icon(Icons.refresh),
+                      onPressed: () => ref.invalidate(backendHealthProvider),
+                    ),
+                  ),
+                ),
+            ListTile(
+              leading: const Icon(Icons.memory_outlined, color: Colors.amber),
+              title: Text(AppLocalizations.of(context)?.mlModel ?? 'ML Models'),
+              subtitle: Text(
+                '${ref.watch(mlServiceProvider).modelName} v${ref.watch(mlServiceProvider).modelVersion}',
+              ),
             ),
             ListTile(
-              leading: const Icon(Icons.data_object),
-              title: Text(AppLocalizations.of(context)?.exportAsJson ?? 'Export as JSON'),
-              onTap: () =>
-                  ref.read(shareServiceProvider).exportJson(history.scans),
+              leading: const Icon(Icons.table_chart_outlined, color: Colors.amber),
+              title: Text(AppLocalizations.of(context)?.exportAsCsv ?? 'Export Scans as CSV'),
+              onTap: () => ref.read(shareServiceProvider).exportCsv(history.scans),
             ),
-          ],
-          if (isAdmin) ...[
-            _section(AppLocalizations.of(context)?.administration ?? 'Administration'),
+            ListTile(
+              leading: const Icon(Icons.data_object_outlined, color: Colors.amber),
+              title: Text(AppLocalizations.of(context)?.exportAsJson ?? 'Export Scans as JSON'),
+              onTap: () => ref.read(shareServiceProvider).exportJson(history.scans),
+            ),
             ListTile(
               leading: const Icon(Icons.admin_panel_settings, color: Colors.amber),
               title: Text(AppLocalizations.of(context)?.adminConsole ?? 'Admin Console'),
-              subtitle: Text(AppLocalizations.of(context)?.accessDashboards ?? 'Access user & system dashboards'),
+              subtitle: Text(AppLocalizations.of(context)?.accessDashboards ?? 'Access user, scan & diagnostics dashboards'),
               trailing: const Icon(Icons.arrow_forward_ios, size: 16),
               onTap: () => context.push('/admin-dashboard'),
             ),
           ],
+
+          // 6. About Section
           _section(AppLocalizations.of(context)?.about ?? 'About'),
           ListTile(
-            title: Text(AppLocalizations.of(context)?.version ?? 'Version'),
+            title: Text(AppLocalizations.of(context)?.version ?? 'Application Version'),
             subtitle: const Text('v1.0.0 · NumiIT'),
           ),
+          const ListTile(
+            title: Text('Numismatics Epigraphical Corpus'),
+            subtitle: Text('v2.4 — Indic & Ancient Coin Taxonomy Database'),
+          ),
           ListTile(
-            title: Text(AppLocalizations.of(context)?.credits ?? 'Credits'),
+            title: Text(AppLocalizations.of(context)?.credits ?? 'Credits & Research'),
             subtitle: Text(
-              AppLocalizations.of(context)?.creditsDesc ?? 'Numismatic AI research — Indian coin inscriptions',
+              AppLocalizations.of(context)?.creditsDesc ??
+                  'Numismatic AI research — Ancient Indian coin inscriptions and epigraphical analysis.',
               style: AppTypography.body(12, color: AppColors.textSecondary),
             ),
           ),
-          if (isWide)
-            const WebFooter()
-          else
-            const SizedBox(height: 72),
+          if (isWide) const WebFooter() else const SizedBox(height: 72),
         ],
       ),
     );
   }
 
-  Widget _profileCard(BuildContext context, WidgetRef ref) {
-    final auth = ref.watch(authProvider);
+  Widget _profileCard(BuildContext context, WidgetRef ref, AuthState auth) {
+    final displayName = auth.displayName ?? 'Researcher';
+    final displayContact = auth.mobileNumber != null && auth.mobileNumber!.isNotEmpty
+        ? _maskMobile(auth.mobileNumber!)
+        : (auth.email ?? '');
 
     return Card(
       margin: const EdgeInsets.all(16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: auth.isAuthenticated
-            ? Row(
-                children: [
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: AppColors.accent,
-                    foregroundColor: AppColors.primaryDark,
-                    child: Text(
-                      auth.displayName?.isNotEmpty == true
-                          ? auth.displayName![0].toUpperCase()
-                          : 'U',
-                      style: const TextStyle(
-                          fontSize: 18, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          auth.displayName ?? AppLocalizations.of(context)?.researcher ?? 'Researcher',
-                          style: AppTypography.body(15, weight: FontWeight.bold),
-                        ),
-                        Text(
-                          auth.email ?? '',
-                          style: AppTypography.body(11, color: AppColors.textSecondary),
-                        ),
-                      ],
-                    ),
-                  ),
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      foregroundColor: Colors.redAccent,
-                    ),
-                    onPressed: () {
-                      ref.read(authProvider.notifier).logout();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Logged out successfully')),
-                      );
-                      context.go('/home');
-                    },
-                    child: Text(AppLocalizations.of(context)?.logOut ?? 'Log Out'),
-                  ),
-                ],
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        padding: const EdgeInsets.all(18),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 26,
+              backgroundColor: auth.isAdmin ? Colors.amber : AppColors.accent,
+              foregroundColor: AppColors.primaryDark,
+              child: Text(
+                displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U',
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      CircleAvatar(
-                        radius: 24,
-                        backgroundColor: AppColors.accent.withValues(alpha: 0.2),
-                        foregroundColor: AppColors.accent,
-                        child: const Icon(Icons.person_outline, size: 24),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              AppLocalizations.of(context)?.guestResearcher ?? 'Guest Researcher',
-                              style: AppTypography.body(15, weight: FontWeight.bold),
-                            ),
-                            Text(
-                              AppLocalizations.of(context)?.logInToSync ?? 'Log in to sync search history',
-                              style: AppTypography.body(11, color: AppColors.textSecondary),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.accent,
-                            foregroundColor: AppColors.primaryDark,
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            elevation: 0,
-                          ),
-                          onPressed: () => context.push('/login', extra: '/settings'),
-                          child: Text(AppLocalizations.of(context)?.signIn ?? 'Sign In', style: AppTypography.body(12, weight: FontWeight.bold)),
+                      Flexible(
+                        child: Text(
+                          displayName,
+                          style: AppTypography.body(16, weight: FontWeight.bold),
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.accent,
-                            side: const BorderSide(color: AppColors.accent),
-                            padding: const EdgeInsets.symmetric(vertical: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: auth.isAdmin
+                              ? Colors.amber.withValues(alpha: 0.2)
+                              : AppColors.accent.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: auth.isAdmin ? Colors.amber : AppColors.accent,
+                            width: 1,
                           ),
-                          onPressed: () => context.push(
-                            '/login',
-                            extra: {'redirect': '/settings', 'tab': 1},
+                        ),
+                        child: Text(
+                          auth.isAdmin ? 'Admin' : 'Researcher',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: auth.isAdmin ? Colors.amber : AppColors.accent,
                           ),
-                          child: Text(AppLocalizations.of(context)?.register ?? 'Register', style: AppTypography.body(12, weight: FontWeight.bold)),
                         ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 3),
+                  Text(
+                    displayContact,
+                    style: AppTypography.body(12, color: AppColors.textSecondary),
+                  ),
                 ],
               ),
+            ),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.redAccent,
+                side: const BorderSide(color: Colors.redAccent),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: () async {
+                await ref.read(authProvider.notifier).logout();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Logged out successfully')),
+                  );
+                  context.go('/login');
+                }
+              },
+              child: const Text('Log Out', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -312,8 +296,7 @@ class SettingsScreen extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
       child: Text(
         title,
-        style: AppTypography.body(12, color: AppColors.textSecondary,
-            weight: FontWeight.w600),
+        style: AppTypography.body(12, color: AppColors.textSecondary, weight: FontWeight.w600),
       ),
     );
   }
@@ -346,13 +329,13 @@ class SettingsScreen extends ConsumerWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Change Backend Server IP'),
+        title: const Text('Configure Backend Server IP'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Enter your laptop\'s local Wi-Fi IP address and port:',
+              'Enter the backend host IP address and port:',
               style: TextStyle(fontSize: 13),
             ),
             const SizedBox(height: 12),
@@ -388,6 +371,7 @@ class SettingsScreen extends ConsumerWidget {
             child: const Text('Cancel'),
           ),
           ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.accent, foregroundColor: AppColors.primaryDark),
             onPressed: () {
               var newUrl = controller.text.trim();
               if (newUrl.isNotEmpty) {

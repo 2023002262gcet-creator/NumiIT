@@ -67,40 +67,43 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
               weight: FontWeight.bold,
             ),
           ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: isConnected ? Colors.green.withValues(alpha: 0.1) : Colors.red.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: isConnected ? Colors.green : Colors.red,
-                width: 1,
+          // Server status pill: strictly Admin-only
+          if (auth.isAdmin) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: isConnected ? Colors.green.withValues(alpha: 0.12) : Colors.red.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: isConnected ? Colors.green : Colors.redAccent,
+                  width: 1,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isConnected ? Colors.green : Colors.redAccent,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    isConnected ? 'Online' : 'Offline',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: isConnected ? Colors.green : Colors.redAccent,
+                    ),
+                  ),
+                ],
               ),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isConnected ? Colors.green : Colors.red,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  isConnected ? 'Online' : 'Offline',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: isConnected ? Colors.green : Colors.red,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          ],
         ],
       ),
       centerTitle: true,
@@ -111,8 +114,8 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
                     icon: CircleAvatar(
                       radius: 15,
                       backgroundColor: auth.isAuthenticated
-                          ? AppColors.accent
-                          : AppColors.accent.withOpacity(0.2),
+                          ? (auth.isAdmin ? Colors.amber : AppColors.accent)
+                          : AppColors.accent.withValues(alpha: 0.2),
                       foregroundColor: auth.isAuthenticated
                           ? AppColors.primaryDark
                           : AppColors.accent,

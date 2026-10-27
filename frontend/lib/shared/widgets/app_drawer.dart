@@ -9,37 +9,97 @@ import '../../core/providers/auth_provider.dart';
 class AppNavigationDrawer extends ConsumerWidget {
   const AppNavigationDrawer({super.key});
 
+  String _maskMobile(String mobile) {
+    if (mobile.length < 8) return mobile;
+    final prefix = mobile.length > 5 ? mobile.substring(0, 5) : mobile.substring(0, 3);
+    final suffix = mobile.substring(mobile.length - 3);
+    return '$prefix*****$suffix';
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final String displayName = auth.isAuthenticated
+        ? (auth.displayName ?? 'Researcher')
+        : 'Guest Mode';
+
+    final String displayContact = auth.isAuthenticated
+        ? (auth.mobileNumber != null && auth.mobileNumber!.isNotEmpty
+            ? _maskMobile(auth.mobileNumber!)
+            : (auth.email ?? ''))
+        : 'guest@numiit.org';
 
     return Drawer(
       backgroundColor: isDark ? AppColors.primaryDark : Colors.white,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Drawer Header
+          // Drawer Header with Profile & Role Badge
           UserAccountsDrawerHeader(
             decoration: BoxDecoration(
-              color: isDark ? AppColors.primaryMid : AppColors.accent.withOpacity(0.12),
+              color: isDark ? AppColors.primaryMid : AppColors.accent.withValues(alpha: 0.12),
             ),
             currentAccountPicture: CircleAvatar(
-              backgroundColor: auth.isAuthenticated ? AppColors.accent : Colors.grey.shade400,
-              foregroundColor: auth.isAuthenticated ? AppColors.primaryDark : Colors.white,
+              backgroundColor: auth.isAuthenticated
+                  ? (auth.isAdmin ? Colors.amber : AppColors.accent)
+                  : Colors.grey.shade400,
+              foregroundColor: AppColors.primaryDark,
               child: Text(
                 auth.isAuthenticated && auth.displayName?.isNotEmpty == true
                     ? auth.displayName![0].toUpperCase()
-                    : 'G',
+                    : 'U',
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 24),
               ),
             ),
-            accountName: Text(
-              auth.isAuthenticated ? (auth.displayName ?? AppLocalizations.of(context)?.researcher ?? 'Researcher') : (AppLocalizations.of(context)?.guestMode ?? 'Guest Mode'),
-              style: AppTypography.display(16, color: isDark ? Colors.white : AppColors.textPrimary),
+            accountName: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    displayName,
+                    style: AppTypography.display(16, color: isDark ? Colors.white : AppColors.textPrimary),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (auth.isAuthenticated)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: auth.isAdmin
+                          ? Colors.amber.withValues(alpha: 0.2)
+                          : AppColors.accent.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: auth.isAdmin ? Colors.amber : AppColors.accent,
+                        width: 1,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          auth.isAdmin ? Icons.security : Icons.school,
+                          size: 11,
+                          color: auth.isAdmin ? Colors.amber : AppColors.accent,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          auth.isAdmin ? 'Admin' : 'Researcher / User',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: auth.isAdmin ? Colors.amber : AppColors.accent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
             ),
             accountEmail: Text(
-              auth.isAuthenticated ? (auth.email ?? '') : 'guest@numiit.org',
+              displayContact,
               style: AppTypography.body(12, color: AppColors.textSecondary),
             ),
           ),
@@ -105,6 +165,18 @@ class AppNavigationDrawer extends ConsumerWidget {
                     context.go('/profile');
                   },
                 ),
+                if (auth.isAdmin) ...[
+                  const Divider(color: Colors.white10),
+                  _drawerTile(
+                    icon: Icons.admin_panel_settings_outlined,
+                    label: 'Admin Console',
+                    iconColor: Colors.amber,
+                    onTap: () {
+                      Navigator.pop(context);
+                      context.go('/admin-dashboard');
+                    },
+                  ),
+                ],
                 const Divider(color: Colors.white10),
                 _drawerTile(
                   icon: Icons.info_outline,
@@ -126,7 +198,7 @@ class AppNavigationDrawer extends ConsumerWidget {
             ),
           ),
 
-          // Auth Button at the bottom
+          // Prominent Auth Action Button at bottom
           Padding(
             padding: const EdgeInsets.all(20),
             child: auth.isAuthenticated
@@ -134,38 +206,43 @@ class AppNavigationDrawer extends ConsumerWidget {
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.redAccent,
                       side: const BorderSide(color: Colors.redAccent),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    onPressed: () {
+                    onPressed: () async {
                       Navigator.pop(context);
-                      ref.read(authProvider.notifier).logout();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Logged out successfully')),
-                      );
-                      context.go('/home');
+                      await ref.read(authProvider.notifier).logout();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Logged out successfully')),
+                        );
+                        context.go('/login');
+                      }
                     },
                     icon: const Icon(Icons.logout, size: 18),
-                    label: Text(AppLocalizations.of(context)?.logOut ?? 'Log Out'),
+                    label: Text(
+                      AppLocalizations.of(context)?.logOut ?? 'Log Out',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
                   )
                 : ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.accent,
                       foregroundColor: AppColors.primaryDark,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
                       elevation: 0,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                     ),
                     onPressed: () {
                       Navigator.pop(context);
-                      context.push('/login', extra: '/home');
+                      context.go('/login');
                     },
                     icon: const Icon(Icons.login, size: 18),
-                    label: Text(AppLocalizations.of(context)?.signInRegister ?? 'Sign In / Register'),
+                    label: const Text('Sign In', style: TextStyle(fontWeight: FontWeight.bold)),
                   ),
           ),
         ],
@@ -177,9 +254,10 @@ class AppNavigationDrawer extends ConsumerWidget {
     required IconData icon,
     required String label,
     required VoidCallback onTap,
+    Color? iconColor,
   }) {
     return ListTile(
-      leading: Icon(icon, color: AppColors.accent, size: 22),
+      leading: Icon(icon, color: iconColor ?? AppColors.accent, size: 22),
       title: Text(
         label,
         style: AppTypography.body(14, weight: FontWeight.w500),
@@ -197,7 +275,8 @@ class AppNavigationDrawer extends ConsumerWidget {
             : Colors.white,
         title: Text(AppLocalizations.of(context)?.aboutNumiIT ?? 'About NumiIT', style: AppTypography.display(18)),
         content: Text(
-          AppLocalizations.of(context)?.aboutDescription ?? 'NumiIT v1.0.0 is an academic research application designed for automated Indic coin inscription detection, transliteration, and translation. Built for historians, researchers, and numismatic hobbyists.',
+          AppLocalizations.of(context)?.aboutDescription ??
+              'NumiIT v1.0.0 is an academic research application designed for automated Indic coin inscription detection, transliteration, and translation. Built for historians, researchers, and numismatic hobbyists.',
           style: AppTypography.body(13),
         ),
         actions: [

@@ -21,15 +21,65 @@ import 'features/statistics/statistics_screen.dart';
 import 'features/auth/auth_screen.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/profile/admin_dashboard_screen.dart';
+import 'core/providers/auth_provider.dart';
 import 'shared/widgets/app_layout_shell.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 final _shellNavigatorKey = GlobalKey<NavigatorState>();
 
+class AuthRouterListenable extends ChangeNotifier {
+  AuthRouterListenable(Ref ref) {
+    ref.listen<AuthState>(authProvider, (previous, next) {
+      if (previous?.isAuthenticated != next.isAuthenticated ||
+          previous?.isLoading != next.isLoading ||
+          previous?.role != next.role) {
+        notifyListeners();
+      }
+    });
+  }
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
+  final refreshListenable = AuthRouterListenable(ref);
+
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
+    refreshListenable: refreshListenable,
     initialLocation: '/',
+    redirect: (context, state) {
+      final auth = ref.read(authProvider);
+      final location = state.matchedLocation;
+      final isLoggingIn = location == '/login';
+      final isSplash = location == '/';
+
+      // 1. While initial session is loading from secure storage, avoid preemptive redirects
+      if (auth.isLoading) {
+        return null;
+      }
+
+      // 2. Unauthenticated Guard:
+      // Strictly prevent unauthenticated access to coin scanning, history, settings, or any protected route
+      if (!auth.isAuthenticated) {
+        if (!isLoggingIn && !isSplash) {
+          return '/login';
+        }
+        return null;
+      }
+
+      // 3. Authenticated Guard:
+      // Prevent authenticated users from lingering on /login screen
+      if (isLoggingIn) {
+        return '/home';
+      }
+
+      // 4. Role Guard:
+      // /admin-dashboard is strictly reserved for Admin accounts
+      if (location == '/admin-dashboard' && !auth.isAdmin) {
+        return '/home';
+      }
+
+      return null;
+    },
     routes: [
       GoRoute(path: '/', builder: (_, __) => const SplashScreen()),
       GoRoute(
@@ -49,7 +99,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ShellRoute(
         navigatorKey: _shellNavigatorKey,
         builder: (context, state, child) {
-          return AppLayoutShell(child: child, uri: state.uri.toString());
+          return AppLayoutShell(uri: state.uri.toString(), child: child);
         },
         routes: [
           GoRoute(path: '/home', builder: (_, __) => const HomeScreen()),
@@ -220,7 +270,7 @@ class NumiITApp extends ConsumerWidget {
       useMaterial3: true,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: AppColors.primaryDark,
-      colorScheme: ColorScheme.dark(
+      colorScheme: const ColorScheme.dark(
         primary: AppColors.accent,
         surface: AppColors.primaryMid,
         onSurface: Colors.white,

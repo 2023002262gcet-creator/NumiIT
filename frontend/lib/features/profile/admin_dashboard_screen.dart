@@ -17,17 +17,23 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
   late TabController _tabController;
   List<dynamic> _users = [];
   List<dynamic> _scans = [];
+  Map<String, dynamic>? _diagnostics;
+
   bool _isLoadingUsers = true;
   bool _isLoadingScans = true;
+  bool _isLoadingDiagnostics = true;
+
   String? _usersError;
   String? _scansError;
+  String? _diagnosticsError;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     _loadUsers();
     _loadScans();
+    _loadDiagnostics();
   }
 
   @override
@@ -74,14 +80,35 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     }
   }
 
+  Future<void> _loadDiagnostics() async {
+    setState(() {
+      _isLoadingDiagnostics = true;
+      _diagnosticsError = null;
+    });
+    try {
+      final diag = await ref.read(apiServiceProvider).getAdminDiagnostics();
+      setState(() {
+        _diagnostics = diag;
+        _isLoadingDiagnostics = false;
+      });
+    } catch (e) {
+      setState(() {
+        _diagnosticsError = 'Failed to load diagnostics: $e';
+        _isLoadingDiagnostics = false;
+      });
+    }
+  }
+
   Future<void> _changeRole(int userId, String newRole) async {
     try {
       await ref.read(apiServiceProvider).updateUserRole(userId, newRole);
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Successfully updated user role to $newRole')),
       );
-      _loadUsers(); // Refresh users list
+      _loadUsers();
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Failed to update role: $e')),
       );
@@ -111,11 +138,13 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     if (confirm == true) {
       try {
         await ref.read(apiServiceProvider).deleteUser(userId);
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('User deleted successfully')),
         );
         _loadUsers();
       } catch (e) {
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Failed to delete user: $e')),
         );
@@ -146,11 +175,13 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     if (confirm == true) {
       try {
         await ref.read(apiServiceProvider).deleteScan(scanId);
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Scan deleted successfully')),
         );
         _loadScans();
       } catch (e) {
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Failed to delete scan: $e')),
         );
@@ -167,13 +198,14 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
         title: const Text('Admin Console'),
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: AppColors.accent,
-          labelColor: AppColors.accent,
+          indicatorColor: Colors.amber,
+          labelColor: Colors.amber,
           unselectedLabelColor: isDark ? Colors.white70 : Colors.black54,
-          labelStyle: AppTypography.body(14, weight: FontWeight.bold),
+          labelStyle: AppTypography.body(13, weight: FontWeight.bold),
           tabs: const [
             Tab(icon: Icon(Icons.people), text: 'Users'),
             Tab(icon: Icon(Icons.history), text: 'Global Scans'),
+            Tab(icon: Icon(Icons.health_and_safety_outlined), text: 'Diagnostics'),
           ],
         ),
       ),
@@ -182,6 +214,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
         children: [
           _buildUsersTab(isDark),
           _buildScansTab(isDark),
+          _buildDiagnosticsTab(isDark),
         ],
       ),
     );
@@ -220,6 +253,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
           final userId = user['id'] as int;
           final userName = user['name'] as String? ?? 'No Name';
           final userEmail = user['email'] as String? ?? '';
+          final userMobile = user['mobile_number'] as String?;
           final userRole = user['role'] as String? ?? 'user';
           final ssoProvider = user['sso_provider'] as String?;
 
@@ -228,22 +262,24 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
               side: BorderSide(
-                color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05),
+                color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
               ),
             ),
-            color: isDark ? AppColors.primaryMid.withOpacity(0.4) : Colors.white,
+            color: isDark ? AppColors.primaryMid.withValues(alpha: 0.4) : Colors.white,
             child: ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               leading: CircleAvatar(
                 backgroundColor: userRole == 'admin'
-                    ? Colors.amber.withOpacity(0.2)
-                    : AppColors.accent.withOpacity(0.2),
+                    ? Colors.amber.withValues(alpha: 0.2)
+                    : AppColors.accent.withValues(alpha: 0.2),
                 foregroundColor: userRole == 'admin' ? Colors.amber : AppColors.accent,
                 child: Text(userName.isNotEmpty ? userName[0].toUpperCase() : 'U'),
               ),
               title: Row(
                 children: [
-                  Text(userName, style: AppTypography.body(15, weight: FontWeight.bold)),
+                  Flexible(
+                    child: Text(userName, style: AppTypography.body(15, weight: FontWeight.bold), overflow: TextOverflow.ellipsis),
+                  ),
                   const SizedBox(width: 8),
                   if (ssoProvider == 'google')
                     const Tooltip(
@@ -256,14 +292,16 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 4),
-                  Text(userEmail, style: AppTypography.body(12, color: AppColors.textSecondary)),
+                  if (userMobile != null && userMobile.isNotEmpty)
+                    Text('Mobile: $userMobile', style: AppTypography.body(12, color: AppColors.textSecondary)),
+                  Text('Email: $userEmail', style: AppTypography.body(12, color: AppColors.textSecondary)),
                   const SizedBox(height: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: userRole == 'admin'
-                          ? Colors.amber.withOpacity(0.1)
-                          : Colors.grey.withOpacity(0.1),
+                          ? Colors.amber.withValues(alpha: 0.15)
+                          : Colors.grey.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -278,7 +316,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Promote/Demote Dropdown
                   DropdownButton<String>(
                     value: userRole,
                     underline: const SizedBox(),
@@ -343,7 +380,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
           final confidence = (scan['primary_confidence'] as num? ?? 0.0) * 100;
           final scannedAtStr = scan['scanned_at'] as String? ?? '';
           final thumbnail = scan['thumbnail_path'] as String? ?? '';
-          
+
           DateTime? scannedAt;
           try {
             scannedAt = DateTime.parse(scannedAtStr);
@@ -354,7 +391,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
               : scannedAtStr;
 
           final settings = ref.read(apiServiceProvider);
-          // Set base url context
           final backendUrl = settings.baseUrl.replaceAll('/api/v1', '');
           final thumbnailUrl = thumbnail.startsWith('http') ? thumbnail : '$backendUrl/$thumbnail';
 
@@ -363,10 +399,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
               side: BorderSide(
-                color: isDark ? Colors.white10 : Colors.black.withOpacity(0.05),
+                color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
               ),
             ),
-            color: isDark ? AppColors.primaryMid.withOpacity(0.4) : Colors.white,
+            color: isDark ? AppColors.primaryMid.withValues(alpha: 0.4) : Colors.white,
             child: ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               leading: ClipRRect(
@@ -415,6 +451,152 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildDiagnosticsTab(bool isDark) {
+    if (_isLoadingDiagnostics) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_diagnosticsError != null) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(_diagnosticsError!, style: const TextStyle(color: Colors.red)),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _loadDiagnostics,
+              child: const Text('Retry'),
+            )
+          ],
+        ),
+      );
+    }
+    if (_diagnostics == null) {
+      return const Center(child: Text('No diagnostic data available.'));
+    }
+
+    final diag = _diagnostics!;
+    final storage = diag['storage'] as Map<String, dynamic>? ?? {};
+    final models = diag['model_service'] as Map<String, dynamic>? ?? {};
+    final initialAdmins = (diag['initial_admins_provisioned'] as List<dynamic>? ?? []).join(', ');
+
+    return RefreshIndicator(
+      onRefresh: _loadDiagnostics,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          // System Health Card
+          Card(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.dns, color: Colors.green),
+                      const SizedBox(width: 8),
+                      Text('System Health: ${diag['status']?.toString().toUpperCase()}',
+                          style: AppTypography.body(15, weight: FontWeight.bold, color: Colors.green)),
+                      const Spacer(),
+                      Text('v${diag['version'] ?? "1.0.0"}', style: AppTypography.body(12, color: AppColors.textSecondary)),
+                    ],
+                  ),
+                  const Divider(height: 24),
+                  _diagRow('Total Registered Users', '${diag['total_users'] ?? 0}'),
+                  _diagRow('Total Scans in Database', '${diag['total_scans'] ?? 0}'),
+                  _diagRow('Initial Admins Provisioned', initialAdmins),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Storage Isolation Card
+          Card(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.folder_shared_outlined, color: AppColors.accent),
+                      const SizedBox(width: 8),
+                      Text('Storage Isolation & Hygiene', style: AppTypography.body(15, weight: FontWeight.bold)),
+                    ],
+                  ),
+                  const Divider(height: 24),
+                  _diagRow('User-Isolated Folders', '${storage['user_isolated_folders_count'] ?? 0} directories'),
+                  _diagRow('Isolated Scans Data Size', '${((storage['user_isolated_size_bytes'] ?? 0) / 1024).round()} KB'),
+                  _diagRow('Legacy Quarantined Files', '${storage['legacy_quarantine_files_count'] ?? 0} files'),
+                  _diagRow('Quarantine Data Size', '${((storage['legacy_quarantine_size_bytes'] ?? 0) / 1024).round()} KB'),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // ML Pipelines Status
+          Card(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.memory, color: Colors.amber),
+                      const SizedBox(width: 8),
+                      Text('Machine Learning Pipelines', style: AppTypography.body(15, weight: FontWeight.bold)),
+                    ],
+                  ),
+                  const Divider(height: 24),
+                  _diagRow('Coin Detector Model', '${models['coin_detector'] ?? "Operational"}'),
+                  _diagRow('Character Recognizer', '${models['character_recognizer'] ?? "Operational"}'),
+                  _diagRow('Coin Classifier Model', '${models['classifier'] ?? "Operational"}'),
+                  _diagRow('Inference Engine State', models['models_loaded'] == true ? 'Loaded in Memory' : 'Ready / On-Demand'),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          Center(
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.accent,
+                foregroundColor: AppColors.primaryDark,
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Refresh Diagnostics', style: TextStyle(fontWeight: FontWeight.bold)),
+              onPressed: _loadDiagnostics,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _diagRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: AppTypography.body(13, color: AppColors.textSecondary)),
+          Flexible(
+            child: Text(value, style: AppTypography.body(13, weight: FontWeight.bold), textAlign: TextAlign.right),
+          ),
+        ],
       ),
     );
   }
