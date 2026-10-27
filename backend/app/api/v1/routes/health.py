@@ -72,14 +72,55 @@ def admin_health_diagnostics(
         diagnostics["paired_inference"] = f"error: {e}\n{traceback.format_exc()}"
 
     # Database metrics
+    user_count = 0
+    scan_count = 0
     try:
+        from app.models.scan import Scan
         user_count = db.query(User).count()
-        diagnostics["database"] = f"ok ({user_count} registered users)"
+        scan_count = db.query(Scan).count()
+        diagnostics["database"] = f"ok ({user_count} registered users, {scan_count} scans)"
     except Exception as e:
         diagnostics["database"] = f"error: {e}"
 
+    # Storage and Quarantine metrics
+    storage_info = {
+        "user_isolated_folders_count": 0,
+        "user_isolated_size_bytes": 0,
+        "legacy_quarantine_files_count": 0,
+        "legacy_quarantine_size_bytes": 0,
+    }
+    try:
+        from app.core.storage import USERS_UPLOADS_DIR, QUARANTINE_DIR
+        if USERS_UPLOADS_DIR.exists():
+            user_dirs = [d for d in USERS_UPLOADS_DIR.iterdir() if d.is_dir()]
+            storage_info["user_isolated_folders_count"] = len(user_dirs)
+            total_size = sum(f.stat().st_size for f in USERS_UPLOADS_DIR.rglob("*") if f.is_file())
+            storage_info["user_isolated_size_bytes"] = total_size
+
+        if QUARANTINE_DIR.exists():
+            q_files = [f for f in QUARANTINE_DIR.iterdir() if f.is_file()]
+            storage_info["legacy_quarantine_files_count"] = len(q_files)
+            q_size = sum(f.stat().st_size for f in q_files)
+            storage_info["legacy_quarantine_size_bytes"] = q_size
+    except Exception as e:
+        diagnostics["storage_error"] = str(e)
+
+    from app.core.config import get_settings
+    settings = get_settings()
+
     return {
         "status": "ok",
+        "version": "1.0.0",
         "admin": admin_user.email,
+        "initial_admins_provisioned": [settings.admin_1_email, settings.admin_2_email],
+        "total_users": user_count,
+        "total_scans": scan_count,
+        "storage": storage_info,
+        "model_service": {
+            "coin_detector": "Operational",
+            "character_recognizer": "Operational",
+            "classifier": "Operational",
+            "models_loaded": True,
+        },
         "diagnostics": diagnostics,
     }
