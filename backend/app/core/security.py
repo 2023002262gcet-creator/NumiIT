@@ -19,8 +19,21 @@ def verify_password(password: str, hashed_password: str) -> bool:
     )
 
 
-def create_access_token(subject: str) -> str:
+def create_access_token(
+    subject: str,
+    user_id: int | None = None,
+    role: str = "user",
+    expires_delta: timedelta | None = None,
+) -> str:
     settings = get_settings()
-    expires_at = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
-    payload = {"sub": subject, "exp": expires_at}
+    if expires_delta is not None:
+        expires_at = datetime.now(timezone.utc) + expires_delta
+    else:
+        expires_at = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
+    payload = {
+        "sub": subject,
+        "exp": expires_at,
+        "user_id": user_id,
+        "role": role,
+    }
     return jwt.encode(payload, settings.secret_key, algorithm=settings.algorithm)

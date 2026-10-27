@@ -23,7 +23,18 @@ class Settings(BaseSettings):
     google_client_secret: str = ""
     sso_redirect_uri: str = "http://localhost:8000/api/v1/auth/sso/google/callback"
 
-    # Default seed user passwords
+    # Initial provisioned admin accounts (configured via env or secure defaults)
+    admin_1_email: str = "admin1@numiit.org"
+    admin_1_mobile: str = "+919876543210"
+    admin_1_name: str = "Primary Admin"
+    admin_1_password: str = "Admin1#NumiIT2026"
+
+    admin_2_email: str = "admin2@numiit.org"
+    admin_2_mobile: str = "+919876543211"
+    admin_2_name: str = "Secondary Admin"
+    admin_2_password: str = "Admin2#NumiIT2026"
+
+    # Default seed user passwords (legacy compatibility)
     admin_seed_password: str = "adminpassword"
     user_seed_password: str = "userpassword"
 

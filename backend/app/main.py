@@ -65,6 +65,13 @@ def patch_users_table_columns() -> None:
                 except Exception as e:
                     print(f"Error patching 'role': {e}")
                     
+            if "mobile_number" not in columns:
+                try:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN mobile_number VARCHAR(20)"))
+                    print("Patched column 'mobile_number' in users table.")
+                except Exception as e:
+                    print(f"Error patching 'mobile_number': {e}")
+
             if "sso_provider" not in columns:
                 try:
                     conn.execute(text("ALTER TABLE users ADD COLUMN sso_provider VARCHAR(50)"))
@@ -80,45 +87,102 @@ def patch_users_table_columns() -> None:
                     print(f"Error patching 'sso_id': {e}")
 
 
-def seed_default_users() -> None:
+def patch_scans_table_columns() -> None:
+    from sqlalchemy import text, inspect
+    from app.db.session import engine
+
+    inspector = inspect(engine)
+    if "scans" in inspector.get_table_names():
+        columns = [c["name"] for c in inspector.get_columns("scans")]
+        with engine.begin() as conn:
+            if "user_id" not in columns:
+                try:
+                    conn.execute(text("ALTER TABLE scans ADD COLUMN user_id INTEGER REFERENCES users(id)"))
+                    print("Patched column 'user_id' in scans table.")
+                except Exception as e:
+                    print(f"Error patching 'user_id' in scans: {e}")
+
+
+def provision_initial_admins_and_users() -> None:
+    """
+    Securely provision the two initial administrator accounts and default standard user.
+    Uses environment configuration and prevents unauthorized public promotion.
+    """
     from sqlalchemy.orm import Session
     from app.db.session import SessionLocal
     from app.models.user import User
     from app.core.security import hash_password
     from app.core.config import get_settings
-    
+
     settings = get_settings()
     db = SessionLocal()
     try:
-        # Seed Admin
-        admin_email = "admin@gmail.com"
-        admin = db.query(User).filter(User.email == admin_email).first()
-        if not admin:
-            admin = User(
-                email=admin_email,
-                name="Admin User",
-                hashed_password=hash_password(settings.admin_seed_password),
-                role="admin"
+        # 1. Provision Primary Admin (Admin 1)
+        admin1 = db.query(User).filter(
+            (User.email == settings.admin_1_email.lower()) | (User.mobile_number == settings.admin_1_mobile)
+        ).first()
+        if not admin1:
+            admin1 = User(
+                email=settings.admin_1_email.lower(),
+                mobile_number=settings.admin_1_mobile,
+                name=settings.admin_1_name,
+                hashed_password=hash_password(settings.admin_1_password),
+                role="admin",
             )
-            db.add(admin)
-            db.commit()
-            print("Seeded admin user.")
-            
-        # Seed Standard User
+            db.add(admin1)
+            print(f"Provisioned Admin 1 ({settings.admin_1_email}).")
+        else:
+            # Ensure Admin 1 has the admin role and mobile number
+            if admin1.role != "admin":
+                admin1.role = "admin"
+            if not admin1.mobile_number:
+                admin1.mobile_number = settings.admin_1_mobile
+
+        # 2. Provision Secondary Admin (Admin 2)
+        admin2 = db.query(User).filter(
+            (User.email == settings.admin_2_email.lower()) | (User.mobile_number == settings.admin_2_mobile)
+        ).first()
+        if not admin2:
+            admin2 = User(
+                email=settings.admin_2_email.lower(),
+                mobile_number=settings.admin_2_mobile,
+                name=settings.admin_2_name,
+                hashed_password=hash_password(settings.admin_2_password),
+                role="admin",
+            )
+            db.add(admin2)
+            print(f"Provisioned Admin 2 ({settings.admin_2_email}).")
+        else:
+            # Ensure Admin 2 has the admin role and mobile number
+            if admin2.role != "admin":
+                admin2.role = "admin"
+            if not admin2.mobile_number:
+                admin2.mobile_number = settings.admin_2_mobile
+
+        # 3. Provision/maintain default demo standard user
         user_email = "user@gmail.com"
         std_user = db.query(User).filter(User.email == user_email).first()
         if not std_user:
             std_user = User(
                 email=user_email,
+                mobile_number="+919123456789",
                 name="Standard User",
                 hashed_password=hash_password(settings.user_seed_password),
-                role="user"
+                role="user",
             )
             db.add(std_user)
-            db.commit()
             print("Seeded standard user.")
+        elif not std_user.mobile_number:
+            std_user.mobile_number = "+919123456789"
+
+        # 4. Also update legacy admin@gmail.com if present
+        legacy_admin = db.query(User).filter(User.email == "admin@gmail.com").first()
+        if legacy_admin and not legacy_admin.mobile_number:
+            legacy_admin.mobile_number = "+919999999999"
+
+        db.commit()
     except Exception as e:
-        print(f"Error during seeding: {e}")
+        print(f"Error during provisioning: {e}")
         db.rollback()
     finally:
         db.close()
@@ -130,10 +194,15 @@ def create_app() -> FastAPI:
 
     # Auto-create tables on startup
     Base.metadata.create_all(bind=engine)
-    
-    # Run user table patches & seeds
+
+    # Initialize isolated storage & quarantine unisolated files
+    from app.core.storage import init_storage
+    init_storage()
+
+    # Run user and scans table patches & provision initial admins
     patch_users_table_columns()
-    seed_default_users()
+    patch_scans_table_columns()
+    provision_initial_admins_and_users()
 
     # Warm up models in background so inference is instant
     import threading

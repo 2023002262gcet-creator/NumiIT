@@ -1,58 +1,37 @@
-import shutil
 import uuid
-from pathlib import Path
+from fastapi import APIRouter, File, Query, UploadFile, HTTPException, Depends, status
 
-from fastapi import APIRouter, File, Query, UploadFile, HTTPException, status
+from app.api.deps import get_current_user_optional
+from app.models.user import User
+from app.core.storage import save_scan_file, save_recognition_output, save_scan_metadata
 
 router = APIRouter()
 
-# Backend uploads directory
-BACKEND_DIR = Path(__file__).resolve().parents[4]
-UPLOADS_DIR = BACKEND_DIR / "uploads"
-
-
-def _save_upload_file(upload_file: UploadFile, prefix: str = "") -> tuple[Path, str]:
-    """Helper to validate extension and save an uploaded file."""
-    file_ext = Path(upload_file.filename).suffix.lower()
-    if file_ext not in [".jpg", ".jpeg", ".png", ".webp"]:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Only image files (jpg, jpeg, png, webp) are allowed. Received: {upload_file.filename}",
-        )
-
-    unique_filename = f"{uuid.uuid4()}{f'_{prefix}' if prefix else ''}{file_ext}"
-    dest_path = UPLOADS_DIR / unique_filename
-
-    try:
-        with dest_path.open("wb") as buffer:
-            shutil.copyfileobj(upload_file.file, buffer)
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to save uploaded image: {str(e)}",
-        )
-
-    return dest_path, unique_filename
-
 
 @router.post("")
-def upload_image(
+async def upload_image(
     file: UploadFile = File(..., description="Primary image (or obverse face if running paired classification)"),
     reverse: UploadFile | None = File(None, description="Optional reverse legend image for two-sided classification"),
     mode: str = Query(default="coin", description="Scan mode: 'coin', 'character', 'classify', or 'paired'"),
+    current_user: User | None = Depends(get_current_user_optional),
 ) -> dict:
     """
     Upload a coin/character image and run ML inference.
-
-    - **mode=coin** (default): runs YOLO coin-era recognition model.
-    - **mode=character**: runs Brahmi character recognition model.
-    - **mode=classify**: runs single-side deep metric learning classification.
-    - **mode=paired** (or providing 'reverse' image): runs Method 1 two-sided classification using both coin faces.
+    Saves image and results into the authenticated user's isolated storage:
+    uploads/users/{user_id}/scans/{scan_id}/
     """
-    UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+    # Use authenticated user ID or fall back to demo user 1
+    user_id = current_user.id if current_user else 1
+    scan_id = str(uuid.uuid4())
 
-    dest_path, unique_filename = _save_upload_file(file)
-    image_url = f"/uploads/{unique_filename}"
+    file_bytes = await file.read()
+    dest_path, image_url = save_scan_file(
+        user_id=user_id,
+        scan_id=scan_id,
+        filename_prefix="obverse",
+        original_filename=file.filename or "image.jpg",
+        file_bytes=file_bytes,
+    )
 
     # Check if paired two-sided mode requested
     if reverse is not None or mode in ("paired", "paired_classification", "final", "method1"):
@@ -62,8 +41,14 @@ def upload_image(
                 detail="Two-sided classification mode requires both 'file' (obverse) and 'reverse' (legend) images.",
             )
 
-        rev_dest_path, rev_filename = _save_upload_file(reverse, prefix="reverse")
-        rev_url = f"/uploads/{rev_filename}"
+        rev_bytes = await reverse.read()
+        rev_dest_path, rev_url = save_scan_file(
+            user_id=user_id,
+            scan_id=scan_id,
+            filename_prefix="reverse",
+            original_filename=reverse.filename or "reverse.jpg",
+            file_bytes=rev_bytes,
+        )
 
         try:
             from app.services.ml_inference import infer_paired_coins
@@ -73,13 +58,20 @@ def upload_image(
         except Exception as e:
             inference_result = _fallback_mock("paired_classification", error=str(e))
 
-        return {
+        result_payload = {
+            "scan_id": scan_id,
+            "user_id": user_id,
             "image_path": image_url,
             "thumbnail_path": image_url,
             "reverse_image_path": rev_url,
             **inference_result,
         }
 
+        # Persist recognition output and metadata into user scan folder
+        save_recognition_output(user_id, scan_id, inference_result)
+        save_scan_metadata(user_id, scan_id, {"mode": mode, "user_id": user_id, "scan_id": scan_id})
+
+        return result_payload
 
     # Single-side ML inference
     try:
@@ -97,41 +89,53 @@ def upload_image(
     except Exception as e:
         inference_result = _fallback_mock(mode, error=str(e))
 
-    return {
+    result_payload = {
+        "scan_id": scan_id,
+        "user_id": user_id,
         "image_path": image_url,
         "thumbnail_path": image_url,
         **inference_result,
     }
 
+    # Persist recognition output and metadata into user scan folder
+    save_recognition_output(user_id, scan_id, inference_result)
+    save_scan_metadata(user_id, scan_id, {"mode": mode, "user_id": user_id, "scan_id": scan_id})
+
+    return result_payload
+
 
 @router.post("/paired")
 @router.post("/classify-paired")
-def upload_paired_coins(
+async def upload_paired_coins(
     obverse: UploadFile = File(..., description="Obverse / Face portrait image of the coin"),
     reverse: UploadFile = File(..., description="Reverse / Legend inscription image of the coin"),
     use_genealogy: bool = Query(default=True, description="Enable domain-informed genealogical disambiguation"),
+    current_user: User | None = Depends(get_current_user_optional),
 ) -> dict:
     """
     Method 1 Two-Sided Western Kshatrapa Coin Attribution Endpoint.
-    
-    Accepts both coin sides:
-    - **obverse**: Royal portrait face.
-    - **reverse**: Brahmi inscription / chaitya hill legend.
-    
-    Processes the coin pair with:
-    1. Multi-scale dual-stage contrast & relief enhancement.
-    2. Concentric ring rotational TTA (16 viewpoints per side).
-    3. Multi-resolution Joint Siamese Fusion (224x224 + 288x288 + single view models).
-    4. Soft k-NN exemplar die matching.
-    5. Domain-informed genealogical disambiguation engine.
+    Saves pair into authenticated user's isolated storage directory.
     """
-    UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+    user_id = current_user.id if current_user else 1
+    scan_id = str(uuid.uuid4())
 
-    obv_dest, obv_filename = _save_upload_file(obverse, prefix="obverse")
-    rev_dest, rev_filename = _save_upload_file(reverse, prefix="reverse")
+    obv_bytes = await obverse.read()
+    rev_bytes = await reverse.read()
 
-    obv_url = f"/uploads/{obv_filename}"
-    rev_url = f"/uploads/{rev_filename}"
+    obv_dest, obv_url = save_scan_file(
+        user_id=user_id,
+        scan_id=scan_id,
+        filename_prefix="obverse",
+        original_filename=obverse.filename or "obverse.jpg",
+        file_bytes=obv_bytes,
+    )
+    rev_dest, rev_url = save_scan_file(
+        user_id=user_id,
+        scan_id=scan_id,
+        filename_prefix="reverse",
+        original_filename=reverse.filename or "reverse.jpg",
+        file_bytes=rev_bytes,
+    )
 
     try:
         from app.services.ml_inference import infer_paired_coins
@@ -141,12 +145,20 @@ def upload_paired_coins(
     except Exception as e:
         inference_result = _fallback_mock("paired_classification", error=str(e))
 
-    return {
+    result_payload = {
+        "scan_id": scan_id,
+        "user_id": user_id,
         "image_path": obv_url,
         "thumbnail_path": obv_url,
         "reverse_image_path": rev_url,
         **inference_result,
     }
+
+    # Persist recognition output and metadata into user scan folder
+    save_recognition_output(user_id, scan_id, inference_result)
+    save_scan_metadata(user_id, scan_id, {"mode": "paired", "user_id": user_id, "scan_id": scan_id})
+
+    return result_payload
 
 
 def _fallback_mock(mode: str, error: str | None = None) -> dict:

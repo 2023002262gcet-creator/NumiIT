@@ -32,7 +32,7 @@ def register(request: RegisterRequest, db: Session = Depends(get_db)) -> Token:
     db.refresh(user)
 
     # Create access token
-    access_token = create_access_token(subject=user.email)
+    access_token = create_access_token(subject=user.email, user_id=user.id, role=user.role)
     return Token(access_token=access_token, token_type="bearer")
 
 
@@ -46,7 +46,7 @@ def login(request: LoginRequest, db: Session = Depends(get_db)) -> Token:
         )
 
     # Create access token
-    access_token = create_access_token(subject=user.email)
+    access_token = create_access_token(subject=user.email, user_id=user.id, role=user.role)
     return Token(access_token=access_token, token_type="bearer")
 
 
@@ -117,7 +117,7 @@ def sso_google(request: SSOLoginRequest, db: Session = Depends(get_db)) -> Token
         )
         
     user = register_or_login_sso_user(db, user_info)
-    access_token = create_access_token(subject=user.email)
+    access_token = create_access_token(subject=user.email, user_id=user.id, role=user.role)
     return Token(access_token=access_token, token_type="bearer")
 
 
@@ -164,7 +164,7 @@ def google_sso_callback(code: str, db: Session = Depends(get_db)):
             user_info = verify_google_id_token(id_token)
             if user_info:
                 user = register_or_login_sso_user(db, user_info)
-                access_token = create_access_token(subject=user.email)
+                access_token = create_access_token(subject=user.email, user_id=user.id, role=user.role)
                 from fastapi.responses import HTMLResponse
                 html_content = f"""
                 <html>

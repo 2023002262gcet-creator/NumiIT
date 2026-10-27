@@ -44,6 +44,7 @@ class ScanUpdate(BaseModel):
 
 class ScanRead(BaseModel):
     id: int
+    user_id: int | None = None
     user_email: str
     image_path: str
     thumbnail_path: str

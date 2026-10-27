@@ -1,0 +1,575 @@
+{
+  "scan_mode": "coin",
+  "era_scores": [
+    {
+      "era": "Unknown / Other Era",
+      "class_name": "unknown",
+      "confidence": 1.0,
+      "is_primary": true,
+      "dynasty": "Unknown Dynasty",
+      "transliteration": "???",
+      "translation": "Unknown meaning",
+      "father": "Unknown",
+      "legend": "Unknown",
+      "rules": []
+    },
+    {
+      "era": "Chastana",
+      "class_name": "chastana",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 78\u2013130 CE)",
+      "transliteration": "R\u0101j\u00f1o K\u1e63atrapasa Chasta\u1e47a",
+      "translation": "Satrap Chastana",
+      "father": "Zamotika",
+      "legend": "rajnoksatrapasazamotikaputrasachastanasa",
+      "rules": [
+        "Identified by father Zamotika (zamotikaputrasa).",
+        "Bilingual legend using Brahmi on reverse and Greek/Kharoshthi elements."
+      ]
+    },
+    {
+      "era": "Damazada I",
+      "class_name": "damazada_i",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 130\u2013140 CE)",
+      "transliteration": "R\u0101j\u00f1o K\u1e63atrapasa D\u0101mazada",
+      "translation": "Satrap Damazada I",
+      "father": "Zamotika",
+      "legend": "rajnoksatrapasazamotikaputrasadamazadasa",
+      "rules": [
+        "Identified by father Zamotika (zamotikaputrasa).",
+        "Holds the title Ksatrapa (rajnoksatrapasa)."
+      ]
+    },
+    {
+      "era": "Jayadaman",
+      "class_name": "jayadaman",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 130\u2013140 CE)",
+      "transliteration": "R\u0101j\u00f1o K\u1e63atrapasa Jayad\u0101man",
+      "translation": "Satrap Jayadaman",
+      "father": "Unknown",
+      "legend": "rajnoksatrapasajayadamanasa",
+      "rules": [
+        "Father listed as Unknown in royal table sequence.",
+        "Ruler holds the title Ksatrapa (Satrap) instead of Mahaksatrapa."
+      ]
+    },
+    {
+      "era": "Rudradaman I",
+      "class_name": "rudradaman_i",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 130\u2013150 CE)",
+      "transliteration": "R\u0101j\u00f1o Mah\u0101k\u1e63atrapasa Rudrad\u0101man",
+      "translation": "Great Satrap Rudradaman I",
+      "father": "Jayadaman",
+      "legend": "rajnoksatrapasajayadamaputrasarajnomahaksatrapasarudradamasa",
+      "rules": [
+        "Identified by father Jayadaman (jayadamaputrasa).",
+        "Ruler's name is Rudradamasa with title Mahaksatrapasa."
+      ]
+    },
+    {
+      "era": "Rudradaman I",
+      "class_name": "rudradaman",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 130\u2013150 CE)",
+      "transliteration": "R\u0101j\u00f1o Mah\u0101k\u1e63atrapasa Rudrad\u0101man",
+      "translation": "Great Satrap Rudradaman I",
+      "father": "Jayadaman",
+      "legend": "rajnoksatrapasajayadamaputrasarajnomahaksatrapasarudradamasa",
+      "rules": [
+        "Identified by father Jayadaman (jayadamaputrasa)."
+      ]
+    },
+    {
+      "era": "Damazada II",
+      "class_name": "damazada_ii",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 178\u2013197 CE)",
+      "transliteration": "R\u0101j\u00f1o Mah\u0101k\u1e63atrapasa D\u0101mazada",
+      "translation": "Great Satrap Damazada II",
+      "father": "Rudradaman",
+      "legend": "rajnomahaksatrapasarudradamaputrasarajnoksatrapasadamazadasa",
+      "rules": [
+        "Identified by father Rudradaman (rudradamaputrasa).",
+        "Coins show both Ksatrapa and Mahaksatrapa titles."
+      ]
+    },
+    {
+      "era": "Damajadasri I (Damazada II)",
+      "class_name": "damajadasri_i",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 178\u2013197 CE)",
+      "transliteration": "R\u0101j\u00f1o Mah\u0101k\u1e63atrapasa D\u0101majada\u015br\u012b",
+      "translation": "Great Satrap Damajadasri I",
+      "father": "Rudradaman",
+      "legend": "rajnomahaksatrapasarudradamaputrasarajnomahaksatrapasadamajadasriyasa",
+      "rules": [
+        "Identified by father Rudradaman (rudradamaputrasa)."
+      ]
+    },
+    {
+      "era": "Rudrasimha I",
+      "class_name": "rudrasimha_i",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 178\u2013197 CE)",
+      "transliteration": "R\u0101j\u00f1o Mah\u0101k\u1e63atrapasa Rudrasi\u1e41ha",
+      "translation": "Great Satrap Rudrasimha I",
+      "father": "Rudradaman",
+      "legend": "rajnomahaksatrapasarudradamaputrasarajnomahaksatrapasarudrasihasa",
+      "rules": [
+        "Identified by father Rudradaman (rudradamaputrasa).",
+        "Name appears as Rudrasihasa with title Mahaksatrapasa."
+      ]
+    },
+    {
+      "era": "Jivadaman",
+      "class_name": "jivadaman",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 178\u2013181, 197\u2013198 CE)",
+      "transliteration": "R\u0101j\u00f1o Mah\u0101k\u1e63atrapasa J\u012bvad\u0101man",
+      "translation": "Great Satrap Jivadaman",
+      "father": "Damazada II",
+      "legend": "rajnomahaksatrapasadamazadasaputrasarajnomahaksatrapasajivadamasa",
+      "rules": [
+        "Identified by father Damazada II (damazadaputrasa).",
+        "Title Mahaksatrapasa with name Jivadamasa."
+      ]
+    },
+    {
+      "era": "Satyadaman",
+      "class_name": "satyadaman",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 198\u2013199 CE)",
+      "transliteration": "R\u0101j\u00f1o K\u1e63atrapasa Satyad\u0101man",
+      "translation": "Satrap Satyadaman",
+      "father": "Damazada II",
+      "legend": "rajnomahaksatrapasadamazadasaputrasarajnoksatrapasasatyadamasa",
+      "rules": [
+        "Identified by father Damazada II (damazadaputrasa).",
+        "Holds the title Ksatrapa with name Satyadamasa."
+      ]
+    },
+    {
+      "era": "Rudrasena I",
+      "class_name": "rudrasena_i",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 200\u2013222 CE)",
+      "transliteration": "R\u0101j\u00f1o Mah\u0101k\u1e63atrapasa Rudrasena",
+      "translation": "Great Satrap Rudrasena I",
+      "father": "Rudrasimha I",
+      "legend": "rajnomahaksatrapasarudrasihaputrasarajnomahaksatrapasarudrasenasa",
+      "rules": [
+        "Identified by the phrase Rudrasihaputrasa (son of Rudrasimha I).",
+        "The king's name appears as Rudrasenasa with title Rajno Mahaksatrapasa."
+      ]
+    },
+    {
+      "era": "Isvaradatta / Isvaradeva",
+      "class_name": "isvaradatta",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 220\u2013222 CE)",
+      "transliteration": "R\u0101j\u00f1o K\u1e63atrapasa \u012a\u015bvaradeva",
+      "translation": "Satrap Isvaradeva / Isvaradatta",
+      "father": "Rudrasimha I",
+      "legend": "rajnomahaksatrapasarudrasihaputrasarajnoksatrapasaisvaradevassa",
+      "rules": [
+        "Table 1 lists father as Rudrasimha I.",
+        "Coin legend features distinctive Isvaradevassa / Isvaradattasa."
+      ]
+    },
+    {
+      "era": "Isvaradeva",
+      "class_name": "isvaradeva",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 220\u2013222 CE)",
+      "transliteration": "R\u0101j\u00f1o K\u1e63atrapasa \u012a\u015bvaradeva",
+      "translation": "Satrap Isvaradeva",
+      "father": "Rudrasimha I",
+      "legend": "rajnomahaksatrapasarudrasihaputrasarajnoksatrapasaisvaradevassa",
+      "rules": [
+        "Table 1 lists father as Rudrasimha I."
+      ]
+    },
+    {
+      "era": "Prithvisena",
+      "class_name": "prithvisena",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 222 CE)",
+      "transliteration": "R\u0101j\u00f1o K\u1e63atrapasa P\u1e5bthv\u012bsena",
+      "translation": "Satrap Prithvisena",
+      "father": "Rudrasena I",
+      "legend": "rajnomahaksatrapasarudrasenaputrasarajnoksatrapasaprithvisenasa",
+      "rules": [
+        "Identified by father Rudrasena I (rudrasenaputrasa).",
+        "Name Prithvisenasa with title Ksatrapasa."
+      ]
+    },
+    {
+      "era": "Damasena",
+      "class_name": "damasena",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 222\u2013236 CE)",
+      "transliteration": "R\u0101j\u00f1o Mah\u0101k\u1e63atrapasa D\u0101masena",
+      "translation": "Great Satrap Damasena",
+      "father": "Rudrasimha I",
+      "legend": "rajnomahaksatrapasarudrasihaputrasarajnomahaksatrapasadamasenasa",
+      "rules": [
+        "Identified by father Rudrasimha I (rudrasihaputrasa).",
+        "Name Damasenasa with title Mahaksatrapasa."
+      ]
+    },
+    {
+      "era": "Samghadaman",
+      "class_name": "samghadaman",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 222\u2013223 CE)",
+      "transliteration": "R\u0101j\u00f1o Mah\u0101k\u1e63atrapasa Sa\u1e41ghad\u0101man",
+      "translation": "Great Satrap Samghadaman",
+      "father": "Rudrasimha I",
+      "legend": "rajnomahaksatrapasarudrasihaputrasarajnomahaksatrapasasamghadamasa",
+      "rules": [
+        "Identified by father Rudrasimha I (rudrasihaputrasa).",
+        "Name Samghadamasa with title Mahaksatrapasa."
+      ]
+    },
+    {
+      "era": "Damajadasri II",
+      "class_name": "damajadasri_ii",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 232\u2013235 CE)",
+      "transliteration": "R\u0101j\u00f1o K\u1e63atrapasa D\u0101majada\u015br\u012b",
+      "translation": "Satrap Damajadasri II",
+      "father": "Rudrasena I",
+      "legend": "rajnomahaksatrapasarudrasenaputrasarajnoksatrapasadamajadasriyasa",
+      "rules": [
+        "Identified by father Rudrasena I (rudrasenaputrasa).",
+        "Title Ksatrapasa with name Damajadasriyasa."
+      ]
+    },
+    {
+      "era": "Viradaman",
+      "class_name": "viradaman",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 234\u2013238 CE)",
+      "transliteration": "R\u0101j\u00f1o K\u1e63atrapasa V\u012brad\u0101man",
+      "translation": "Satrap Viradaman",
+      "father": "Damasena",
+      "legend": "rajnomahaksatrapasadamasenaputrasarajnoksatrapasaviradamasa",
+      "rules": [
+        "Identified by father Damasena (damasenaputrasa).",
+        "Name Viradamasa with title Ksatrapasa."
+      ]
+    },
+    {
+      "era": "Yasodaman I",
+      "class_name": "yasodaman_i",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 238\u2013239 CE)",
+      "transliteration": "R\u0101j\u00f1o Mah\u0101k\u1e63atrapasa Ya\u015bod\u0101man",
+      "translation": "Great Satrap Yasodaman I",
+      "father": "Damasena",
+      "legend": "rajnomahaksatrapasadamasenaputrasarajnomahaksatrapasayasodamasa",
+      "rules": [
+        "Identified by father Damasena (damasenaputrasa).",
+        "Name Yasodamasa with title Mahaksatrapasa."
+      ]
+    },
+    {
+      "era": "Vijayasena",
+      "class_name": "vijayasena",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 238\u2013250 CE)",
+      "transliteration": "R\u0101j\u00f1o Mah\u0101k\u1e63atrapasa Vijayasena",
+      "translation": "Great Satrap Vijayasena",
+      "father": "Damasena",
+      "legend": "rajnomahaksatrapasadamasenaputrasarajnomahaksatrapasavijayasenasa",
+      "rules": [
+        "Identified by father Damasena (damasenaputrasa).",
+        "Name Vijayasenasa with title Mahaksatrapasa."
+      ]
+    },
+    {
+      "era": "Damajadasri III",
+      "class_name": "damajadasri_iii",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 250\u2013255 CE)",
+      "transliteration": "R\u0101j\u00f1o Mah\u0101k\u1e63atrapasa D\u0101majada\u015br\u012b",
+      "translation": "Great Satrap Damajadasri III",
+      "father": "Damasena",
+      "legend": "rajnomahaksatrapasadamasenaputrasarajnomahaksatrapasadamajadasriyasa",
+      "rules": [
+        "Identified by father Damasena (damasenaputrasa).",
+        "Title Mahaksatrapasa."
+      ]
+    },
+    {
+      "era": "Rudrasena II",
+      "class_name": "rudrasena_ii",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 255\u2013278 CE)",
+      "transliteration": "R\u0101j\u00f1o Mah\u0101k\u1e63atrapasa Rudrasena",
+      "translation": "Great Satrap Rudrasena II",
+      "father": "Viradaman",
+      "legend": "rajnoksatrapasaviradamaputrasarajnomahaksatrapasarudrasenasa",
+      "rules": [
+        "Identified by father Viradaman (viradamaputrasa).",
+        "Name Rudrasenasa with title Mahaksatrapasa."
+      ]
+    },
+    {
+      "era": "Visvasimha",
+      "class_name": "visvasimha",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 278\u2013282 CE)",
+      "transliteration": "R\u0101j\u00f1o K\u1e63atrapasa Vi\u015bvasi\u1e41ha",
+      "translation": "Satrap Visvasimha",
+      "father": "Rudrasena II",
+      "legend": "rajnomahaksatrapasarudrasenaputrasarajnoksatrapasavisvasihasa",
+      "rules": [
+        "Identified by father Rudrasena II (rudrasenaputrasa).",
+        "Name Visvasihasa with title Ksatrapasa."
+      ]
+    },
+    {
+      "era": "Bhartrdaman",
+      "class_name": "bhartrdaman",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 278\u2013295 CE)",
+      "transliteration": "R\u0101j\u00f1o Mah\u0101k\u1e63atrapasa Bhart\u1e5bd\u0101man",
+      "translation": "Great Satrap Bhartrdaman",
+      "father": "Rudrasena II",
+      "legend": "rajnomahaksatrapasarudrasenaputrasarajnomahaksatrapasabhartrdamasa",
+      "rules": [
+        "Identified by father Rudrasena II (rudrasenaputrasa).",
+        "Name Bhartrdamasa with titles Ksatrapasa and Mahaksatrapasa."
+      ]
+    },
+    {
+      "era": "Visvasena",
+      "class_name": "visvasena",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 293\u2013304 CE)",
+      "transliteration": "R\u0101j\u00f1o K\u1e63atrapasa Vi\u015bvasena",
+      "translation": "Satrap Visvasena",
+      "father": "Rudrasena II",
+      "legend": "rajnomahaksatrapasarudrasenaputrasarajnoksatrapasavisvasenasa",
+      "rules": [
+        "Identified by father Rudrasena II (rudrasenaputrasa).",
+        "Name Visvasenasa with title Ksatrapasa."
+      ]
+    },
+    {
+      "era": "Rudrasimha II",
+      "class_name": "rudrasimha_ii",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 305\u2013317 CE)",
+      "transliteration": "R\u0101j\u00f1o K\u1e63atrapasa Sv\u0101mi Rudrasi\u1e41ha",
+      "translation": "Satrap Rudrasimha II",
+      "father": "Jivadaman",
+      "legend": "svamijivadamaputrasarajnoksatrapasarudrasihasa",
+      "rules": [
+        "Identified by father Swami Jivadaman (svamijivadamaputrasa).",
+        "Coins introduce the honorific Svami (Lord) prefix."
+      ]
+    },
+    {
+      "era": "Yasodaman II",
+      "class_name": "yasodaman_ii",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 317\u2013332 CE)",
+      "transliteration": "R\u0101j\u00f1o K\u1e63atrapasa Sv\u0101mi Ya\u015bod\u0101man",
+      "translation": "Satrap Yasodaman II",
+      "father": "Rudrasimha II",
+      "legend": "rajnoksatrapasasvamirudrasihaputrasarajnoksatrapasasvamiyasodamasa",
+      "rules": [
+        "Identified by father Rudrasimha II (svamirudrasihaputrasa).",
+        "Name Yasodamasa with title Ksatrapasa."
+      ]
+    },
+    {
+      "era": "Rudrasena III",
+      "class_name": "rudrasena_iii",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 348\u2013380 CE)",
+      "transliteration": "R\u0101j\u00f1o Mah\u0101k\u1e63atrapasa Sv\u0101mi Rudrasena",
+      "translation": "Lord Great Satrap Rudrasena III",
+      "father": "Swami Rudradaman",
+      "legend": "rajnomahaksatrapasasvamirudradamaputrasarajnomahaksatrapasasvamirudrasenasa",
+      "rules": [
+        "Identified by father Swami Rudradaman (svamirudradamaputrasa).",
+        "Uses the prestigious title Svami (Lord) on both ruler and father."
+      ]
+    },
+    {
+      "era": "Swami Simhasena",
+      "class_name": "simhasena",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 382 CE)",
+      "transliteration": "R\u0101j\u00f1o Mah\u0101k\u1e63atrapasa Sv\u0101mi Si\u1e41hasena",
+      "translation": "Lord Great Satrap Simhasena",
+      "father": "Swami Rudrasena",
+      "legend": "rajnomahaksatrapasasvamirudrasenaputrasarajnomahaksatrapasasvamisihasenasa",
+      "rules": [
+        "Identified by father Swami Rudrasena (svamirudrasenaputrasa).",
+        "Title Svami Mahaksatrapa."
+      ]
+    },
+    {
+      "era": "Rudrasena IV",
+      "class_name": "rudrasena_iv",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 382\u2013388 CE)",
+      "transliteration": "R\u0101j\u00f1o Mah\u0101k\u1e63atrapasa Sv\u0101mi Rudrasena",
+      "translation": "Lord Great Satrap Rudrasena IV",
+      "father": "Swami Simhasena",
+      "legend": "rajnomahaksatrapasasvamisihasenaputrasarajnomahaksatrapasasvamirudrasenasa",
+      "rules": [
+        "Identified by father Swami Simhasena (svamisihasenaputrasa).",
+        "Late dynasty coinage showing slightly stylized Brahmi script characters."
+      ]
+    },
+    {
+      "era": "Rudrasimha III",
+      "class_name": "rudrasimha_iii",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 388\u2013395 CE)",
+      "transliteration": "R\u0101j\u00f1o Mah\u0101k\u1e63atrapasa Sv\u0101mi Rudrasi\u1e41ha",
+      "translation": "Lord Great Satrap Rudrasimha III",
+      "father": "Swami Satyasimha",
+      "legend": "rajnomahaksatrapasasvamisatyasihaputrasarajnomahaksatrapasasvamirudrasihasa",
+      "rules": [
+        "Identified by father Swami Satyasimha (svamisatyasihaputrasa).",
+        "Final Kshatrapa coinage before absorption into the Gupta empire."
+      ]
+    },
+    {
+      "era": "Swami Horumurnata",
+      "class_name": "horumurnata",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas / Regional (c. 4th century CE)",
+      "transliteration": "R\u0101j\u00f1o K\u1e63atrapasa Sv\u0101mi Horum\u016br\u1e47ata",
+      "translation": "Lord Satrap Horumurnata",
+      "father": "Unknown",
+      "legend": "svamihorumurnatasa",
+      "rules": [
+        "Father Unknown.",
+        "Distinctive non-Sanskritic name Horumurnata with Svami title."
+      ]
+    },
+    {
+      "era": "Nahapana",
+      "class_name": "nahapana",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 105\u2013125 CE)",
+      "transliteration": "K\u1e63ahar\u0101ta Nahap\u0101na",
+      "translation": "Kshaharata Nahapana",
+      "father": "Bhumaka",
+      "legend": "rajnoksaharatasanahapanasa",
+      "rules": [
+        "Uses the distinct dynasty title Ksaharatasa (Kshaharata).",
+        "Obverse features Greek legend; reverse features bilingual Brahmi and Kharoshthi script."
+      ]
+    },
+    {
+      "era": "Visvavarman",
+      "class_name": "visvavarman",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 238\u2013250 CE)",
+      "transliteration": "Mah\u0101k\u1e63atrapa Vi\u015bvavarman",
+      "translation": "Great Satrap Visvavarman",
+      "father": "Visvasena",
+      "legend": "rajnomahaksatrapasavisvasenaputrasarajnomahaksatrapasavisvavarmasa",
+      "rules": [
+        "Identified by father Visvasena (visvasenaputrasa)."
+      ]
+    },
+    {
+      "era": "Abhyadaman",
+      "class_name": "abhyadaman",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (c. 295\u2013300 CE)",
+      "transliteration": "Mah\u0101k\u1e63atrapa Abhyad\u0101man",
+      "translation": "Great Satrap Abhyadaman",
+      "father": "Unknown",
+      "legend": "rajnomahaksatrapasaabhyadamasa",
+      "rules": [
+        "Shorter legend sequence matching abhyadamasa directly."
+      ]
+    },
+    {
+      "era": "Brahmi Kshatrap",
+      "class_name": "brahmi_kshatrap",
+      "confidence": 0.0,
+      "is_primary": false,
+      "dynasty": "Western Kshatrapas (generic)",
+      "transliteration": "Mah\u0101k\u1e63atrapa",
+      "translation": "Great Satrap",
+      "father": "Various",
+      "legend": "rajnomahaksatrapasa...",
+      "rules": [
+        "A generic Western Kshatrapa designation when titles are detected but names are missing."
+      ]
+    }
+  ],
+  "primary_era": "Unknown / Other Era",
+  "primary_confidence": 1.0,
+  "dynasty_context": "Unknown Dynasty",
+  "script": "Unknown",
+  "transliteration": "???",
+  "translation": "Unknown meaning",
+  "regions": [
+    {
+      "regionIndex": 0,
+      "boundingBox": {
+        "left": 0.05,
+        "top": 0.05,
+        "width": 0.9,
+        "height": 0.9
+      },
+      "scriptName": "Unknown",
+      "originalText": "",
+      "transliteration": "\u2014",
+      "translation": "No Brahmi characters detected",
+      "dynastyContext": "Unknown / Other Era \u2013 Unknown Dynasty | The inscription did not match any known templates with high enough confidence.",
+      "confidence": 0.0,
+      "glyphCount": 0
+    }
+  ]
+}

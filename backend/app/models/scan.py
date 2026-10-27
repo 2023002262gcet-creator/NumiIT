@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import String, DateTime, Float, Boolean, Text
+from sqlalchemy import String, DateTime, Float, Boolean, Text, Integer, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -9,6 +9,7 @@ class Scan(Base):
     __tablename__ = "scans"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    user_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=True)
     user_email: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
     image_path: Mapped[str] = mapped_column(String(512), nullable=False)
     thumbnail_path: Mapped[str] = mapped_column(String(512), nullable=False)

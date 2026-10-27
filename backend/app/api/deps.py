@@ -14,11 +14,15 @@ reusable_oauth2 = OAuth2PasswordBearer(
 )
 
 
+from fastapi import Query
+
 def get_current_user(
     token: str | None = Depends(reusable_oauth2),
+    token_query: str | None = Query(None, alias="token"),
     db: Session = Depends(get_db),
 ) -> User:
-    if not token:
+    effective_token = token or token_query
+    if not effective_token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Not authenticated",
@@ -27,10 +31,11 @@ def get_current_user(
     settings = get_settings()
     try:
         payload = jwt.decode(
-            token, settings.secret_key, algorithms=[settings.algorithm]
+            effective_token, settings.secret_key, algorithms=[settings.algorithm]
         )
+        user_id = payload.get("user_id")
         email: str | None = payload.get("sub")
-        if email is None:
+        if user_id is None and email is None:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Could not validate credentials",
@@ -41,7 +46,16 @@ def get_current_user(
             detail="Could not validate credentials",
         )
 
-    user = db.query(User).filter(User.email == email.lower()).first()
+    user = None
+    if user_id is not None:
+        try:
+            user = db.query(User).filter(User.id == int(user_id)).first()
+        except (ValueError, TypeError):
+            pass
+
+    if user is None and email:
+        user = db.query(User).filter(User.email == email.lower()).first()
+
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -52,23 +66,36 @@ def get_current_user(
 
 def get_current_user_optional(
     token: str | None = Depends(reusable_oauth2),
+    token_query: str | None = Query(None, alias="token"),
     db: Session = Depends(get_db),
 ) -> User | None:
-    if not token:
+    effective_token = token or token_query
+    if not effective_token:
         return None
 
     settings = get_settings()
     try:
         payload = jwt.decode(
-            token, settings.secret_key, algorithms=[settings.algorithm]
+            effective_token, settings.secret_key, algorithms=[settings.algorithm]
         )
+        user_id = payload.get("user_id")
         email: str | None = payload.get("sub")
-        if email is None:
+        if user_id is None and email is None:
             return None
     except JWTError:
         return None
 
-    return db.query(User).filter(User.email == email.lower()).first()
+    user = None
+    if user_id is not None:
+        try:
+            user = db.query(User).filter(User.id == int(user_id)).first()
+        except (ValueError, TypeError):
+            pass
+
+    if user is None and email:
+        user = db.query(User).filter(User.email == email.lower()).first()
+
+    return user
 
 
 def get_current_admin_user(

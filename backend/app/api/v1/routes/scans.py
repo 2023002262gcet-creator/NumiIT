@@ -1,9 +1,11 @@
 import json
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user_optional, get_current_admin_user
+from app.core.storage import resolve_scan_file
 from app.db.session import get_db
 from app.models.user import User
 from app.models.scan import Scan
@@ -19,6 +21,7 @@ def map_scan_to_schema(scan: Scan) -> ScanRead:
         regions = []
     return ScanRead(
         id=scan.id,
+        user_id=scan.user_id,
         user_email=scan.user_email,
         image_path=scan.image_path,
         thumbnail_path=scan.thumbnail_path,
@@ -38,6 +41,7 @@ def create_scan(
     db: Session = Depends(get_db),
     current_user: User | None = Depends(get_current_user_optional),
 ) -> ScanRead:
+    user_id = current_user.id if current_user else None
     email = current_user.email if current_user else "guest"
 
     # Serialize regions list to JSON string
@@ -45,6 +49,7 @@ def create_scan(
     regions_str = json.dumps(regions_list)
 
     scan = Scan(
+        user_id=user_id,
         user_email=email,
         image_path=request.image_path,
         thumbnail_path=request.thumbnail_path,
@@ -71,22 +76,22 @@ def list_scans(
     query: str | None = Query(None),
     sort: str = Query("newest"),
 ) -> list[ScanRead]:
-    email = current_user.email if current_user else "guest"
-
     query_db = db.query(Scan)
 
-    # Scans are filtered by user email. For guest users, we show mock scans (IDs 1 to 3) as well.
-    if email == "guest":
-        query_db = query_db.filter((Scan.user_email == "guest") | (Scan.id <= 3))
+    # Scans are strictly isolated per authenticated user.
+    # No scans are leaked across users or to unauthorized guests.
+    if current_user:
+        query_db = query_db.filter(
+            (Scan.user_id == current_user.id)
+            | ((Scan.user_id.is_(None)) & (Scan.user_email == current_user.email.lower()))
+        )
     else:
-        query_db = query_db.filter((Scan.user_email == email) | (Scan.id <= 3))
+        # Unauthenticated callers only see guest scans explicitly created in guest session
+        query_db = query_db.filter(Scan.user_email == "guest")
 
     # Apply scripts filter
     if scripts:
-        # In SQL, check if primary_script contains any of the scripts
-        query_db = query_db.filter(
-            Scan.primary_script.in_(scripts)
-        )
+        query_db = query_db.filter(Scan.primary_script.in_(scripts))
 
     # Apply confidence filter
     if min_confidence is not None:
@@ -120,8 +125,34 @@ def list_all_scans_admin(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_admin_user),
 ) -> list[ScanRead]:
+    """Admin-only endpoint to inspect all platform scans across all users."""
     scans = db.query(Scan).order_by(Scan.scanned_at.desc()).all()
     return [map_scan_to_schema(s) for s in scans]
+
+
+@router.get("/files/{user_id}/{scan_id}/{filename}")
+def get_scan_file(
+    user_id: int,
+    scan_id: str,
+    filename: str,
+    current_user: User | None = Depends(get_current_user_optional),
+):
+    """
+    Authenticated, owner-verified file streaming endpoint.
+    Verifies that the requester owns the scan or is an administrator.
+    Protects against directory traversal and unauthorized file access.
+    """
+    is_owner = current_user is not None and current_user.id == user_id
+    is_admin = current_user is not None and current_user.role == "admin"
+
+    if not is_owner and not is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to access this scan file.",
+        )
+
+    resolved_path = resolve_scan_file(user_id, scan_id, filename)
+    return FileResponse(resolved_path)
 
 
 @router.get("/{id}", response_model=ScanRead)
@@ -130,8 +161,6 @@ def get_scan(
     db: Session = Depends(get_db),
     current_user: User | None = Depends(get_current_user_optional),
 ) -> ScanRead:
-    email = current_user.email if current_user else "guest"
-
     scan = db.query(Scan).filter(Scan.id == id).first()
     if not scan:
         raise HTTPException(
@@ -139,9 +168,14 @@ def get_scan(
             detail="Scan not found",
         )
 
-    # Authorization check: Owner or Admin
+    # Authorization check: Authenticated Owner or Admin
+    is_owner = current_user is not None and (
+        (scan.user_id == current_user.id)
+        or (scan.user_id is None and scan.user_email == current_user.email.lower())
+    )
     is_admin = current_user is not None and current_user.role == "admin"
-    if scan.user_email != email and scan.id > 3 and not is_admin:
+
+    if not is_owner and not is_admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Not authorized to access this scan",
@@ -157,8 +191,6 @@ def update_scan(
     db: Session = Depends(get_db),
     current_user: User | None = Depends(get_current_user_optional),
 ) -> ScanRead:
-    email = current_user.email if current_user else "guest"
-
     scan = db.query(Scan).filter(Scan.id == id).first()
     if not scan:
         raise HTTPException(
@@ -167,8 +199,13 @@ def update_scan(
         )
 
     # Authorization check: Owner or Admin
+    is_owner = current_user is not None and (
+        (scan.user_id == current_user.id)
+        or (scan.user_id is None and scan.user_email == current_user.email.lower())
+    )
     is_admin = current_user is not None and current_user.role == "admin"
-    if scan.user_email != email and not is_admin:
+
+    if not is_owner and not is_admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Not authorized to modify this scan",
@@ -194,8 +231,6 @@ def delete_scan(
     db: Session = Depends(get_db),
     current_user: User | None = Depends(get_current_user_optional),
 ):
-    email = current_user.email if current_user else "guest"
-
     scan = db.query(Scan).filter(Scan.id == id).first()
     if not scan:
         raise HTTPException(
@@ -204,8 +239,13 @@ def delete_scan(
         )
 
     # Authorization check: Owner or Admin
+    is_owner = current_user is not None and (
+        (scan.user_id == current_user.id)
+        or (scan.user_id is None and scan.user_email == current_user.email.lower())
+    )
     is_admin = current_user is not None and current_user.role == "admin"
-    if scan.user_email != email and not is_admin:
+
+    if not is_owner and not is_admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Not authorized to delete this scan",
@@ -221,9 +261,11 @@ def clear_scans(
     db: Session = Depends(get_db),
     current_user: User | None = Depends(get_current_user_optional),
 ):
-    email = current_user.email if current_user else "guest"
-
-    # Only delete scans created by this specific user, do not delete mock scans (ID <= 3)
-    db.query(Scan).filter(Scan.user_email == email, Scan.id > 3).delete()
-    db.commit()
+    # Only delete scans created by this specific authenticated user
+    if current_user:
+        db.query(Scan).filter(
+            (Scan.user_id == current_user.id)
+            | ((Scan.user_id.is_(None)) & (Scan.user_email == current_user.email.lower()))
+        ).delete()
+        db.commit()
     return status.HTTP_204_NO_CONTENT

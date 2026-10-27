@@ -39,6 +39,20 @@ def update_user_role(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found"
         )
+
+    if user.id == admin_user.id and role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot remove your own administrator privileges."
+        )
+
+    admin_count = db.query(User).filter(User.role == "admin").count()
+    if user.role == "admin" and role != "admin" and admin_count <= 2:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A minimum of two administrator accounts must be preserved."
+        )
+
     user.role = role
     db.commit()
     db.refresh(user)
@@ -62,6 +76,15 @@ def delete_user(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot delete yourself"
         )
+
+    if user.role == "admin":
+        admin_count = db.query(User).filter(User.role == "admin").count()
+        if admin_count <= 2:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cannot delete an administrator when only two admin accounts exist."
+            )
+
     db.delete(user)
     db.commit()
     return status.HTTP_204_NO_CONTENT
