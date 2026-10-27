@@ -1,159 +1,295 @@
-import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../services/api_service.dart';
+import '../services/secure_storage_service.dart';
 
 class AuthState {
   final bool isAuthenticated;
+  final int? internalUserId;
+  final String? mobileNumber;
   final String? email;
   final String? displayName;
   final String? photoUrl;
-  final String? otpCode; // Saved OTP code in state for verification
+  final String? verificationToken;
   final String role;
   final String? ssoProvider;
+  final bool isLoading;
+  final String? error;
 
   const AuthState({
     this.isAuthenticated = false,
+    this.internalUserId,
+    this.mobileNumber,
     this.email,
     this.displayName,
     this.photoUrl,
-    this.otpCode,
+    this.verificationToken,
     this.role = 'user',
     this.ssoProvider,
+    this.isLoading = false,
+    this.error,
   });
+
+  bool get isAdmin => role == 'admin';
 
   AuthState copyWith({
     bool? isAuthenticated,
+    int? internalUserId,
+    String? mobileNumber,
     String? email,
     String? displayName,
     String? photoUrl,
-    String? otpCode,
+    String? verificationToken,
     String? role,
     String? ssoProvider,
+    bool? isLoading,
+    String? error,
   }) {
     return AuthState(
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
+      internalUserId: internalUserId ?? this.internalUserId,
+      mobileNumber: mobileNumber ?? this.mobileNumber,
       email: email ?? this.email,
       displayName: displayName ?? this.displayName,
       photoUrl: photoUrl ?? this.photoUrl,
-      otpCode: otpCode ?? this.otpCode,
+      verificationToken: verificationToken ?? this.verificationToken,
       role: role ?? this.role,
       ssoProvider: ssoProvider ?? this.ssoProvider,
+      isLoading: isLoading ?? this.isLoading,
+      error: error,
     );
   }
 }
 
 class AuthNotifier extends StateNotifier<AuthState> {
-  AuthNotifier(this._ref) : super(const AuthState()) {
+  AuthNotifier(this._ref) : super(const AuthState(isLoading: true)) {
     _loadAuth();
   }
 
   final Ref _ref;
 
-  static const _keyIsAuth = 'auth_is_authenticated';
-  static const _keyEmail = 'auth_email';
-  static const _keyName = 'auth_name';
-  static const _keyRole = 'auth_role';
-  static const _keySso = 'auth_sso_provider';
+  SecureStorageService get _secureStorage => _ref.read(secureStorageProvider);
+  ApiService get _api => _ref.read(apiServiceProvider);
 
   Future<void> _loadAuth() async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('auth_token');
-    final isAuth = prefs.getBool(_keyIsAuth) ?? false;
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      final token = await _secureStorage.getAuthToken();
 
-    if (isAuth && token != null && token.isNotEmpty) {
-      try {
-        final userProfile = await _ref.read(apiServiceProvider).getCurrentUser();
-        final email = userProfile['email'] as String? ?? prefs.getString(_keyEmail) ?? '';
-        final name = userProfile['name'] as String? ?? prefs.getString(_keyName) ?? '';
-        final role = userProfile['role'] as String? ?? prefs.getString(_keyRole) ?? 'user';
-        final sso = userProfile['sso_provider'] as String? ?? prefs.getString(_keySso);
+      if (token != null && token.isNotEmpty) {
+        try {
+          final userProfile = await _api.getCurrentUser();
+          final id = userProfile['id'] as int?;
+          final email = userProfile['email'] as String? ?? '';
+          final mobile = userProfile['mobile_number'] as String?;
+          final name = userProfile['name'] as String? ?? (email.isNotEmpty ? email.split('@').first : 'User');
+          final role = userProfile['role'] as String? ?? 'user';
+          final sso = userProfile['sso_provider'] as String?;
 
-        await prefs.setString(_keyRole, role);
-        if (sso != null) {
-          await prefs.setString(_keySso, sso);
-        } else {
-          await prefs.remove(_keySso);
-        }
-
-        state = AuthState(
-          isAuthenticated: true,
-          email: email,
-          displayName: name,
-          photoUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=$name',
-          role: role,
-          ssoProvider: sso,
-        );
-      } catch (e) {
-        if (kDebugMode) {
-          print('Load auth profile error: $e');
-        }
-        
-        final errorString = e.toString().toLowerCase();
-        if (errorString.contains('401') || errorString.contains('403') || errorString.contains('unauthorized')) {
-          await logout();
-        } else {
-          final email = prefs.getString(_keyEmail) ?? '';
-          final name = prefs.getString(_keyName) ?? '';
-          final role = prefs.getString(_keyRole) ?? 'user';
-          final sso = prefs.getString(_keySso);
+          if (id != null) {
+            await _secureStorage.saveSession(
+              token: token,
+              userId: id,
+              role: role,
+              email: email,
+              mobile: mobile,
+            );
+          }
 
           state = AuthState(
             isAuthenticated: true,
+            internalUserId: id,
+            mobileNumber: mobile,
             email: email,
             displayName: name,
             photoUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=$name',
             role: role,
             ssoProvider: sso,
+            isLoading: false,
           );
+          return;
+        } catch (e) {
+          if (kDebugMode) {
+            print('Load auth profile error: $e');
+          }
+          final errorString = e.toString().toLowerCase();
+          if (errorString.contains('401') || errorString.contains('403') || errorString.contains('unauthorized')) {
+            await logout();
+            return;
+          }
         }
       }
-    } else {
-      state = const AuthState();
+    } catch (e) {
+      if (kDebugMode) {
+        print('SecureStorage read failure: $e');
+      }
+    }
+
+    state = const AuthState(isLoading: false);
+  }
+
+  // -- Phase 2 & 4 Mobile Number OTP Operations -----------------------------
+
+  Future<Map<String, dynamic>?> sendOtp(String mobileNumber) async {
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      final result = await _api.sendOtp(mobileNumber);
+      state = state.copyWith(isLoading: false);
+      return result;
+    } catch (e) {
+      final errorMsg = _extractErrorMessage(e);
+      state = state.copyWith(isLoading: false, error: errorMsg);
+      return null;
     }
   }
+
+  Future<bool> verifyOtp(String mobileNumber, String otp) async {
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      final token = await _api.verifyOtp(mobileNumber, otp);
+      state = state.copyWith(
+        isLoading: false,
+        verificationToken: token,
+      );
+      return true;
+    } catch (e) {
+      final errorMsg = _extractErrorMessage(e);
+      state = state.copyWith(isLoading: false, error: errorMsg);
+      return false;
+    }
+  }
+
+  Future<bool> registerWithMobile({
+    required String name,
+    required String password,
+    String? email,
+  }) async {
+    final verifToken = state.verificationToken;
+    if (verifToken == null) {
+      state = state.copyWith(error: 'Mobile verification session expired. Please verify again.');
+      return false;
+    }
+
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      final token = await _api.registerWithMobile(
+        verificationToken: verifToken,
+        name: name,
+        password: password,
+        email: email,
+      );
+
+      final userProfile = await _api.getCurrentUser();
+      final id = userProfile['id'] as int? ?? 0;
+      final role = userProfile['role'] as String? ?? 'user';
+      final cleanEmail = userProfile['email'] as String? ?? '';
+      final mobile = userProfile['mobile_number'] as String?;
+
+      await _secureStorage.saveSession(
+        token: token,
+        userId: id,
+        role: role,
+        email: cleanEmail,
+        mobile: mobile,
+      );
+
+      state = AuthState(
+        isAuthenticated: true,
+        internalUserId: id,
+        mobileNumber: mobile,
+        email: cleanEmail,
+        displayName: name,
+        photoUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=$name',
+        role: role,
+        isLoading: false,
+      );
+      return true;
+    } catch (e) {
+      final errorMsg = _extractErrorMessage(e);
+      state = state.copyWith(isLoading: false, error: errorMsg);
+      return false;
+    }
+  }
+
+  Future<bool> loginWithMobile(String mobileNumber, String password) async {
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      final token = await _api.loginWithMobile(mobileNumber, password);
+
+      final userProfile = await _api.getCurrentUser();
+      final id = userProfile['id'] as int? ?? 0;
+      final role = userProfile['role'] as String? ?? 'user';
+      final cleanEmail = userProfile['email'] as String? ?? '';
+      final mobile = userProfile['mobile_number'] as String? ?? mobileNumber;
+      final name = userProfile['name'] as String? ?? 'Researcher';
+
+      await _secureStorage.saveSession(
+        token: token,
+        userId: id,
+        role: role,
+        email: cleanEmail,
+        mobile: mobile,
+      );
+
+      state = AuthState(
+        isAuthenticated: true,
+        internalUserId: id,
+        mobileNumber: mobile,
+        email: cleanEmail,
+        displayName: name,
+        photoUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=$name',
+        role: role,
+        isLoading: false,
+      );
+      return true;
+    } catch (e) {
+      final errorMsg = _extractErrorMessage(e);
+      state = state.copyWith(isLoading: false, error: errorMsg);
+      return false;
+    }
+  }
+
+  // -- Standard Email & SSO Operations --------------------------------------
 
   Future<bool> login(String email, String password) async {
     final cleanEmail = email.trim().toLowerCase();
     if (cleanEmail.isEmpty || password.length < 6) return false;
 
+    state = state.copyWith(isLoading: true, error: null);
     try {
-      final token = await _ref.read(apiServiceProvider).login(cleanEmail, password);
+      final token = await _api.login(cleanEmail, password);
 
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('auth_token', token);
-      await prefs.setBool(_keyIsAuth, true);
-
-      // Fetch user details
-      final userProfile = await _ref.read(apiServiceProvider).getCurrentUser();
+      final userProfile = await _api.getCurrentUser();
+      final id = userProfile['id'] as int? ?? 0;
       final name = userProfile['name'] as String? ?? cleanEmail.split('@').first;
       final role = userProfile['role'] as String? ?? 'user';
+      final mobile = userProfile['mobile_number'] as String?;
       final sso = userProfile['sso_provider'] as String?;
 
-      await prefs.setString(_keyEmail, cleanEmail);
-      await prefs.setString(_keyName, name);
-      await prefs.setString(_keyRole, role);
-      if (sso != null) {
-        await prefs.setString(_keySso, sso);
-      } else {
-        await prefs.remove(_keySso);
-      }
+      await _secureStorage.saveSession(
+        token: token,
+        userId: id,
+        role: role,
+        email: cleanEmail,
+        mobile: mobile,
+      );
 
       state = AuthState(
         isAuthenticated: true,
+        internalUserId: id,
+        mobileNumber: mobile,
         email: cleanEmail,
         displayName: name,
         photoUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=$name',
         role: role,
         ssoProvider: sso,
+        isLoading: false,
       );
       return true;
     } catch (e) {
-      if (kDebugMode) {
-        print('Login error: $e');
-      }
+      final errorMsg = _extractErrorMessage(e);
+      state = state.copyWith(isLoading: false, error: errorMsg);
       return false;
     }
   }
@@ -163,47 +299,39 @@ class AuthNotifier extends StateNotifier<AuthState> {
     final cleanName = name.trim();
     if (cleanEmail.isEmpty || password.length < 6 || cleanName.isEmpty) return false;
 
+    state = state.copyWith(isLoading: true, error: null);
     try {
-      final token = await _ref.read(apiServiceProvider).register(cleanName, cleanEmail, password);
+      final token = await _api.register(cleanName, cleanEmail, password);
 
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('auth_token', token);
-      await prefs.setBool(_keyIsAuth, true);
-      await prefs.setString(_keyEmail, cleanEmail);
-      await prefs.setString(_keyName, cleanName);
-      await prefs.setString(_keyRole, 'user');
+      final userProfile = await _api.getCurrentUser();
+      final id = userProfile['id'] as int? ?? 0;
+      final role = userProfile['role'] as String? ?? 'user';
+      final mobile = userProfile['mobile_number'] as String?;
+
+      await _secureStorage.saveSession(
+        token: token,
+        userId: id,
+        role: role,
+        email: cleanEmail,
+        mobile: mobile,
+      );
 
       state = AuthState(
         isAuthenticated: true,
+        internalUserId: id,
+        mobileNumber: mobile,
         email: cleanEmail,
         displayName: cleanName,
         photoUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=$cleanName',
-        role: 'user',
+        role: role,
+        isLoading: false,
       );
       return true;
     } catch (e) {
-      if (kDebugMode) {
-        print('Register error: $e');
-      }
+      final errorMsg = _extractErrorMessage(e);
+      state = state.copyWith(isLoading: false, error: errorMsg);
       return false;
     }
-  }
-
-  Future<String> generateAndSendOtp(String email) async {
-    final random = Random();
-    final otp = (100000 + random.nextInt(900000)).toString();
-
-    state = state.copyWith(otpCode: otp);
-    return otp;
-  }
-
-  bool verifyOtp(String enteredOtp) {
-    return state.otpCode != null && state.otpCode == enteredOtp.trim();
-  }
-
-  Future<bool> resetPassword(String email, String newPassword) async {
-    state = state.copyWith(otpCode: null);
-    return true;
   }
 
   Future<bool> loginWithGoogle() async {
@@ -219,58 +347,62 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final idToken = googleAuth.idToken;
       if (idToken == null) return false;
 
-      // Send the real idToken to the backend
-      final token = await _ref.read(apiServiceProvider).loginWithGoogleSSO(idToken);
+      state = state.copyWith(isLoading: true, error: null);
+      final token = await _api.loginWithGoogleSSO(idToken);
 
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('auth_token', token);
-      await prefs.setBool(_keyIsAuth, true);
-
-      // Fetch user details
-      final userProfile = await _ref.read(apiServiceProvider).getCurrentUser();
+      final userProfile = await _api.getCurrentUser();
+      final id = userProfile['id'] as int? ?? 0;
       final cleanGmail = userProfile['email'] as String? ?? googleUser.email;
       final name = userProfile['name'] as String? ?? cleanGmail.split('@').first;
       final role = userProfile['role'] as String? ?? 'user';
+      final mobile = userProfile['mobile_number'] as String?;
       final sso = userProfile['sso_provider'] as String?;
 
-      await prefs.setString(_keyEmail, cleanGmail);
-      await prefs.setString(_keyName, name);
-      await prefs.setString(_keyRole, role);
-      if (sso != null) {
-        await prefs.setString(_keySso, sso);
-      } else {
-        await prefs.remove(_keySso);
-      }
+      await _secureStorage.saveSession(
+        token: token,
+        userId: id,
+        role: role,
+        email: cleanGmail,
+        mobile: mobile,
+      );
 
       state = AuthState(
         isAuthenticated: true,
+        internalUserId: id,
+        mobileNumber: mobile,
         email: cleanGmail,
         displayName: name,
         photoUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=$name',
         role: role,
         ssoProvider: sso,
+        isLoading: false,
       );
       return true;
     } catch (e) {
-      if (kDebugMode) {
-        print('Google SSO error: $e');
-      }
+      final errorMsg = _extractErrorMessage(e);
+      state = state.copyWith(isLoading: false, error: errorMsg);
       return false;
     }
   }
 
   Future<void> logout() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('auth_token');
-    await prefs.remove(_keyIsAuth);
-    await prefs.remove(_keyEmail);
-    await prefs.remove(_keyName);
-    await prefs.remove(_keyRole);
-    await prefs.remove(_keySso);
-
+    await _api.logout();
+    await _secureStorage.clearSession();
     state = const AuthState();
+  }
+
+  String _extractErrorMessage(dynamic e) {
+    if (e.toString().contains('401')) {
+      return 'Incorrect credentials. Please verify and try again.';
+    }
+    if (e.toString().contains('400')) {
+      return 'Request failed. Please verify input details.';
+    }
+    if (e.toString().contains('429')) {
+      return 'Too many attempts. Please wait before retrying.';
+    }
+    return 'Network or server communication failure. Please check connection.';
   }
 }
 
 final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) => AuthNotifier(ref));
-

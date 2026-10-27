@@ -49,6 +49,68 @@ class ApiService {
     }
   }
 
+  Future<Map<String, dynamic>> sendOtp(String mobileNumber) async {
+    final response = await _client.dio.post(
+      '/auth/otp/send',
+      data: {'mobile_number': mobileNumber},
+    );
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<String> verifyOtp(String mobileNumber, String otp) async {
+    final response = await _client.dio.post(
+      '/auth/otp/verify',
+      data: {
+        'mobile_number': mobileNumber,
+        'otp': otp,
+      },
+    );
+    final data = response.data as Map<String, dynamic>;
+    return data['verification_token'] as String;
+  }
+
+  Future<String> registerWithMobile({
+    required String verificationToken,
+    required String name,
+    required String password,
+    String? email,
+  }) async {
+    final response = await _client.dio.post(
+      '/auth/register-mobile',
+      data: {
+        'verification_token': verificationToken,
+        'name': name,
+        'password': password,
+        if (email != null && email.isNotEmpty) 'email': email,
+      },
+    );
+    final data = response.data as Map<String, dynamic>;
+    return data['access_token'] as String;
+  }
+
+  Future<String> loginWithMobile(String mobileNumber, String password) async {
+    final response = await _client.dio.post(
+      '/auth/login-mobile',
+      data: {
+        'mobile_number': mobileNumber,
+        'password': password,
+      },
+    );
+    final data = response.data as Map<String, dynamic>;
+    return data['access_token'] as String;
+  }
+
+  Future<void> logout() async {
+    try {
+      await _client.dio.post('/auth/logout');
+    } catch (_) {}
+  }
+
+  Future<Map<String, dynamic>> getAdminDiagnostics() async {
+    final response = await _client.dio.get('/admin/diagnostics');
+    return response.data as Map<String, dynamic>;
+  }
+
   Future<String> login(String email, String password) async {
     final response = await _client.dio.post(
       '/auth/login',

@@ -52,8 +52,11 @@ String getEffectiveBaseUrl() {
   return 'http://10.78.108.10:$_defaultPort/api/v1';
 }
 
+import 'secure_storage_service.dart';
+
 class DioClient {
-  DioClient() {
+  DioClient({SecureStorageService? secureStorage})
+      : _secureStorage = secureStorage ?? SecureStorageService() {
     final baseUrl = getEffectiveBaseUrl();
     _dio = Dio(
       BaseOptions(
@@ -68,9 +71,8 @@ class DioClient {
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
-          // Attach JWT token from SharedPreferences if available.
-          final prefs = await SharedPreferences.getInstance();
-          final token = prefs.getString('auth_token');
+          // Attach JWT token from SecureStorageService if available.
+          final token = await _secureStorage.getAuthToken();
           if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
           }
@@ -95,6 +97,7 @@ class DioClient {
     );
   }
 
+  final SecureStorageService _secureStorage;
   late final Dio _dio;
 
   Dio get dio => _dio;
@@ -109,4 +112,7 @@ final activeBaseUrlProvider = StateProvider<String>((ref) {
   return getEffectiveBaseUrl();
 });
 
-final dioClientProvider = Provider<DioClient>((ref) => DioClient());
+final dioClientProvider = Provider<DioClient>((ref) {
+  final secureStorage = ref.watch(secureStorageProvider);
+  return DioClient(secureStorage: secureStorage);
+});
