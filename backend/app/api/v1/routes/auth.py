@@ -5,9 +5,125 @@ from app.core.config import get_settings
 from app.core.security import hash_password, verify_password, create_access_token
 from app.db.session import get_db
 from app.models.user import User
-from app.schemas.auth import RegisterRequest, LoginRequest, Token
+from app.api.deps import reusable_oauth2
+from app.core.otp import otp_service
+from app.schemas.auth import (
+    RegisterRequest,
+    LoginRequest,
+    Token,
+    SendOTPRequest,
+    SendOTPResponse,
+    VerifyOTPRequest,
+    VerifyOTPResponse,
+    MobileRegisterRequest,
+    MobileLoginRequest,
+    LogoutResponse,
+)
 
 router = APIRouter()
+
+
+@router.post("/otp/send", response_model=SendOTPResponse)
+def send_otp(request: SendOTPRequest) -> SendOTPResponse:
+    """
+    Generate and dispatch a demo OTP for mobile number verification.
+    Applies cooldown rate-limiting and logging.
+    """
+    clean_mobile, ttl_seconds, dev_otp = otp_service.send_otp(request.mobile_number)
+    return SendOTPResponse(
+        message=f"Demo OTP generated for {clean_mobile}. (Valid for 5 minutes)",
+        expires_in_seconds=ttl_seconds,
+        demo_mode=True,
+        dev_otp=dev_otp,
+    )
+
+
+@router.post("/otp/verify", response_model=VerifyOTPResponse)
+def verify_otp(request: VerifyOTPRequest) -> VerifyOTPResponse:
+    """
+    Verify mobile OTP. Issues a signed verification token upon success.
+    Enforces 3-attempt limit and replay protection.
+    """
+    token = otp_service.verify_otp(request.mobile_number, request.otp)
+    return VerifyOTPResponse(
+        verified=True,
+        verification_token=token,
+        message="Mobile number successfully verified.",
+    )
+
+
+@router.post("/register-mobile", response_model=Token, status_code=status.HTTP_201_CREATED)
+def register_mobile(request: MobileRegisterRequest, db: Session = Depends(get_db)) -> Token:
+    """
+    Register a new user account with verified mobile number and password.
+    Always assigns role 'user'.
+    """
+    # Validate verification token
+    mobile = otp_service.validate_verification_token(request.verification_token)
+
+    # Check if mobile already registered
+    existing_mobile = db.query(User).filter(User.mobile_number == mobile).first()
+    if existing_mobile:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="An account with this mobile number already exists.",
+        )
+
+    # Determine email address
+    if request.email:
+        email = request.email.lower()
+        if db.query(User).filter(User.email == email).first():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="An account with this email address already exists.",
+            )
+    else:
+        clean_num = mobile.replace("+", "")
+        email = f"user_{clean_num}@numiit.org"
+
+    # Create user with strict 'user' role
+    hashed_pwd = hash_password(request.password)
+    user = User(
+        name=request.name.strip(),
+        email=email,
+        mobile_number=mobile,
+        hashed_password=hashed_pwd,
+        role="user",
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    access_token = create_access_token(subject=user.email, user_id=user.id, role=user.role)
+    return Token(access_token=access_token, token_type="bearer")
+
+
+@router.post("/login-mobile", response_model=Token)
+def login_mobile(request: MobileLoginRequest, db: Session = Depends(get_db)) -> Token:
+    """
+    Authenticate a returning user using mobile number and password.
+    """
+    clean_mobile = otp_service.normalize_mobile(request.mobile_number)
+    user = db.query(User).filter(User.mobile_number == clean_mobile).first()
+
+    if not user or not verify_password(request.password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect mobile number or password.",
+        )
+
+    access_token = create_access_token(subject=user.email, user_id=user.id, role=user.role)
+    return Token(access_token=access_token, token_type="bearer")
+
+
+@router.post("/logout", response_model=LogoutResponse)
+def logout(token: str | None = Depends(reusable_oauth2)) -> LogoutResponse:
+    """
+    Invalidate the current session token on the server.
+    """
+    if token:
+        otp_service.revoke_token(token)
+    return LogoutResponse(message="Successfully signed out.")
 
 
 @router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
