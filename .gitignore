@@ -55,3 +55,7 @@ frontend/**/node_modules/
 backend/uploads/users/
 backend/uploads/temp/
 backend/uploads/legacy_quarantine/
+
+# Test suites
+backend/tests/
+
