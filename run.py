@@ -209,12 +209,22 @@ def cmd_build_web():
     print("  Start the backend and open http://127.0.0.1:8000")
 
 
+def cmd_clean():
+    """Run flutter clean and flutter pub get inside frontend/ directory."""
+    flutter = find_flutter()
+    print("-> Cleaning frontend build cache...")
+    subprocess.run([flutter, "clean"], cwd=str(FRONTEND_ROOT))
+    print("-> Fetching dependencies...")
+    subprocess.run([flutter, "pub", "get"], cwd=str(FRONTEND_ROOT))
+    print("\n[OK] Flutter clean and pub get complete!")
+
+
 # -- Entry point -------------------------------------------------------
 
 def main():
     if len(sys.argv) < 2:
         print(__doc__)
-        print("\nAvailable commands: setup, backend, frontend, build-web")
+        print("\nAvailable commands: setup, backend, frontend, build-web, clean")
         sys.exit(0)
 
     command = sys.argv[1].lower()
@@ -227,9 +237,11 @@ def main():
         cmd_frontend(sys.argv[2:])
     elif command in ("build-web", "buildweb", "build_web"):
         cmd_build_web()
+    elif command == "clean":
+        cmd_clean()
     else:
         print(f"Unknown command: {command}")
-        print("Available commands: setup, backend, frontend, build-web")
+        print("Available commands: setup, backend, frontend, build-web, clean")
         sys.exit(1)
 
 
