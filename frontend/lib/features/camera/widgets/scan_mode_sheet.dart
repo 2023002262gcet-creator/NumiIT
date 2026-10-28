@@ -73,7 +73,7 @@ class ScanModeSheet extends StatelessWidget {
           _ModeCard(
             icon: '🪙',
             title: 'Recognize Coin',
-            subtitle: 'Identify the coin\'s era, dynasty & ruling king\nwith negative confidence for all known eras.',
+            subtitle: 'Trained only on Rudrasena-era coins. Other eras may be returned as Unknown.',
             badge: 'AI POWERED',
             badgeColor: const Color(0xFFD4AF37),
             onTap: () => Navigator.pop(context, ScanMode.coin),

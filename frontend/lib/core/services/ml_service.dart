@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:universal_io/io.dart';
@@ -33,41 +32,6 @@ abstract class MLService {
   String get modelVersion;
 }
 
-class MLServiceStub implements MLService {
-  @override
-  String get modelName => 'NumiIT-Stub';
-
-  @override
-  String get modelVersion => '1.0.0-stub';
-
-  @override
-  String? get lastUploadedImagePath => null;
-
-  @override
-  String? get lastUploadedThumbnailPath => null;
-
-  @override
-  Future<MLAnalysisResult> analyzeImage(String imagePath, {ScanMode mode = ScanMode.coin}) async {
-    await Future<void>.delayed(const Duration(milliseconds: 2500));
-    return _getMockResult(mode);
-  }
-}
-
-MLAnalysisResult _getMockResult(ScanMode mode) {
-  return MLAnalysisResult(
-    scanMode: mode == ScanMode.character ? 'character' : 'coin',
-    eraScores: [
-      const EraScore(
-        era: 'Unknown / Not Available',
-        className: 'unknown',
-        confidence: 0.0,
-        isPrimary: true,
-      ),
-    ],
-    regions: [],
-  );
-}
-
 class DioMLService implements MLService {
   DioMLService(this._ref);
 
@@ -100,6 +64,21 @@ class DioMLService implements MLService {
     return '$origin$cleanPath';
   }
 
+  MLAnalysisResult _unknownResult(ScanMode mode) {
+    return MLAnalysisResult(
+      scanMode: mode == ScanMode.character ? 'character' : 'coin',
+      eraScores: const [
+        EraScore(
+          era: 'Unknown',
+          className: 'unknown',
+          confidence: 0.0,
+          isPrimary: true,
+        ),
+      ],
+      regions: const [],
+    );
+  }
+
   @override
   Future<MLAnalysisResult> analyzeImage(
     String imagePath, {
@@ -130,18 +109,7 @@ class DioMLService implements MLService {
       }
 
       if (fileBytes == null) {
-        return MLAnalysisResult(
-          scanMode: mode == ScanMode.character ? 'character' : 'coin',
-          eraScores: [
-            const EraScore(
-              era: 'Unknown / Other Era',
-              className: 'unknown',
-              confidence: 0.0,
-              isPrimary: true,
-            ),
-          ],
-          regions: [],
-        );
+        return _unknownResult(mode);
       }
 
       final apiService = _ref.read(apiServiceProvider);
@@ -185,18 +153,7 @@ class DioMLService implements MLService {
       if (kDebugMode) {
         print('ML Service upload analysis error: $e');
       }
-      return MLAnalysisResult(
-        scanMode: mode == ScanMode.character ? 'character' : 'coin',
-        eraScores: [
-          const EraScore(
-            era: 'Unknown / Other Era',
-            className: 'unknown',
-            confidence: 0.0,
-            isPrimary: true,
-          ),
-        ],
-        regions: [],
-      );
+      return _unknownResult(mode);
     }
   }
 }

@@ -329,27 +329,27 @@ class SettingsScreen extends ConsumerWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Configure Backend Server IP'),
+        title: const Text('Configure Backend Server URL'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Enter the backend host IP address and port:',
+              'Enter the backend URL reachable from this device:',
               style: TextStyle(fontSize: 13),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: controller,
               decoration: InputDecoration(
-                hintText: 'http://10.78.108.10:8000/api/v1',
+                hintText: 'https://your-backend.example/api/v1',
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                 prefixIcon: const Icon(Icons.lan_outlined),
               ),
             ),
             const SizedBox(height: 8),
             const Text(
-              'Example: http://10.78.108.10:8000/api/v1',
+              'Include the scheme, host, port if needed, and /api/v1 path.',
               style: TextStyle(fontSize: 11, color: Colors.grey),
             ),
           ],

@@ -95,7 +95,7 @@ class ScanNotifier extends Notifier<ScanProcessingState> {
         inferenceSeconds: stopwatch.elapsedMilliseconds / 1000,
       );
 
-      if (primary == null) return null;
+      if (primary == null && eraScores.isEmpty) return null;
 
       final remoteImagePath = ml.lastUploadedImagePath ?? imagePath;
       final remoteThumbPath = ml.lastUploadedThumbnailPath ?? thumb;
@@ -107,7 +107,7 @@ class ScanNotifier extends Notifier<ScanProcessingState> {
         regions: regions,
         eraScores: eraScores,
         scanMode: mode.name,
-        primaryScript: primary.scriptName,
+        primaryScript: primary?.scriptName ?? 'Unknown',
         primaryConfidence: result.primaryConfidence,
       );
       

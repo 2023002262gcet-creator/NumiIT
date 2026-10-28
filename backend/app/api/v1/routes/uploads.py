@@ -54,9 +54,9 @@ async def upload_image(
             from app.services.ml_inference import infer_paired_coins
             inference_result = infer_paired_coins(str(dest_path), str(rev_dest_path))
         except ImportError:
-            inference_result = _fallback_mock("paired_classification")
+            inference_result = _unknown_result("paired_classification")
         except Exception as e:
-            inference_result = _fallback_mock("paired_classification", error=str(e))
+            inference_result = _unknown_result("paired_classification", error=str(e))
 
         result_payload = {
             "scan_id": scan_id,
@@ -85,9 +85,9 @@ async def upload_image(
             inference_result = infer_coin(str(dest_path))
 
     except ImportError:
-        inference_result = _fallback_mock(mode)
+        inference_result = _unknown_result(mode)
     except Exception as e:
-        inference_result = _fallback_mock(mode, error=str(e))
+        inference_result = _unknown_result(mode, error=str(e))
 
     result_payload = {
         "scan_id": scan_id,
@@ -141,9 +141,9 @@ async def upload_paired_coins(
         from app.services.ml_inference import infer_paired_coins
         inference_result = infer_paired_coins(str(obv_dest), str(rev_dest), use_genealogy=use_genealogy)
     except ImportError:
-        inference_result = _fallback_mock("paired_classification")
+        inference_result = _unknown_result("paired_classification")
     except Exception as e:
-        inference_result = _fallback_mock("paired_classification", error=str(e))
+        inference_result = _unknown_result("paired_classification", error=str(e))
 
     result_payload = {
         "scan_id": scan_id,
@@ -161,29 +161,18 @@ async def upload_paired_coins(
     return result_payload
 
 
-def _fallback_mock(mode: str, error: str | None = None) -> dict:
+def _unknown_result(mode: str, error: str | None = None) -> dict:
     """
-    Returns a structured mock result when dependencies are not yet installed or
-    inference fails, so the frontend still gets the correct schema shape.
+    Returns an explicit unknown result when model dependencies are unavailable
+    or inference fails.
     """
-    note = f" (Error: {error})" if error else " (Dependencies not installed)"
+    reason = error or "Model dependencies are not installed"
     if mode == "character":
         return {
             "scan_mode": "character",
             "characters": [],
-            "regions": [
-                {
-                    "regionIndex": 0,
-                    "boundingBox": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8},
-                    "scriptName": "Brahmi",
-                    "originalText": "𑀫𑀳𑀸",
-                    "transliteration": "mahā",
-                    "translation": "Great [demo character]",
-                    "dynastyContext": f"Brahmi Script – Character Recognition{note}",
-                    "confidence": 0.0,
-                    "glyphCount": 1,
-                }
-            ],
+            "regions": [],
+            "error": reason,
         }
     elif mode in ("paired_classification", "paired"):
         return {
@@ -192,42 +181,41 @@ def _fallback_mock(mode: str, error: str | None = None) -> dict:
             "confidence": 0.0,
             "top_predictions": [],
             "disambiguation_applied": False,
-            "disambiguation_note": f"Fallback mode active{note}",
-            "dynasty_context": "Western Kshatrapas",
-            "script": "Brahmi",
+            "disambiguation_note": "Inference unavailable",
+            "dynasty_context": "Unknown",
+            "script": "Unknown",
             "transliteration": "—",
-            "translation": f"Inference unavailable{note}",
+            "translation": "Inference unavailable",
             "father": "Unknown",
+            "error": reason,
+        }
+    elif mode in ("classify", "classification"):
+        return {
+            "scan_mode": "classification",
+            "predicted_king": "Unknown",
+            "confidence": 0.0,
+            "top_predictions": [],
+            "dynasty_context": "Unknown",
+            "script": "Unknown",
+            "transliteration": "—",
+            "translation": "Inference unavailable",
+            "father": "Unknown",
+            "error": reason,
         }
 
     else:
         return {
             "scan_mode": "coin",
             "era_scores": [
-                {"era": "Rudrasena II", "class_name": "rudrasena_ii",
+                {"era": "Unknown", "class_name": "unknown",
                  "confidence": 0.0, "is_primary": True},
-                {"era": "Brahmi Kshatrap", "class_name": "brahmi_kshatrap",
-                 "confidence": 0.0, "is_primary": False},
-                {"era": "Unknown / Other Era", "class_name": "unknown",
-                 "confidence": 0.0, "is_primary": False},
             ],
             "primary_era": "Unknown",
             "primary_confidence": 0.0,
             "dynasty_context": "Unidentified",
-            "script": "Brahmi",
+            "script": "Unknown",
             "transliteration": "—",
-            "translation": f"ML model not available{note}",
-            "regions": [
-                {
-                    "regionIndex": 0,
-                    "boundingBox": {"left": 0.05, "top": 0.05, "width": 0.9, "height": 0.9},
-                    "scriptName": "Brahmi",
-                    "originalText": "",
-                    "transliteration": "—",
-                    "translation": f"ML model not available{note}",
-                    "dynastyContext": f"Install dependencies to enable real coin recognition",
-                    "confidence": 0.0,
-                    "glyphCount": 0,
-                }
-            ],
+            "translation": "Coin identification unavailable",
+            "regions": [],
+            "error": reason,
         }

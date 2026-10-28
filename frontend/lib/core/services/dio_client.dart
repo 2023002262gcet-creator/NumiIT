@@ -8,28 +8,22 @@ import 'secure_storage_service.dart';
 const int _defaultPort = 8000;
 
 String getEffectiveBaseUrl() {
-  // 1. Check if user configured a custom server URL in App Settings
+  // Use the server URL configured in App Settings when available.
   try {
     final custom = sharedPrefs.getString('custom_backend_url');
     if (custom != null) {
       final clean = custom.trim();
-      // Purge any stale phone self-IP (.67) or dead railway cloud address
-      if (clean.contains('10.78.108.67') || clean.contains('railway.app')) {
-        sharedPrefs.remove('custom_backend_url');
-      } else if (clean.isNotEmpty && (clean.startsWith('http://') || clean.startsWith('https://'))) {
+      if (clean.isNotEmpty && (clean.startsWith('http://') || clean.startsWith('https://'))) {
         return clean.endsWith('/') ? clean.substring(0, clean.length - 1) : clean;
       }
     }
   } catch (_) {}
 
-  // 2. Compile-time --dart-define override
+  // Compile-time --dart-define override.
   const envUrl = String.fromEnvironment('NUMIIT_API_BASE_URL');
   if (envUrl.isNotEmpty &&
       (envUrl.startsWith('http://') || envUrl.startsWith('https://'))) {
-    // If envUrl is the broken .67, ignore it and fall back to the laptop IP
-    if (!envUrl.contains('10.78.108.67')) {
-      return envUrl;
-    }
+    return envUrl.endsWith('/') ? envUrl.substring(0, envUrl.length - 1) : envUrl;
   }
 
   // 3. Web browser environment
@@ -48,8 +42,7 @@ String getEffectiveBaseUrl() {
     return '$origin$apiPath';
   }
 
-  // 4. Mobile / Physical Device default to local laptop Wi-Fi IP
-  return 'http://10.78.108.10:$_defaultPort/api/v1';
+  return 'http://localhost:$_defaultPort/api/v1';
 }
 
 class DioClient {

@@ -585,12 +585,12 @@ ERA_CONTEXT: dict[str, dict] = {
         ]
     },
     "unknown": {
-        "era": "Unknown / Other Era",
+        "era": "Unknown",
         "dynasty": "Unknown Dynasty",
         "script": "Unknown",
-        "transliteration": "???",
-        "translation": "Unknown meaning",
-        "description": "The inscription did not match any known templates with high enough confidence.",
+        "transliteration": "—",
+        "translation": "Identification unavailable",
+        "description": "No supported coin attribution met the recognition criteria.",
         "father": "Unknown",
         "legend": "Unknown",
         "rules": []
@@ -1192,7 +1192,7 @@ def infer_coin(image_path: str) -> dict:
 
         results = model.predict(
             source=image_path,
-            conf=0.40,   # very low threshold — we want ALL classes for negative display
+            conf=0.25,
             iou=0.42,
             verbose=False,
             save=False,
@@ -1274,10 +1274,6 @@ def infer_coin(image_path: str) -> dict:
         primary_class = "unknown"
         if best_legend_key:
             primary_class = best_legend_key
-        elif characters:
-            # Characters were detected, but no king could be identified (e.g. only titles found)
-            primary_class = "brahmi_kshatrap"
-
         ctx = _get_era_context(primary_class)
         
         # Update the regions with the historically accurate dynasty context
@@ -1299,11 +1295,7 @@ def infer_coin(image_path: str) -> dict:
             if not characters:
                 conf = 0.0
             elif class_key == "brahmi_kshatrap":
-                if primary_class != "brahmi_kshatrap" and primary_class != "unknown":
-                    # A specific king was matched, so generic kshatrap is low (0-10%)
-                    conf = 0.05
-                else:
-                    conf = avg_char_conf
+                conf = avg_char_conf if primary_class == class_key else 0.0
             elif class_key in KNOWN_LEGENDS:
                 # Calculate similarity score to this specific legend
                 legend = KNOWN_LEGENDS[class_key]["legend"]
@@ -1357,12 +1349,11 @@ def infer_coin(image_path: str) -> dict:
         # If primary class was unknown, or if no characters were detected,
         # ensure there is an 'unknown' score at the very top (or as primary)
         if primary_class == "unknown":
-            max_sim_score = max([x["confidence"] for x in era_scores]) if era_scores else 0.0
             unknown_ctx = ERA_CONTEXT["unknown"]
             era_scores.insert(0, {
                 "era": unknown_ctx["era"],
                 "class_name": "unknown",
-                "confidence": 1.0 if not characters else round(max(0.0, 1.0 - max_sim_score), 4),
+                "confidence": 0.0,
                 "is_primary": True,
                 "dynasty": unknown_ctx.get("dynasty", ""),
                 "transliteration": unknown_ctx.get("transliteration", ""),
@@ -1385,22 +1376,6 @@ def infer_coin(image_path: str) -> dict:
                 "legend": unknown_ctx.get("legend", ""),
                 "rules": unknown_ctx.get("rules", []),
             })
-
-        if not regions:
-            # No characters detected, so it's unknown
-            regions = [
-                {
-                    "regionIndex": 0,
-                    "boundingBox": {"left": 0.05, "top": 0.05, "width": 0.9, "height": 0.9},
-                    "scriptName": ctx["script"],
-                    "originalText": "",
-                    "transliteration": "—",
-                    "translation": "No Brahmi characters detected",
-                    "dynastyContext": f"{ctx['era']} – {ctx['dynasty']} | {ctx['description']}",
-                    "confidence": 0.0,
-                    "glyphCount": 0,
-                }
-            ]
 
         primary_conf = 0.0
         for score_item in era_scores:
@@ -1426,28 +1401,17 @@ def infer_coin(image_path: str) -> dict:
         return {
             "scan_mode": "coin",
             "era_scores": [
-                {"era": "Unknown / Other Era", "class_name": "unknown",
+                {"era": "Unknown", "class_name": "unknown",
                  "confidence": 0.0, "is_primary": True}
             ],
-            "primary_era": "Unknown / Other Era",
+            "primary_era": "Unknown",
             "primary_confidence": 0.0,
             "dynasty_context": "Unidentified",
             "script": "Unknown",
             "transliteration": "—",
             "translation": "Model inference failed",
-            "regions": [
-                {
-                    "regionIndex": 0,
-                    "boundingBox": {"left": 0.05, "top": 0.05, "width": 0.9, "height": 0.9},
-                    "scriptName": "Unknown",
-                    "originalText": "",
-                    "transliteration": "—",
-                    "translation": "Model inference failed",
-                    "dynastyContext": str(exc),
-                    "confidence": 0.0,
-                    "glyphCount": 0,
-                }
-            ],
+            "regions": [],
+            "error": str(exc),
         }
 
 
@@ -1469,7 +1433,7 @@ def infer_character(image_path: str) -> dict:
 
         results = model.predict(
             source=image_path,
-            conf=0.40,
+            conf=0.25,
             iou=0.42,
             verbose=False,
             save=False,
@@ -1780,6 +1744,3 @@ def infer_paired_coins(obverse_path: str, reverse_path: str, use_genealogy: bool
             "father": "Unknown",
             "error": str(exc),
         }
-
-
-

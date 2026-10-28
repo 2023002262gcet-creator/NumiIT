@@ -70,25 +70,6 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
       return;
     }
 
-    if (state.regions.every((r) => r.confidence < 0.6)) {
-      final proceed = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Low confidence'),
-          content: const Text(
-            'Low confidence detected. Results may be inaccurate. Proceed or retake?',
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Retake')),
-            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Proceed')),
-          ],
-        ),
-      );
-      if (proceed != true && mounted) {
-        context.pop();
-      }
-    }
-
     if (scan != null) {
       HapticFeedback.mediumImpact();
     }
@@ -157,12 +138,17 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
                     ),
                   const SizedBox(height: AppSpacing.lg),
                   GoldButton(
-                    label: (processing.isComplete && (processing.regions.isEmpty || (processing.eraScores.isNotEmpty && processing.eraScores.first.confidence == 0.0)))
+                    label: (processing.isComplete &&
+                            processing.regions.isEmpty &&
+                            processing.eraScores.isEmpty)
                         ? 'Retake'
-                        : '${AppLocalizations.of(context)?.translateAllRegions ?? "Translate All Regions"} →',
+                        : (processing.regions.isEmpty
+                            ? 'View Unknown Result →'
+                            : '${AppLocalizations.of(context)?.translateAllRegions ?? "Translate All Regions"} →'),
                     onTap: processing.isComplete 
                         ? () {
-                            if (processing.regions.isEmpty || (processing.eraScores.isNotEmpty && processing.eraScores.first.confidence == 0.0)) {
+                            if (processing.regions.isEmpty &&
+                                processing.eraScores.isEmpty) {
                               context.pop();
                             } else {
                               _translate();
