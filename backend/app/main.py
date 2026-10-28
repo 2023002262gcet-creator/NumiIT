@@ -111,16 +111,14 @@ def provision_initial_admins_and_users() -> None:
     from sqlalchemy.orm import Session
     from app.db.session import SessionLocal
     from app.models.user import User
-    from app.core.security import hash_password
+    from app.core.security import hash_password, verify_password
     from app.core.config import get_settings
 
     settings = get_settings()
     db = SessionLocal()
     try:
         # 1. Provision Primary Admin (Admin 1)
-        admin1 = db.query(User).filter(
-            (User.email == settings.admin_1_email.lower()) | (User.mobile_number == settings.admin_1_mobile)
-        ).first()
+        admin1 = db.query(User).filter(User.email == settings.admin_1_email.lower()).first()
         if not admin1:
             admin1 = User(
                 email=settings.admin_1_email.lower(),
@@ -132,16 +130,15 @@ def provision_initial_admins_and_users() -> None:
             db.add(admin1)
             print(f"Provisioned Admin 1 ({settings.admin_1_email}).")
         else:
-            # Ensure Admin 1 has the admin role and mobile number
             if admin1.role != "admin":
                 admin1.role = "admin"
-            if not admin1.mobile_number:
-                admin1.mobile_number = settings.admin_1_mobile
+            admin1.mobile_number = settings.admin_1_mobile
+            if not verify_password(settings.admin_1_password, admin1.hashed_password):
+                admin1.hashed_password = hash_password(settings.admin_1_password)
+                print(f"Synchronized Admin 1 password ({settings.admin_1_email}).")
 
         # 2. Provision Secondary Admin (Admin 2)
-        admin2 = db.query(User).filter(
-            (User.email == settings.admin_2_email.lower()) | (User.mobile_number == settings.admin_2_mobile)
-        ).first()
+        admin2 = db.query(User).filter(User.email == settings.admin_2_email.lower()).first()
         if not admin2:
             admin2 = User(
                 email=settings.admin_2_email.lower(),
@@ -153,11 +150,12 @@ def provision_initial_admins_and_users() -> None:
             db.add(admin2)
             print(f"Provisioned Admin 2 ({settings.admin_2_email}).")
         else:
-            # Ensure Admin 2 has the admin role and mobile number
             if admin2.role != "admin":
                 admin2.role = "admin"
-            if not admin2.mobile_number:
-                admin2.mobile_number = settings.admin_2_mobile
+            admin2.mobile_number = settings.admin_2_mobile
+            if not verify_password(settings.admin_2_password, admin2.hashed_password):
+                admin2.hashed_password = hash_password(settings.admin_2_password)
+                print(f"Synchronized Admin 2 password ({settings.admin_2_email}).")
 
         # 3. Provision/maintain default demo standard user
         user_email = "user@gmail.com"

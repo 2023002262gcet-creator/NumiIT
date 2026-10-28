@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:dio/dio.dart';
 import '../services/api_service.dart';
 import '../services/secure_storage_service.dart';
 
@@ -79,7 +80,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       if (token != null && token.isNotEmpty) {
         try {
-          final userProfile = await _api.getCurrentUser();
+          final userProfile = await _api.getCurrentUser(token);
           final id = userProfile['id'] as int?;
           final email = userProfile['email'] as String? ?? '';
           final mobile = userProfile['mobile_number'] as String?;
@@ -179,8 +180,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
         password: password,
         email: email,
       );
+      await _secureStorage.saveToken(token);
 
-      final userProfile = await _api.getCurrentUser();
+      final userProfile = await _api.getCurrentUser(token);
       final id = userProfile['id'] as int? ?? 0;
       final role = userProfile['role'] as String? ?? 'user';
       final cleanEmail = userProfile['email'] as String? ?? '';
@@ -216,8 +218,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(isLoading: true, error: null);
     try {
       final token = await _api.loginWithMobile(mobileNumber, password);
+      await _secureStorage.saveToken(token);
 
-      final userProfile = await _api.getCurrentUser();
+      final userProfile = await _api.getCurrentUser(token);
       final id = userProfile['id'] as int? ?? 0;
       final role = userProfile['role'] as String? ?? 'user';
       final cleanEmail = userProfile['email'] as String? ?? '';
@@ -259,8 +262,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(isLoading: true, error: null);
     try {
       final token = await _api.login(cleanEmail, password);
+      await _secureStorage.saveToken(token);
 
-      final userProfile = await _api.getCurrentUser();
+      final userProfile = await _api.getCurrentUser(token);
       final id = userProfile['id'] as int? ?? 0;
       final name = userProfile['name'] as String? ?? cleanEmail.split('@').first;
       final role = userProfile['role'] as String? ?? 'user';
@@ -302,8 +306,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(isLoading: true, error: null);
     try {
       final token = await _api.register(cleanName, cleanEmail, password);
+      await _secureStorage.saveToken(token);
 
-      final userProfile = await _api.getCurrentUser();
+      final userProfile = await _api.getCurrentUser(token);
       final id = userProfile['id'] as int? ?? 0;
       final role = userProfile['role'] as String? ?? 'user';
       final mobile = userProfile['mobile_number'] as String?;
@@ -349,8 +354,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       state = state.copyWith(isLoading: true, error: null);
       final token = await _api.loginWithGoogleSSO(idToken);
+      await _secureStorage.saveToken(token);
 
-      final userProfile = await _api.getCurrentUser();
+      final userProfile = await _api.getCurrentUser(token);
       final id = userProfile['id'] as int? ?? 0;
       final cleanGmail = userProfile['email'] as String? ?? googleUser.email;
       final name = userProfile['name'] as String? ?? cleanGmail.split('@').first;
@@ -392,13 +398,41 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   String _extractErrorMessage(dynamic e) {
-    if (e.toString().contains('401')) {
+    if (e is DioException) {
+      final responseData = e.response?.data;
+      if (responseData is Map) {
+        if (responseData['detail'] != null) {
+          final detail = responseData['detail'];
+          if (detail is List && detail.isNotEmpty && detail.first is Map) {
+            return detail.first['msg']?.toString() ?? 'Validation error. Please verify inputs.';
+          }
+          return detail.toString();
+        }
+        if (responseData['message'] != null) {
+          return responseData['message'].toString();
+        }
+      } else if (responseData is String && responseData.trim().isNotEmpty) {
+        return responseData.trim();
+      }
+
+      if (e.response?.statusCode == 401) {
+        return 'Incorrect credentials. Please verify and try again.';
+      }
+      if (e.response?.statusCode == 400) {
+        return 'Invalid request details. Please check your inputs.';
+      }
+      if (e.response?.statusCode == 429) {
+        return 'Too many attempts. Please wait before retrying.';
+      }
+    }
+    final str = e.toString();
+    if (str.contains('401')) {
       return 'Incorrect credentials. Please verify and try again.';
     }
-    if (e.toString().contains('400')) {
+    if (str.contains('400')) {
       return 'Request failed. Please verify input details.';
     }
-    if (e.toString().contains('429')) {
+    if (str.contains('429')) {
       return 'Too many attempts. Please wait before retrying.';
     }
     return 'Network or server communication failure. Please check connection.';

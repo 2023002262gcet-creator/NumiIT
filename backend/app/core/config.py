@@ -25,14 +25,14 @@ class Settings(BaseSettings):
 
     # Initial provisioned admin accounts (configured via env or secure defaults)
     admin_1_email: str = "admin1@numiit.org"
-    admin_1_mobile: str = "+919876543210"
+    admin_1_mobile: str = "+919000000001"
     admin_1_name: str = "Primary Admin"
-    admin_1_password: str = "Admin1#NumiIT2026"
+    admin_1_password: str = "AdminPass123!"
 
     admin_2_email: str = "admin2@numiit.org"
-    admin_2_mobile: str = "+919876543211"
+    admin_2_mobile: str = "+919000000002"
     admin_2_name: str = "Secondary Admin"
-    admin_2_password: str = "Admin2#NumiIT2026"
+    admin_2_password: str = "AdminPass123!"
 
     # Default seed user passwords (legacy compatibility)
     admin_seed_password: str = "adminpassword"

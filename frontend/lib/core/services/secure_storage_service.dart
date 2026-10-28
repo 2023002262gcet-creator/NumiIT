@@ -19,6 +19,17 @@ class SecureStorageService {
   static const _keyUserMobile = 'numiit_secure_user_mobile';
   static const _keyUserEmail = 'numiit_secure_user_email';
 
+  Future<void> saveToken(String token) async {
+    try {
+      await _storage.write(key: _keyToken, value: token);
+    } catch (_) {}
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_keyToken, token);
+      await prefs.setString('auth_token', token);
+    } catch (_) {}
+  }
+
   Future<void> saveSession({
     required String token,
     required int userId,
@@ -40,14 +51,17 @@ class SecureStorageService {
       if (kDebugMode) {
         print('SecureStorage write error, using fallback: $e');
       }
-      // Web / platform fallback
+    }
+    // Web & robust fallback
+    try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_keyToken, token);
+      await prefs.setString('auth_token', token);
       await prefs.setInt(_keyUserId, userId);
       await prefs.setString(_keyUserRole, role);
       if (email != null) await prefs.setString(_keyUserEmail, email);
       if (mobile != null) await prefs.setString(_keyUserMobile, mobile);
-    }
+    } catch (_) {}
   }
 
   Future<String?> getAuthToken() async {

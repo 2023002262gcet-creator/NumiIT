@@ -28,6 +28,8 @@ class WebNavBar extends ConsumerWidget implements PreferredSizeWidget {
       _TabItem('Encyclopedia', '/encyclopedia', 'encyclopedia'),
       _TabItem('Statistics', '/statistics', 'statistics'),
       _TabItem('Settings', '/settings', 'settings'),
+      if (auth.isAdmin)
+        _TabItem('Admin Portal', '/admin-dashboard', 'admin-dashboard'),
     ];
 
     return Container(
@@ -74,40 +76,43 @@ class WebNavBar extends ConsumerWidget implements PreferredSizeWidget {
                       weight: FontWeight.w900,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: isConnected ? Colors.green.withValues(alpha: 0.1) : Colors.red.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isConnected ? Colors.green : Colors.red,
-                        width: 1,
+                  // Server status pill: strictly Admin-only
+                  if (auth.isAdmin) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: isConnected ? Colors.green.withValues(alpha: 0.1) : Colors.red.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isConnected ? Colors.green : Colors.red,
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: isConnected ? Colors.green : Colors.red,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            isConnected ? 'Backend Online' : 'Backend Offline',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: isConnected ? Colors.green : Colors.red,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: isConnected ? Colors.green : Colors.red,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          isConnected ? 'Backend Online' : 'Backend Offline',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: isConnected ? Colors.green : Colors.red,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -178,9 +183,11 @@ class WebNavBar extends ConsumerWidget implements PreferredSizeWidget {
 
     return PopupMenuButton<String>(
       onSelected: (val) {
-        if (val == 'settings') {
+        if (val == 'admin') {
+          context.go('/admin-dashboard');
+        } else if (val == 'settings') {
           context.go('/settings');
-        } else         if (val == 'logout') {
+        } else if (val == 'logout') {
           ref.read(authProvider.notifier).logout();
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Logged out successfully')),
@@ -193,14 +200,28 @@ class WebNavBar extends ConsumerWidget implements PreferredSizeWidget {
         cursor: SystemMouseCursors.click,
         child: Row(
           children: [
-            Text(
-              name,
-              style: AppTypography.body(14, weight: FontWeight.w600),
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  name,
+                  style: AppTypography.body(14, weight: FontWeight.w600),
+                ),
+                Text(
+                  auth.isAdmin ? 'Admin' : 'Researcher',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: auth.isAdmin ? Colors.amber : AppColors.accent,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(width: 10),
             CircleAvatar(
               radius: 18,
-              backgroundColor: AppColors.accent,
+              backgroundColor: auth.isAdmin ? Colors.amber : AppColors.accent,
               foregroundColor: AppColors.primaryDark,
               child: Text(
                 initial,
@@ -211,6 +232,17 @@ class WebNavBar extends ConsumerWidget implements PreferredSizeWidget {
         ),
       ),
       itemBuilder: (context) => [
+        if (auth.isAdmin)
+          PopupMenuItem(
+            value: 'admin',
+            child: Row(
+              children: [
+                const Icon(Icons.admin_panel_settings, size: 18, color: AppColors.accent),
+                const SizedBox(width: 8),
+                Text('Admin Dashboard', style: AppTypography.body(13, color: AppColors.accent, weight: FontWeight.bold)),
+              ],
+            ),
+          ),
         PopupMenuItem(
           value: 'settings',
           child: Row(

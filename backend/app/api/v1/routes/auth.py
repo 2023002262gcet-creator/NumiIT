@@ -66,7 +66,7 @@ def register_mobile(request: MobileRegisterRequest, db: Session = Depends(get_db
     if existing_mobile:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="An account with this mobile number already exists.",
+            detail="An account with this mobile number already exists. Please sign in instead.",
         )
 
     # Determine email address

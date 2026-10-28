@@ -10,6 +10,7 @@ import '../models/detected_region.dart';
 import '../services/api_service.dart';
 import '../services/dio_client.dart';
 import 'history_provider.dart';
+import 'settings_provider.dart';
 
 enum PairedStep { enhancing, embedding, disambiguating }
 
@@ -115,7 +116,17 @@ class PairedScanNotifier extends Notifier<PairedScanState> {
     final portPart = uri.hasPort ? ':${uri.port}' : '';
     final origin = '${uri.scheme}://${uri.host}$portPart';
     final cleanPath = path.startsWith('/') ? path : '/$path';
-    return '$origin$cleanPath';
+    String fullUrl = '$origin$cleanPath';
+    if (fullUrl.contains('/scans/files/') && !fullUrl.contains('token=')) {
+      try {
+        final token = sharedPrefs.getString('numiit_secure_token') ?? sharedPrefs.getString('auth_token');
+        if (token != null && token.isNotEmpty) {
+          final sep = fullUrl.contains('?') ? '&' : '?';
+          fullUrl = '$fullUrl${sep}token=$token';
+        }
+      } catch (_) {}
+    }
+    return fullUrl;
   }
 
   Future<ScanResult?> processPairedImages({
