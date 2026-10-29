@@ -27,6 +27,19 @@ import 'shared/widgets/app_layout_shell.dart';
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 final _shellNavigatorKey = GlobalKey<NavigatorState>();
 
+String? _safeInternalRedirect(String? destination) {
+  if (destination == null || destination.isEmpty) return null;
+  final uri = Uri.tryParse(destination);
+  if (uri == null ||
+      uri.hasScheme ||
+      uri.hasAuthority ||
+      !uri.path.startsWith('/') ||
+      uri.path.startsWith('//')) {
+    return null;
+  }
+  return uri.toString();
+}
+
 class AuthRouterListenable extends ChangeNotifier {
   AuthRouterListenable(Ref ref) {
     ref.listen<AuthState>(authProvider, (previous, next) {
@@ -61,7 +74,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Strictly prevent unauthenticated access to coin scanning, history, settings, or any protected route
       if (!auth.isAuthenticated) {
         if (!isLoggingIn && !isSplash) {
-          return '/login';
+          return Uri(
+            path: '/login',
+            queryParameters: {'redirect': state.uri.toString()},
+          ).toString();
         }
         return null;
       }
@@ -69,7 +85,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       // 3. Authenticated Guard:
       // Prevent authenticated users from lingering on /login screen
       if (isLoggingIn) {
-        return '/home';
+        final destination =
+            _safeInternalRedirect(state.uri.queryParameters['redirect']);
+        return destination == '/login' ? '/home' : destination ?? '/home';
       }
 
       // 4. Role Guard:
@@ -86,14 +104,20 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/login',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (_, state) {
+          final queryRedirect =
+              _safeInternalRedirect(state.uri.queryParameters['redirect']);
           final extra = state.extra;
           if (extra is Map<String, dynamic>) {
             return AuthScreen(
-              redirectTo: extra['redirect'] as String?,
+              redirectTo:
+                  _safeInternalRedirect(extra['redirect'] as String?) ??
+                      queryRedirect,
               initialTab: extra['tab'] as int? ?? 0,
             );
           }
-          return AuthScreen(redirectTo: extra as String?);
+          return AuthScreen(
+            redirectTo: _safeInternalRedirect(extra as String?) ?? queryRedirect,
+          );
         },
       ),
       ShellRoute(
