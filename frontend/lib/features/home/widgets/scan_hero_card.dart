@@ -1,20 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_typography.dart';
-import '../../../core/providers/history_provider.dart';
-import '../../../shared/widgets/ghost_button.dart';
-import '../../../shared/widgets/gold_button.dart';
 
-class ScanHeroCard extends ConsumerWidget {
+class ScanHeroCard extends StatelessWidget {
   const ScanHeroCard({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final history = ref.watch(historyProvider);
-
+  Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       decoration: BoxDecoration(
@@ -91,71 +84,11 @@ class ScanHeroCard extends ConsumerWidget {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    AppLocalizations.of(context)?.heroDesc ?? 'Upload or scan any ancient Indian coin and our ML engine identifies the script, transliterates, and translates inscriptions from 6 historical writing systems.',
+                    AppLocalizations.of(context)?.heroDesc ??
+                        'Upload or scan an ancient Indian coin to identify, transliterate, and translate its inscription.',
                     style: AppTypography.body(12, color: Colors.white70).copyWith(
                       height: 1.5,
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isSmall = constraints.maxWidth < 200;
-                      if (isSmall) {
-                        return Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SizedBox(
-                              width: double.infinity,
-                              child: GoldButton(
-                                label: AppLocalizations.of(context)?.scanACoin ?? 'Scan Coin',
-                                icon: Icons.camera_alt,
-                                onTap: () => context.push('/camera'),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              width: double.infinity,
-                              child: GhostButton(
-                                label: AppLocalizations.of(context)?.scanHistory ?? 'History',
-                                onTap: () => context.push('/history'),
-                              ),
-                            ),
-                          ],
-                        );
-                      }
-                      return Row(
-                        children: [
-                          Expanded(
-                            child: GoldButton(
-                              label: AppLocalizations.of(context)?.scanACoin ?? 'Scan Coin',
-                              icon: Icons.camera_alt,
-                              onTap: () => context.push('/camera'),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: GhostButton(
-                              label: AppLocalizations.of(context)?.scanHistory ?? 'History',
-                              onTap: () => context.push('/history'),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 20),
-                  Container(
-                    height: 1,
-                    color: Colors.white12,
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _statItem('6', AppLocalizations.of(context)?.scriptsCount ?? 'Scripts'),
-                      _statItem('<3s', AppLocalizations.of(context)?.speedLabel ?? 'Speed'),
-                      _statItem('${history.scansThisWeek}', AppLocalizations.of(context)?.scansPerWk ?? 'Scans/Wk'),
-                    ],
                   ),
                 ],
               ),
@@ -163,30 +96,6 @@ class ScanHeroCard extends ConsumerWidget {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _statItem(String value, String label) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: AppTypography.display(
-            18,
-            color: AppColors.accent,
-            weight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: AppTypography.body(
-            9,
-            color: Colors.white54,
-            weight: FontWeight.w600,
-          ).copyWith(letterSpacing: 0.5),
-        ),
-      ],
     );
   }
 }

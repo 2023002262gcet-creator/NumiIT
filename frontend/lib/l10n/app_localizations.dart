@@ -607,7 +607,7 @@ abstract class AppLocalizations {
   /// No description provided for @encyclopediaDesc.
   ///
   /// In en, this message translates to:
-  /// **'Browse 6 historical Indic scripts'**
+  /// **'Browse historical Indic scripts'**
   String get encyclopediaDesc;
 
   /// No description provided for @statisticsDesc.
@@ -643,7 +643,7 @@ abstract class AppLocalizations {
   /// No description provided for @heroDesc.
   ///
   /// In en, this message translates to:
-  /// **'Upload or scan any ancient Indian coin and our ML engine identifies the script, transliterates, and translates inscriptions from 6 historical writing systems.'**
+  /// **'Upload or scan an ancient Indian coin to identify, transliterate, and translate its inscription.'**
   String get heroDesc;
 
   /// No description provided for @scriptsCount.

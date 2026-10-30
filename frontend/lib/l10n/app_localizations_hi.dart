@@ -269,7 +269,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get galleryImportDesc => 'अपने फोन की गैलरी से छवि अपलोड करें';
 
   @override
-  String get encyclopediaDesc => '6 ऐतिहासिक इंडिक लिपियों को ब्राउज़ करें';
+  String get encyclopediaDesc => 'ऐतिहासिक इंडिक लिपियों को ब्राउज़ करें';
 
   @override
   String get statisticsDesc => 'लिपि वितरण और स्कैन देखें';
@@ -288,7 +288,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get heroDesc =>
-      'कोई भी प्राचीन भारतीय सिक्का अपलोड या स्कैन करें और हमारा ML इंजन लिपि की पहचान करता है, 6 ऐतिहासिक लेखन प्रणालियों से शिलालेखों का लिप्यंतरण और अनुवाद करता है।';
+      'प्राचीन भारतीय सिक्के की छवि अपलोड या स्कैन करें और उसके शिलालेख का लिप्यंतरण व अनुवाद करें।';
 
   @override
   String get scriptsCount => 'लिपियां';

@@ -268,7 +268,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get galleryImportDesc => 'Upload image from your phone gallery';
 
   @override
-  String get encyclopediaDesc => 'Browse 6 historical Indic scripts';
+  String get encyclopediaDesc => 'Browse historical Indic scripts';
 
   @override
   String get statisticsDesc => 'View script distribution & scans';
@@ -287,7 +287,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get heroDesc =>
-      'Upload or scan any ancient Indian coin and our ML engine identifies the script, transliterates, and translates inscriptions from 6 historical writing systems.';
+      'Upload or scan an ancient Indian coin to identify, transliterate, and translate its inscription.';
 
   @override
   String get scriptsCount => 'Scripts';

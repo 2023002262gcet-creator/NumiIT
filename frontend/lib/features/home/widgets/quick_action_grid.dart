@@ -49,7 +49,8 @@ class QuickActionGrid extends ConsumerWidget {
       ),
       _Action(
         AppLocalizations.of(context)?.encyclopedia ?? 'Encyclopedia',
-        AppLocalizations.of(context)?.encyclopediaDesc ?? 'Browse 6 historical Indic scripts',
+        AppLocalizations.of(context)?.encyclopediaDesc ??
+            'Browse historical Indic scripts',
         Icons.menu_book,
         Colors.teal,
         Colors.teal.withValues(alpha: 0.1),

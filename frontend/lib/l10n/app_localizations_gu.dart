@@ -266,7 +266,7 @@ class AppLocalizationsGu extends AppLocalizations {
   String get galleryImportDesc => 'તમારા ફોનની ગેલેરીમાંથી છબી અપલોડ કરો';
 
   @override
-  String get encyclopediaDesc => '6 ઐતિહાસિક ભારતીય લિપિઓ બ્રાઉઝ કરો';
+  String get encyclopediaDesc => 'ઐતિહાસિક ભારતીય લિપિઓ બ્રાઉઝ કરો';
 
   @override
   String get statisticsDesc => 'લિપિ વિતરણ અને સ્કેન જુઓ';
@@ -285,7 +285,7 @@ class AppLocalizationsGu extends AppLocalizations {
 
   @override
   String get heroDesc =>
-      'કોઈપણ પ્રાચીન ભારતીય સિક્કો અપલોડ કરો અથવા સ્કેન કરો અને અમારું ML એન્જિન લિપિ ઓળખે છે, 6 ઐતિહાસિક લેખન પ્રણાલીઓમાંથી શિલાલેખોનું લિપ્યંતરણ અને અનુવાદ કરે છે.';
+      'પ્રાચીન ભારતીય સિક્કાની છબી અપલોડ અથવા સ્કેન કરીને તેના શિલાલેખનું લિપ્યંતરણ અને અનુવાદ કરો.';
 
   @override
   String get scriptsCount => 'લિપિઓ';
