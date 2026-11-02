@@ -35,15 +35,20 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
       backgroundColor: isDark ? AppColors.primaryDark : Colors.white,
       elevation: 0,
       leading: leading ??
-          (context.canPop()
+          (context.canPop() || title == 'Admin Console'
               ? IconButton(
                   icon: Icon(
                     Icons.arrow_back,
                     color: isDark ? Colors.white : AppColors.textPrimary,
                     size: 24,
                   ),
+                  tooltip: 'Back',
                   onPressed: () {
-                    context.pop();
+                    if (context.canPop()) {
+                      context.pop();
+                    } else {
+                      context.go('/settings');
+                    }
                   },
                 )
               : IconButton(

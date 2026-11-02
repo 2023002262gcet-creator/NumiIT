@@ -69,7 +69,7 @@ class DioMLService implements MLService {
       scanMode: mode == ScanMode.character ? 'character' : 'coin',
       eraScores: const [
         EraScore(
-          era: 'Unknown',
+          era: 'No King Found',
           className: 'unknown',
           confidence: 0.0,
           isPrimary: true,

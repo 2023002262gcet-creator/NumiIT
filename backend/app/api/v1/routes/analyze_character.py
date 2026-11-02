@@ -60,19 +60,9 @@ def analyze_character(file: UploadFile = File(...)) -> dict:
         result = {
             "scan_mode": "character",
             "characters": [],
-            "regions": [
-                {
-                    "regionIndex": 0,
-                    "boundingBox": {"left": 0.1, "top": 0.1, "width": 0.8, "height": 0.8},
-                    "scriptName": "Brahmi",
-                    "originalText": "",
-                    "transliteration": "—",
-                    "translation": "ultralytics not installed – run: pip install ultralytics torch",
-                    "dynastyContext": "Brahmi Script – Handwritten / Distorted Character Recognition",
-                    "confidence": 0.0,
-                    "glyphCount": 0,
-                }
-            ],
+            "regions": [],
+            "alert": "no_brahmi_found",
+            "message": "Character inference dependencies unavailable (ultralytics/torch not installed).",
         }
     except Exception as e:
         raise HTTPException(

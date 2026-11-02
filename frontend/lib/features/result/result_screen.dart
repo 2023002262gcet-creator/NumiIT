@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../l10n/app_localizations.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
-import '../../core/models/detected_region.dart';
 import '../../core/models/scan_result.dart';
 import '../../core/providers/history_provider.dart';
 import '../../shared/utils/scan_image.dart';
@@ -54,11 +53,6 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
     }
   }
 
-  DetectedRegion? get _region {
-    final s = _scan;
-    if (s == null || s.regions.isEmpty) return null;
-    return s.regions[_regionIndex.clamp(0, s.regions.length - 1)];
-  }
 
   Future<void> _save() async {
     final s = _scan;
@@ -169,7 +163,6 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
     }
 
     final scan = _scan!;
-    final region = _region;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final screenHeight = MediaQuery.sizeOf(context).height;
     final imageHeight = screenHeight < 700 ? 140.0 : 180.0;

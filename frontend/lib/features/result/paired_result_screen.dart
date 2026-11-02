@@ -432,6 +432,77 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
     final confPct = (scan.primaryConfidence * 100).toStringAsFixed(1);
     final dynasty = scan.dynastyContext ?? 'Western Kshatrapas';
     final father = scan.father ?? 'Unknown';
+    final isUnidentified = rulerName == 'No King Found' || scan.primaryConfidence < 0.40;
+
+    if (isUnidentified) {
+      return Container(
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF261D1A) : const Color(0xFFFFF3E0),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: Colors.amber.shade700.withValues(alpha: 0.6), width: 1.5),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.shade700.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.amber.shade700.withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.warning_amber_rounded, color: Colors.amber.shade800, size: 16),
+                      const SizedBox(width: 4),
+                      Text(
+                        'ATTRIBUTION UNVERIFIED',
+                        style: AppTypography.body(10, color: Colors.amber.shade800, weight: FontWeight.w800)
+                            .copyWith(letterSpacing: 1.2),
+                      ),
+                    ],
+                  ),
+                ),
+                ConfidenceBadge(confidence: scan.primaryConfidence),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'No Matching Ruler Confirmed',
+              style: AppTypography.display(22, weight: FontWeight.bold)
+                  .copyWith(color: isDark ? Colors.amber.shade200 : Colors.amber.shade900),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'The coin flan wear or legend clarity does not meet the confidence threshold. NumiIT refrains from guessing uncertain ruler attributions.',
+              style: AppTypography.body(13, color: isDark ? Colors.white70 : Colors.black87),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: isDark ? Colors.black26 : Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.amber.shade700.withValues(alpha: 0.2)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _statCellDark('Match Confidence', '$confPct%', isDark),
+                  _statCellDark('Required Threshold', '40.0%', isDark),
+                  _statCellDark('Attribution Status', 'Below Threshold', isDark),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Container(
       padding: const EdgeInsets.all(22),
@@ -470,7 +541,7 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
                     const Icon(Icons.workspace_premium, color: AppColors.accent, size: 16),
                     const SizedBox(width: 4),
                     Text(
-                      'IDENTIFIED RULER',
+                      '👑 VERIFIED RULER ATTRIBUTION',
                       style: AppTypography.body(10, color: AppColors.accent, weight: FontWeight.w800)
                           .copyWith(letterSpacing: 1.2),
                     ),
@@ -514,13 +585,29 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _statCell('Accuracy', '$confPct%'),
-                _statCell('Candidate Rank', '#1 (Best Match)'),
+                _statCell('Threshold', '40.0% Passed'),
                 _statCell('Script', scan.primaryScript.contains('(') ? 'Brahmi' : scan.primaryScript),
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _statCellDark(String label, String value, bool isDark) {
+    return Column(
+      children: [
+        Text(
+          value,
+          style: AppTypography.body(13, color: isDark ? Colors.white : Colors.black87, weight: FontWeight.w700),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: AppTypography.body(10, color: AppColors.textSecondary),
+        ),
+      ],
     );
   }
 

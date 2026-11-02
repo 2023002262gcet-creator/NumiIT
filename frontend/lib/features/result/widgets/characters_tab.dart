@@ -4,7 +4,6 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_typography.dart';
 import '../../../core/models/scan_result.dart';
-import '../../../core/models/detected_region.dart';
 import 'confidence_bar.dart';
 
 class CharactersTab extends StatefulWidget {
@@ -18,116 +17,230 @@ class CharactersTab extends StatefulWidget {
 }
 
 class _CharactersTabState extends State<CharactersTab> with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+  TabController? _tabController;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: widget.scan.regions.length, vsync: this);
-    _tabController.addListener(() {
-      widget.onRegionSelected(_tabController.index);
-    });
+    if (widget.scan.regions.isNotEmpty) {
+      _tabController = TabController(length: widget.scan.regions.length, vsync: this);
+      _tabController!.addListener(() {
+        if (_tabController!.indexIsChanging || _tabController!.index < widget.scan.regions.length) {
+          widget.onRegionSelected(_tabController!.index);
+        }
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant CharactersTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.scan.regions.length != widget.scan.regions.length) {
+      _tabController?.dispose();
+      if (widget.scan.regions.isNotEmpty) {
+        _tabController = TabController(length: widget.scan.regions.length, vsync: this);
+      } else {
+        _tabController = null;
+      }
+    }
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
+    _tabController?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final scan = widget.scan;
-    if (scan.regions.isEmpty) {
-      return const Center(child: Text('No regions detected.'));
-    }
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Column(
-        children: [
-          Container(
-            color: Theme.of(context).brightness == Brightness.dark 
-                ? Colors.black12 
-                : Colors.black.withOpacity(0.02),
-            child: TabBar(
-              controller: _tabController,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              indicatorColor: AppColors.accent,
-              labelColor: AppColors.accent,
-              unselectedLabelColor: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-              tabs: List.generate(
-                scan.regions.length,
-                (i) => Tab(text: 'Region ${i + 1}'),
+    // Direct alert when no Brahmi characters are found
+    if (scan.regions.isEmpty || scan.primaryEra == 'No Brahmi Found') {
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF261D1A) : const Color(0xFFFFF3E0),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: Colors.amber.shade700.withValues(alpha: 0.5),
+                width: 1.5,
               ),
             ),
-          ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: scan.regions.map((region) {
-                return ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    if (region.confidence < 0.6)
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        margin: const EdgeInsets.only(bottom: 12),
-                        decoration: BoxDecoration(
-                          color: AppColors.confMedBg,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.warning_amber_rounded, color: Theme.of(context).colorScheme.onPrimary, size: 18),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Results may be inaccurate',
-                                style: AppTypography.body(13, color: Theme.of(context).colorScheme.onPrimary),
-                              ),
-                            ),
-                          ],
-                        ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.search_off_rounded,
+                  color: Colors.amber.shade700,
+                  size: 48,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'No Brahmi Inscription Detected',
+                  style: AppTypography.display(18, weight: FontWeight.bold)
+                      .copyWith(color: isDark ? Colors.amber.shade200 : Colors.amber.shade900),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'The AI scanner could not recognize ancient Brahmi character glyphs on this surface. NumiIT avoids false attributions when inscriptions are unreadable.',
+                  style: AppTypography.body(13, color: isDark ? Colors.white70 : Colors.black87),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.black26 : Colors.white70,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '💡 Tips for Accurate Scanning:',
+                        style: AppTypography.body(12, weight: FontWeight.bold),
                       ),
-                    _field(context, AppLocalizations.of(context)?.detectedScript ?? 'Detected Script', region.scriptName),
-                    _field(context, AppLocalizations.of(context)?.originalInscription ?? 'Original Inscription', region.fontChar.isNotEmpty ? region.fontChar : region.originalText,
-                        isScript: true, useCustomFont: region.fontChar.isNotEmpty),
-                    _field(context, AppLocalizations.of(context)?.transliteration ?? 'Transliteration', region.transliteration),
-                    _field(context, AppLocalizations.of(context)?.englishTranslation ?? 'English Translation', region.translation),
-                    _field(context, 'Dynasty Context', region.dynastyContext),
-                    _field(
-                      context,
-                      AppLocalizations.of(context)?.confidence ?? 'Confidence',
-                      '${(region.confidence * 100).round()}%',
-                      trailing: ConfidenceBar(confidence: region.confidence),
-                    ),
-                  ],
-                );
-              }).toList(),
+                      const SizedBox(height: 4),
+                      Text(
+                        '• Place the coin on a plain, dark background\n'
+                        '• Ensure even lighting without sharp glare\n'
+                        '• Focus directly on the reverse legend flan margin',
+                        style: AppTypography.body(12, color: AppColors.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       );
+    }
+
+    final controller = _tabController;
+    if (controller == null) return const SizedBox.shrink();
+
+    return Column(
+      children: [
+        Container(
+          color: isDark ? Colors.black12 : Colors.black.withValues(alpha: 0.02),
+          child: TabBar(
+            controller: controller,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            indicatorColor: AppColors.accent,
+            labelColor: AppColors.accent,
+            unselectedLabelColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+            tabs: List.generate(
+              scan.regions.length,
+              (i) => Tab(text: 'Glyph ${i + 1}'),
+            ),
+          ),
+        ),
+        Expanded(
+          child: TabBarView(
+            controller: controller,
+            children: scan.regions.map((region) {
+              return ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  // Clean, prominent glyph preview card
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: isDark ? AppColors.primaryMid.withValues(alpha: 0.6) : Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: AppColors.accent.withValues(alpha: 0.3),
+                        width: 1.2,
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          region.fontChar.isNotEmpty ? region.fontChar : region.originalText,
+                          style: AppTypography.script(
+                            44,
+                            color: AppColors.accent,
+                            useCustomFont: region.fontChar.isNotEmpty,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          region.transliteration,
+                          style: AppTypography.display(20, weight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          region.translation,
+                          style: AppTypography.body(13, color: AppColors.textSecondary),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Detail fields
+                  _field(
+                    context,
+                    AppLocalizations.of(context)?.detectedScript ?? 'Detected Script',
+                    region.scriptName,
+                  ),
+                  _field(
+                    context,
+                    'Transliteration (IAST)',
+                    region.transliteration,
+                  ),
+                  _field(
+                    context,
+                    'Meaning / Value',
+                    region.translation,
+                  ),
+                  _field(
+                    context,
+                    'Dynasty Epigraphy Context',
+                    region.dynastyContext,
+                  ),
+                  _field(
+                    context,
+                    'Detection Confidence',
+                    '${(region.confidence * 100).round()}%',
+                    trailing: ConfidenceBar(confidence: region.confidence),
+                  ),
+                ],
+              );
+            }).toList(),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _field(
     BuildContext context,
     String label,
     String value, {
-    bool isScript = false,
-    bool useCustomFont = false,
     Widget? trailing,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: Theme.of(context).brightness == Brightness.dark
-              ? Colors.white10
-              : Colors.black.withOpacity(0.05),
+          color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
         ),
       ),
+      elevation: 0,
+      color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.white,
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onLongPress: () {
@@ -143,15 +256,23 @@ class _CharactersTabState extends State<CharactersTab> with SingleTickerProvider
             children: [
               Text(
                 label,
-                style: AppTypography.body(11, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6), weight: FontWeight.w500),
+                style: AppTypography.body(
+                  11,
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                  weight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 6),
-              if (trailing != null) trailing else
+              if (trailing != null)
+                trailing
+              else
                 Text(
                   value,
-                  style: isScript
-                      ? AppTypography.script(22, useCustomFont: useCustomFont)
-                      : AppTypography.body(15, weight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface),
+                  style: AppTypography.body(
+                    14,
+                    weight: FontWeight.w600,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
                 ),
             ],
           ),

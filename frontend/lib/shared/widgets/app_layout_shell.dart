@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_colors.dart';
 import 'app_bottom_nav.dart';
@@ -32,6 +33,8 @@ class AppLayoutShell extends ConsumerWidget {
       activeTab = 'statistics';
     } else if (uri.startsWith('/settings')) {
       activeTab = 'settings';
+    } else if (uri.startsWith('/admin-dashboard')) {
+      activeTab = 'admin-dashboard';
     }
 
     // Determine current index for AppBottomNav
@@ -42,7 +45,7 @@ class AppLayoutShell extends ConsumerWidget {
       bottomNavIndex = 1;
     } else if (uri.startsWith('/history')) {
       bottomNavIndex = 2;
-    } else if (uri.startsWith('/settings')) {
+    } else if (uri.startsWith('/settings') || uri.startsWith('/admin-dashboard')) {
       bottomNavIndex = 3;
     } else if (uri.startsWith('/encyclopedia')) {
       bottomNavIndex = 0;
@@ -56,7 +59,8 @@ class AppLayoutShell extends ConsumerWidget {
       uri.startsWith('/history') ||
       uri.startsWith('/settings') ||
       uri.startsWith('/encyclopedia') ||
-      uri.startsWith('/statistics')
+      uri.startsWith('/statistics') ||
+      uri.startsWith('/admin-dashboard')
     );
 
     // Determine if we should show a common AppBar on mobile
@@ -65,7 +69,8 @@ class AppLayoutShell extends ConsumerWidget {
       uri.startsWith('/settings') ||
       uri.startsWith('/encyclopedia') ||
       uri.startsWith('/statistics') ||
-      uri.startsWith('/profile')
+      uri.startsWith('/profile') ||
+      uri.startsWith('/admin-dashboard')
     );
 
     // Get Title for the common AppBar
@@ -80,6 +85,8 @@ class AppLayoutShell extends ConsumerWidget {
       appBarTitle = 'Scan Result';
     } else if (uri.startsWith('/profile')) {
       appBarTitle = 'Researcher Profile';
+    } else if (uri.startsWith('/admin-dashboard')) {
+      appBarTitle = 'Admin Console';
     }
 
     return Scaffold(
@@ -91,7 +98,23 @@ class AppLayoutShell extends ConsumerWidget {
               child: WebNavBar(activeTab: activeTab),
             )
           : (showCommonAppBar
-              ? AppHeader(title: appBarTitle, showAvatar: !uri.startsWith('/profile'))
+              ? AppHeader(
+                  title: appBarTitle,
+                  showAvatar: !uri.startsWith('/profile'),
+                  leading: uri.startsWith('/admin-dashboard')
+                      ? IconButton(
+                          icon: const Icon(Icons.arrow_back),
+                          tooltip: 'Back to Settings',
+                          onPressed: () {
+                            if (context.canPop()) {
+                              context.pop();
+                            } else {
+                              context.go('/settings');
+                            }
+                          },
+                        )
+                      : null,
+                )
               : null),
       bottomNavigationBar: showBottomNav ? AppBottomNav(currentIndex: bottomNavIndex) : null,
       body: Center(

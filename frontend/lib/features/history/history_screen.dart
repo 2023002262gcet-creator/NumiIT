@@ -336,23 +336,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     );
   }
 
-  Widget _miniStat(String label, String value) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          value,
-          style: AppTypography.display(18, color: isDark ? Colors.white : AppColors.textPrimary, weight: FontWeight.bold),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: AppTypography.body(11, color: AppColors.textSecondary, weight: FontWeight.w500),
-        ),
-      ],
-    );
-  }
 
   List<Widget> _buildGroupedSlivers(List<ScanResult> scans) {
     final grouped = _grouped(scans);

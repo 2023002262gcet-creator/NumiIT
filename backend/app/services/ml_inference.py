@@ -1260,6 +1260,24 @@ def infer_coin(image_path: str) -> dict:
                 })
                 region_idx += 1
 
+        # If no characters detected, do not hallucinate! Directly alert user.
+        if not characters:
+            return {
+                "scan_mode": "coin",
+                "era_scores": [],
+                "primary_era": "No Brahmi Found",
+                "primary_confidence": 0.0,
+                "threshold": 0.45,
+                "is_confident": False,
+                "dynasty_context": "No Inscription Detected",
+                "script": "None",
+                "transliteration": "—",
+                "translation": "No Brahmi characters could be recognized on the coin flan. Please ensure proper focus and lighting.",
+                "regions": [],
+                "alert": "no_brahmi_found",
+                "father": "None",
+            }
+
         # Sort characters radially around the centroid
         characters, regions = _get_circular_order(characters, regions)
         
@@ -1270,10 +1288,27 @@ def infer_coin(image_path: str) -> dict:
         for i, r in enumerate(regions):
             r["regionIndex"] = i
 
-        # Now determine the primary era based on the OCR template match
-        primary_class = "unknown"
-        if best_legend_key:
-            primary_class = best_legend_key
+        avg_char_conf = sum(c["confidence"] for c in characters) / len(characters) if characters else 0.0
+
+        # If characters detected but no ruler matches, directly alert user!
+        if not best_legend_key:
+            return {
+                "scan_mode": "coin",
+                "era_scores": [],
+                "primary_era": "No King Found",
+                "primary_confidence": round(avg_char_conf, 4),
+                "threshold": 0.45,
+                "is_confident": False,
+                "dynasty_context": "Brahmi Legend Unidentifiable",
+                "script": "Brahmi",
+                "transliteration": "".join(c.get("iast", "") for c in characters),
+                "translation": "Brahmi characters detected, but the inscription does not match any known Western Kshatrapa ruler formula.",
+                "regions": regions,
+                "alert": "no_king_found",
+                "father": "Unknown",
+            }
+
+        primary_class = best_legend_key
         ctx = _get_era_context(primary_class)
         
         # Update the regions with the historically accurate dynasty context
@@ -1383,16 +1418,23 @@ def infer_coin(image_path: str) -> dict:
                 primary_conf = score_item["confidence"]
                 break
 
+        is_confident = (primary_conf >= 0.45)
+        alert = None if is_confident else "low_confidence"
+
         return {
             "scan_mode": "coin",
             "era_scores": era_scores,
-            "primary_era": ctx["era"],
+            "primary_era": ctx["era"] if is_confident else "No King Found",
             "primary_confidence": primary_conf,
-            "dynasty_context": ctx["dynasty"],
+            "threshold": 0.45,
+            "is_confident": is_confident,
+            "dynasty_context": ctx["dynasty"] if is_confident else "Below Identification Threshold",
             "script": ctx["script"],
-            "transliteration": ctx["transliteration"],
-            "translation": ctx["translation"],
+            "transliteration": ctx["transliteration"] if is_confident else "—",
+            "translation": ctx["translation"] if is_confident else "Confidence is below required threshold (45%). Ruler cannot be confirmed reliably.",
             "regions": regions,
+            "alert": alert,
+            "father": ctx.get("father", "Unknown") if is_confident else "Unknown",
         }
 
     except Exception as exc:
@@ -1521,20 +1563,20 @@ def infer_character(image_path: str) -> dict:
             predicted_legend = match_info.get("legend", "")
 
         if not regions:
-            # No characters detected
-            regions = [
-                {
-                    "regionIndex": 0,
-                    "boundingBox": {"left": 0.05, "top": 0.05, "width": 0.9, "height": 0.9},
-                    "scriptName": "Brahmi",
-                    "originalText": "",
-                    "transliteration": "—",
-                    "translation": "No Brahmi characters detected",
-                    "dynastyContext": "Brahmi Script – Handwritten / Distorted Character Recognition",
-                    "confidence": 0.0,
-                    "glyphCount": 0,
-                }
-            ]
+            # No characters detected - return clean empty list with alert!
+            return {
+                "scan_mode": "character",
+                "characters": [],
+                "regions": [],
+                "primary_confidence": 0.0,
+                "threshold": 0.45,
+                "is_confident": False,
+                "predicted_king_from_text": "None",
+                "predicted_father_from_text": "None",
+                "predicted_legend": "",
+                "alert": "no_brahmi_found",
+                "message": "No Brahmi characters detected on this image.",
+            }
 
         return {
             "scan_mode": "character",
@@ -1640,6 +1682,7 @@ def infer_coin_classification(image_path: str, use_tta: bool = True) -> dict:
                 probs = F.softmax(logits, dim=-1).squeeze(0).cpu().numpy()
             method_name = "arcface_resnet18_single_view"
 
+        CONFIDENCE_THRESHOLD = 0.40
         sorted_indices = np.argsort(probs)[::-1]
         best_idx = sorted_indices[0]
         predicted_king = class_names[best_idx]
@@ -1654,18 +1697,38 @@ def infer_coin_classification(image_path: str, use_tta: bool = True) -> dict:
             for r, idx in enumerate(sorted_indices[:5])
         ]
 
+        is_confident = (best_conf >= CONFIDENCE_THRESHOLD)
+        if not is_confident:
+            return {
+                "scan_mode": "classification",
+                "predicted_king": "No King Found",
+                "confidence": round(best_conf, 4),
+                "threshold": CONFIDENCE_THRESHOLD,
+                "is_confident": False,
+                "top_predictions": top5_preds,
+                "dynasty_context": "Confidence Below Identification Threshold",
+                "script": "Brahmi",
+                "transliteration": "—",
+                "translation": "Confidence is below the identification threshold (40%). Inscription or portrait flan is unidentifiable.",
+                "father": "Unknown",
+                "alert": "low_confidence_no_king",
+            }
+
         ctx = _get_era_context(predicted_king)
 
         return {
             "scan_mode": "classification",
             "predicted_king": predicted_king,
             "confidence": round(best_conf, 4),
+            "threshold": CONFIDENCE_THRESHOLD,
+            "is_confident": True,
             "top_predictions": top5_preds,
             "dynasty_context": ctx.get("dynasty", "Western Kshatrapas"),
             "script": ctx.get("script", "Brahmi"),
             "transliteration": ctx.get("transliteration", "—"),
             "translation": ctx.get("translation", "—"),
             "father": ctx.get("father", "Unknown"),
+            "alert": None,
         }
 
     except Exception as exc:
@@ -1709,13 +1772,39 @@ def infer_paired_coins(obverse_path: str, reverse_path: str, use_genealogy: bool
             use_genealogy=use_genealogy,
         )
 
+        CONFIDENCE_THRESHOLD = 0.40
         predicted_king = res["predicted_king"]
+        confidence = res["confidence"]
+        is_confident = (confidence >= CONFIDENCE_THRESHOLD and predicted_king != "No King Found")
+
+        if not is_confident:
+            return {
+                "scan_mode": "paired_classification",
+                "predicted_king": "No King Found",
+                "confidence": confidence,
+                "threshold": CONFIDENCE_THRESHOLD,
+                "is_confident": False,
+                "top_predictions": res["top_predictions"],
+                "disambiguation_applied": False,
+                "disambiguation_note": f"Confidence ({confidence * 100:.1f}%) is below required threshold (40.0%).",
+                "dynasty_context": "Unidentified Ruler / Below Threshold",
+                "script": "Brahmi",
+                "transliteration": "—",
+                "translation": "Coin faces could not be matched with sufficient certainty. No ruler confirmed.",
+                "father": "Unknown",
+                "description": "Flan wear or inscription quality is insufficient for positive royal attribution.",
+                "rules": [],
+                "alert": "low_confidence_no_king",
+            }
+
         ctx = _get_era_context(predicted_king)
 
         return {
             "scan_mode": "paired_classification",
             "predicted_king": predicted_king,
-            "confidence": res["confidence"],
+            "confidence": confidence,
+            "threshold": CONFIDENCE_THRESHOLD,
+            "is_confident": True,
             "top_predictions": res["top_predictions"],
             "disambiguation_applied": res["disambiguation_applied"],
             "disambiguation_note": res["disambiguation_note"],
@@ -1726,6 +1815,7 @@ def infer_paired_coins(obverse_path: str, reverse_path: str, use_genealogy: bool
             "father": ctx.get("father", "Unknown"),
             "description": ctx.get("description", ""),
             "rules": ctx.get("rules", []),
+            "alert": None,
         }
 
     except Exception as exc:

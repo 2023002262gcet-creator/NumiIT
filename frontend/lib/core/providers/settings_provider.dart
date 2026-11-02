@@ -18,8 +18,8 @@ class AppSettings {
     this.cameraInstructionsSeen = false,
     this.gridOverlay = false,
     this.flashDefault = 'off',
-    this.modelName = 'NumiIT-Stub',
-    this.modelVersion = '1.0.0-stub',
+    this.modelName = 'NumiIT-AI',
+    this.modelVersion = '2.0.0',
   });
 
   final Locale locale;
@@ -78,8 +78,8 @@ class SettingsNotifier extends Notifier<AppSettings> {
       cameraInstructionsSeen: sharedPrefs.getBool(_keyCameraInstr) ?? false,
       gridOverlay: sharedPrefs.getBool(_keyGrid) ?? false,
       flashDefault: sharedPrefs.getString(_keyFlash) ?? 'off',
-      modelName: 'NumiIT-Stub',
-      modelVersion: '1.0.0-stub',
+      modelName: 'NumiIT-AI',
+      modelVersion: '2.0.0',
     );
   }
 

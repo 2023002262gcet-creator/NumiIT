@@ -163,7 +163,7 @@ async def upload_paired_coins(
 
 def _unknown_result(mode: str, error: str | None = None) -> dict:
     """
-    Returns an explicit unknown result when model dependencies are unavailable
+    Returns an explicit alert result when model dependencies are unavailable
     or inference fails.
     """
     reason = error or "Model dependencies are not installed"
@@ -172,50 +172,57 @@ def _unknown_result(mode: str, error: str | None = None) -> dict:
             "scan_mode": "character",
             "characters": [],
             "regions": [],
+            "alert": "no_brahmi_found",
+            "message": "Character inference unavailable: " + reason,
             "error": reason,
         }
     elif mode in ("paired_classification", "paired"):
         return {
             "scan_mode": "paired_classification",
-            "predicted_king": "Unknown",
+            "predicted_king": "No King Found",
             "confidence": 0.0,
+            "threshold": 0.40,
+            "is_confident": False,
             "top_predictions": [],
             "disambiguation_applied": False,
             "disambiguation_note": "Inference unavailable",
-            "dynasty_context": "Unknown",
-            "script": "Unknown",
+            "dynasty_context": "Unidentified",
+            "script": "Brahmi",
             "transliteration": "—",
-            "translation": "Inference unavailable",
+            "translation": "Coin attribution unavailable",
             "father": "Unknown",
+            "alert": "service_unavailable",
             "error": reason,
         }
     elif mode in ("classify", "classification"):
         return {
             "scan_mode": "classification",
-            "predicted_king": "Unknown",
+            "predicted_king": "No King Found",
             "confidence": 0.0,
+            "threshold": 0.40,
+            "is_confident": False,
             "top_predictions": [],
-            "dynasty_context": "Unknown",
-            "script": "Unknown",
+            "dynasty_context": "Unidentified",
+            "script": "Brahmi",
             "transliteration": "—",
-            "translation": "Inference unavailable",
+            "translation": "Coin classification unavailable",
             "father": "Unknown",
+            "alert": "service_unavailable",
             "error": reason,
         }
-
     else:
         return {
             "scan_mode": "coin",
-            "era_scores": [
-                {"era": "Unknown", "class_name": "unknown",
-                 "confidence": 0.0, "is_primary": True},
-            ],
-            "primary_era": "Unknown",
+            "era_scores": [],
+            "primary_era": "No King Found",
             "primary_confidence": 0.0,
+            "threshold": 0.45,
+            "is_confident": False,
             "dynasty_context": "Unidentified",
-            "script": "Unknown",
+            "script": "None",
             "transliteration": "—",
-            "translation": "Coin identification unavailable",
+            "translation": "Coin identification unavailable: " + reason,
             "regions": [],
+            "alert": "no_brahmi_found",
             "error": reason,
         }

@@ -469,6 +469,13 @@ def predict_paired_coins(
                 disamb_applied = True
 
     final_pred_name = class_names[final_pred]
+    best_conf = float(p_base[final_pred])
+    CONFIDENCE_THRESHOLD = 0.40
+    if best_conf < CONFIDENCE_THRESHOLD:
+        final_pred_name = "No King Found"
+        disamb_note = "Attribution rejected: Confidence below 40% identification threshold."
+        disamb_applied = False
+
     top5_idx = np.argsort(p_base)[-5:][::-1]
 
     top_predictions = [

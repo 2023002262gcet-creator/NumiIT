@@ -13,364 +13,289 @@ class DetailsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rawTransliteration = scan.regions.map((r) => r.transliteration).join('');
-    var fullLegend = scan.regions.map((r) => r.transliteration).join('');
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Auto-format the continuous string into proper words for readability
-    fullLegend = fullLegend
-        .replaceAll(RegExp(r'rajno', caseSensitive: false), 'Rajno ')
-        .replaceAll(RegExp(r'mahaksatrapasa', caseSensitive: false), 'Mahaksatrapasa ')
-        .replaceAll(RegExp(r'ksatrapasa', caseSensitive: false), 'Ksatrapasa ')
-        .replaceAll(RegExp(r'putrasa', caseSensitive: false), 'putrasa ')
-        .replaceAll(RegExp(r'svami', caseSensitive: false), 'Svami ')
-        .replaceAll(RegExp(r'rudrasena', caseSensitive: false), 'Rudrasena ')
-        .replaceAll(RegExp(r'rudrasimha', caseSensitive: false), 'Rudrasimha ')
-        .replaceAll(RegExp(r'rudradaman', caseSensitive: false), 'Rudradaman ')
-        .replaceAll(RegExp(r'damajadasri', caseSensitive: false), 'Damajadasri ')
-        .replaceAll(RegExp(r'yasodaman', caseSensitive: false), 'Yasodaman ')
-        .replaceAll(RegExp(r'vijayasena', caseSensitive: false), 'Vijayasena ')
-        .replaceAll(RegExp(r'damasena', caseSensitive: false), 'Damasena ')
-        .replaceAll(RegExp(r'bhartrdaman', caseSensitive: false), 'Bhartrdaman ')
-        .replaceAll(RegExp(r'visvasena', caseSensitive: false), 'Visvasena ')
-        .replaceAll(RegExp(r'nahapana', caseSensitive: false), 'Nahapana ')
-        .replaceAll(RegExp(r'bhumaka', caseSensitive: false), 'Bhumaka ')
-        .replaceAll(RegExp(r'jivadaman', caseSensitive: false), 'Jivadaman ')
-        .replaceAll('  ', ' ')
-        .trim();
+    final primaryScore = scan.eraScores.firstWhere(
+      (e) => e.isPrimary,
+      orElse: () => scan.eraScores.isNotEmpty
+          ? scan.eraScores.first
+          : const EraScore(era: 'No King Found', className: 'unknown', confidence: 0.0, isPrimary: false),
+    );
 
-    // If it couldn't match anything and is still a single giant string, just space-separate characters
-    if (!fullLegend.contains(' ') && fullLegend.length > 10) {
-      fullLegend = scan.regions.map((r) => r.transliteration).join(' ');
-    }
-
-    final detectedCharacters = scan.regions.map((r) => r.fontChar.isNotEmpty ? r.fontChar : r.originalText).where((t) => t.isNotEmpty).join(' ');
+    final isUnidentified = scan.primaryEra == 'No King Found' ||
+        scan.primaryEra == 'No Brahmi Found' ||
+        primaryScore.className == 'unknown' ||
+        scan.primaryConfidence < 0.40;
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        if (scan.regions.isNotEmpty) ...[
-          Text('Detected Characters', style: AppTypography.display(16, color: Theme.of(context).colorScheme.onSurface)),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 110,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: scan.regions.length,
-              itemBuilder: (context, index) {
-                final region = scan.regions[index];
-                final charText = region.fontChar.isNotEmpty ? region.fontChar : (region.originalText.isNotEmpty ? region.originalText : '?');
-                return Container(
-                  width: 85,
-                  margin: const EdgeInsets.only(right: 12, bottom: 8, top: 4),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: Theme.of(context).brightness == Brightness.dark
-                          ? [Colors.white.withOpacity(0.08), Colors.white.withOpacity(0.03)]
-                          : [Colors.black.withOpacity(0.03), Colors.black.withOpacity(0.01)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: AppColors.accent.withOpacity(0.2),
-                      width: 1,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.03),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        charText,
-                        style: AppTypography.script(26,
-                            color: AppColors.accent, useCustomFont: region.fontChar.isNotEmpty),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        region.transliteration,
-                        style: AppTypography.body(14,
-                            color: Theme.of(context).colorScheme.onSurface,
-                            weight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${(region.confidence * 100).toStringAsFixed(0)}%',
-                        style: AppTypography.body(10,
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurface
-                                .withOpacity(0.5)),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 24),
-        ],
-        if (detectedCharacters.isNotEmpty) ...[
-          Text('Detected Character Text', style: AppTypography.display(16, color: Theme.of(context).colorScheme.onSurface)),
-          const SizedBox(height: 8),
+        // 1. Direct Alert if Unidentified or Low Confidence
+        if (isUnidentified) ...[
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: Theme.of(context).brightness == Brightness.dark ? Colors.white10 : Colors.black.withOpacity(0.05),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(detectedCharacters, style: AppTypography.script(26, color: Theme.of(context).colorScheme.onSurface, useCustomFont: true)),
-          ),
-          const SizedBox(height: 24),
-        ],
-        if (rawTransliteration.isNotEmpty) ...[
-          Text('Transliteration (Raw)', style: AppTypography.display(16, color: Theme.of(context).colorScheme.onSurface)),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Theme.of(context).brightness == Brightness.dark ? Colors.white10 : Colors.black.withOpacity(0.05),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(rawTransliteration, style: AppTypography.body(16, color: Theme.of(context).colorScheme.onSurface)),
-          ),
-          const SizedBox(height: 24),
-        ],
-        if (fullLegend.isNotEmpty) ...[
-          Text('Whole String Sentence (Formatted)', style: AppTypography.display(16, color: Theme.of(context).colorScheme.onSurface)),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Theme.of(context).brightness == Brightness.dark ? Colors.white10 : Colors.black.withOpacity(0.05),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(fullLegend, style: AppTypography.body(16, color: Theme.of(context).colorScheme.onSurface)),
-          ),
-          const SizedBox(height: 32),
-        ],
-
-        Builder(
-          builder: (context) {
-            final primaryScore = scan.eraScores.firstWhere(
-              (e) => e.isPrimary,
-              orElse: () => scan.eraScores.isNotEmpty
-                  ? scan.eraScores.first
-                  : const EraScore(era: 'Unknown', className: 'unknown', confidence: 0.0, isPrimary: false),
-            );
-            
-            if (primaryScore.className == 'unknown') {
-              return const SizedBox.shrink();
-            }
-            
-            return Container(
-              margin: const EdgeInsets.only(bottom: 24),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: Theme.of(context).brightness == Brightness.dark
-                      ? [const Color(0xFF1E2648), const Color(0xFF151B38)]
-                      : [const Color(0xFFF0F4FF), const Color(0xFFE6EDFF)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: AppColors.accent.withOpacity(0.3),
-                  width: 1.5,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+              color: isDark ? const Color(0xFF261D1A) : const Color(0xFFFFF3E0),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: Colors.amber.shade700.withValues(alpha: 0.5),
+                width: 1.5,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.person_off_rounded, color: Colors.amber.shade700, size: 26),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'No Matching Ruler Confirmed',
+                        style: AppTypography.display(17, weight: FontWeight.bold)
+                            .copyWith(color: isDark ? Colors.amber.shade200 : Colors.amber.shade900),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'The detected legend does not match any known Western Kshatrapa royal formula with sufficient certainty. NumiIT refrains from hallucinating uncertain attributions.',
+                  style: AppTypography.body(13, color: isDark ? Colors.white70 : Colors.black87),
+                ),
+                const SizedBox(height: 14),
+                // Exact Confidence vs Threshold display
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.black26 : Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.amber.shade700.withValues(alpha: 0.2)),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Icon(Icons.history_edu, color: AppColors.accent, size: 24),
-                      const SizedBox(width: 8),
-                      Expanded(
+                      Text(
+                        'Match Confidence: ${(scan.primaryConfidence * 100).round()}%',
+                        style: AppTypography.body(13, weight: FontWeight.bold),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.shade700.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
                         child: Text(
-                          'Era Analysis: ${primaryScore.era}',
-                          style: AppTypography.display(18,
-                              color: Theme.of(context).colorScheme.onSurface),
+                          'Required Threshold: 45%',
+                          style: AppTypography.body(11, color: Colors.amber.shade800, weight: FontWeight.bold),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  if (primaryScore.dynasty != null)
-                    Text(
-                      primaryScore.dynasty!,
-                      style: AppTypography.body(14,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurface
-                              .withOpacity(0.7),
-                          weight: FontWeight.bold),
-                    ),
-                  const Divider(height: 24, thickness: 1),
-                  
-                  if (primaryScore.transliteration != null) ...[
-                    _buildEraDetailRow(
-                      context,
-                      label: 'Standard Transliteration',
-                      value: primaryScore.transliteration!,
-                      valueStyle: AppTypography.body(15,
-                          color: Theme.of(context).colorScheme.onSurface,
-                          weight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  
-                  if (primaryScore.translation != null) ...[
-                    _buildEraDetailRow(
-                      context,
-                      label: 'Standard Translation',
-                      value: primaryScore.translation!,
-                      valueStyle: AppTypography.body(15,
-                          color: AppColors.accentAlt,
-                          weight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  
-                  if (primaryScore.father != null) ...[
-                    _buildEraDetailRow(
-                      context,
-                      label: 'Father / Predecessor',
-                      value: primaryScore.father!,
-                      valueStyle: AppTypography.body(15,
-                          color: Theme.of(context).colorScheme.onSurface),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  
-                  if (primaryScore.legend != null) ...[
-                    Text(
-                      'Expected Legend Sentence Template',
-                      style: AppTypography.body(12,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurface
-                              .withOpacity(0.6)),
-                    ),
-                    const SizedBox(height: 6),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+        ] else ...[
+          // 2. Verified Ruler Card (Clean & Easy to Read)
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: isDark
+                    ? [const Color(0xFF1E2648), const Color(0xFF151B38)]
+                    : [const Color(0xFFF0F4FF), const Color(0xFFE6EDFF)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: AppColors.accent.withValues(alpha: 0.4),
+                width: 1.5,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
                     Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(10),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? Colors.black38
-                            : Colors.black.withOpacity(0.04),
+                        color: AppColors.accent.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurface
-                              .withOpacity(0.1),
-                        ),
                       ),
                       child: Text(
-                        primaryScore.legend!,
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 12,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurface
-                              .withOpacity(0.9),
-                        ),
+                        '👑 CONFIRMED RULER',
+                        style: AppTypography.body(11, color: AppColors.accent, weight: FontWeight.bold),
                       ),
                     ),
-                    const SizedBox(height: 16),
-                  ],
-                  
-                  if (primaryScore.rules != null && primaryScore.rules!.isNotEmpty) ...[
                     Text(
-                      'Era Identification Rules Applied',
-                      style: AppTypography.body(14,
-                          color: Theme.of(context).colorScheme.onSurface,
-                          weight: FontWeight.bold),
+                      '${(primaryScore.confidence * 100).round()}% Confidence',
+                      style: AppTypography.body(12, color: AppColors.accent, weight: FontWeight.bold),
                     ),
-                    const SizedBox(height: 8),
-                    ...primaryScore.rules!.map((rule) => Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Icon(
-                                Icons.check_circle_outline,
-                                color: AppColors.successGreen,
-                                size: 16,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  rule,
-                                  style: AppTypography.body(13,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface
-                                          .withOpacity(0.8)),
-                                ),
-                              ),
-                            ],
-                          ),
-                        )),
                   ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  primaryScore.era,
+                  style: AppTypography.display(24, weight: FontWeight.bold),
+                ),
+                if (primaryScore.dynasty != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    primaryScore.dynasty!,
+                    style: AppTypography.body(13, color: AppColors.accent, weight: FontWeight.w600),
+                  ),
                 ],
+                if (primaryScore.father != null && primaryScore.father != 'Unknown') ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const Icon(Icons.family_restroom, size: 16, color: AppColors.textSecondary),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Father / Predecessor: ${primaryScore.father}',
+                        style: AppTypography.body(13, color: isDark ? Colors.white70 : Colors.black87),
+                      ),
+                    ],
+                  ),
+                ],
+                const Divider(height: 24, thickness: 1),
+                // Threshold & Confidence Bar
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Identification Certainty', style: AppTypography.body(12, color: AppColors.textSecondary)),
+                        Text('Threshold: 45%', style: AppTypography.body(11, color: AppColors.textSecondary)),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: LinearProgressIndicator(
+                        value: primaryScore.confidence.clamp(0.0, 1.0),
+                        minHeight: 8,
+                        backgroundColor: isDark ? Colors.white12 : Colors.black12,
+                        valueColor: const AlwaysStoppedAnimation<Color>(AppColors.accent),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+        ],
+
+        // 3. Detected Inscription & Transliteration Card
+        if (scan.regions.isNotEmpty) ...[
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: isDark ? AppColors.primaryMid.withValues(alpha: 0.5) : Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.08),
               ),
-            );
-          },
-        ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Detected Inscription Characters',
+                  style: AppTypography.body(12, color: AppColors.textSecondary, weight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 90,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: scan.regions.length,
+                    itemBuilder: (context, index) {
+                      final region = scan.regions[index];
+                      final charText = region.fontChar.isNotEmpty
+                          ? region.fontChar
+                          : (region.originalText.isNotEmpty ? region.originalText : '?');
+                      return Container(
+                        width: 75,
+                        margin: const EdgeInsets.only(right: 10),
+                        decoration: BoxDecoration(
+                          color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.03),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppColors.accent.withValues(alpha: 0.2)),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              charText,
+                              style: AppTypography.script(24,
+                                  color: AppColors.accent, useCustomFont: region.fontChar.isNotEmpty),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              region.transliteration,
+                              style: AppTypography.body(12, weight: FontWeight.bold),
+                            ),
+                            Text(
+                              '${(region.confidence * 100).round()}%',
+                              style: AppTypography.body(10, color: AppColors.textSecondary),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                if (primaryScore.transliteration != null && primaryScore.transliteration!.isNotEmpty) ...[
+                  const Divider(height: 24),
+                  Text(
+                    'Standard Brahmi Legend Formula:',
+                    style: AppTypography.body(11, color: AppColors.textSecondary, weight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    primaryScore.transliteration!,
+                    style: AppTypography.body(14, weight: FontWeight.bold),
+                  ),
+                ],
+                if (primaryScore.translation != null && primaryScore.translation!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'English Translation:',
+                    style: AppTypography.body(11, color: AppColors.textSecondary, weight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '“${primaryScore.translation!}”',
+                    style: AppTypography.body(13, color: isDark ? Colors.amber.shade200 : AppColors.primaryMid, weight: FontWeight.w500),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+        ],
+
+        // 4. Candidate Distribution
         if (scan.eraScores.isNotEmpty)
           EraConfidencePanel(
             eraScores: scan.eraScores,
             compact: false,
-          )
-        else
-          Center(
-            child: Text(
-              'No ruler analysis available for this scan.',
-              style: AppTypography.body(14, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-            ),
-          )
-      ],
-    );
-  }
-
-  Widget _buildEraDetailRow(
-    BuildContext context, {
-    required String label,
-    required String value,
-    TextStyle? valueStyle,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: AppTypography.body(12,
-              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          style: valueStyle ??
-              AppTypography.body(15,
-                  color: Theme.of(context).colorScheme.onSurface),
-        ),
+          ),
       ],
     );
   }

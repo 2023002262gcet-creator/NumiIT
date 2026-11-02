@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/services/api_service.dart';
+import '../../shared/widgets/web_footer.dart';
 
 class AdminDashboardScreen extends ConsumerStatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -192,29 +193,151 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isWide = MediaQuery.sizeOf(context).width > 800;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Admin Console'),
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: Colors.amber,
-          labelColor: Colors.amber,
-          unselectedLabelColor: isDark ? Colors.white70 : Colors.black54,
-          labelStyle: AppTypography.body(13, weight: FontWeight.bold),
-          tabs: const [
-            Tab(icon: Icon(Icons.people), text: 'Users'),
-            Tab(icon: Icon(Icons.history), text: 'Global Scans'),
-            Tab(icon: Icon(Icons.health_and_safety_outlined), text: 'Diagnostics'),
-          ],
-        ),
-      ),
-      body: TabBarView(
-        controller: _tabController,
+      backgroundColor: Colors.transparent,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildUsersTab(isDark),
-          _buildScansTab(isDark),
-          _buildDiagnosticsTab(isDark),
+          // 1. In-Page Top Navigation & Banner (Always provides explicit Back navigation)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.arrow_back, size: 16),
+                      label: const Text('Back to Settings'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: isDark ? Colors.white : AppColors.textPrimary,
+                        side: BorderSide(
+                          color: isDark ? Colors.white24 : Colors.black12,
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      onPressed: () {
+                        if (context.canPop()) {
+                          context.pop();
+                        } else {
+                          context.go('/settings');
+                        }
+                      },
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.amber.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.amber, width: 1),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.admin_panel_settings, color: Colors.amber, size: 14),
+                          SizedBox(width: 4),
+                          Text(
+                            'Administrator Portal',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.amber,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: Colors.amber.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.shield_outlined, color: Colors.amber, size: 24),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Admin Console',
+                            style: AppTypography.display(20, weight: FontWeight.bold),
+                          ),
+                          Text(
+                            'User governance, scan verification, and live diagnostics.',
+                            style: AppTypography.body(12, color: AppColors.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          // 2. Styled TabBar
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? AppColors.primaryMid.withValues(alpha: 0.6)
+                  : Colors.grey.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: TabBar(
+              controller: _tabController,
+              indicatorColor: AppColors.accent,
+              indicatorSize: TabBarIndicatorSize.tab,
+              indicator: BoxDecoration(
+                color: AppColors.accent.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.accent, width: 1.5),
+              ),
+              labelColor: AppColors.accent,
+              unselectedLabelColor: isDark ? Colors.white70 : Colors.black54,
+              labelStyle: AppTypography.body(13, weight: FontWeight.bold),
+              tabs: [
+                Tab(
+                  icon: const Icon(Icons.people_outline, size: 18),
+                  text: 'Users (${_users.length})',
+                ),
+                Tab(
+                  icon: const Icon(Icons.history_edu_outlined, size: 18),
+                  text: 'Global Scans (${_scans.length})',
+                ),
+                const Tab(
+                  icon: Icon(Icons.monitor_heart_outlined, size: 18),
+                  text: 'Diagnostics',
+                ),
+              ],
+            ),
+          ),
+
+          // 3. TabBar Views
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _buildUsersTab(isDark),
+                _buildScansTab(isDark),
+                _buildDiagnosticsTab(isDark, isWide),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -455,7 +578,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     );
   }
 
-  Widget _buildDiagnosticsTab(bool isDark) {
+  Widget _buildDiagnosticsTab(bool isDark, bool isWide) {
     if (_isLoadingDiagnostics) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -581,6 +704,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
               onPressed: _loadDiagnostics,
             ),
           ),
+          if (isWide) ...[
+            const SizedBox(height: 32),
+            const WebFooter(),
+          ],
         ],
       ),
     );

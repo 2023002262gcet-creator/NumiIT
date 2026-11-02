@@ -29,11 +29,13 @@ class CameraScreen extends ConsumerStatefulWidget {
 }
 
 class _CameraScreenState extends ConsumerState<CameraScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   CameraController? _controller;
   List<CameraDescription> _cameras = [];
   bool _permissionDenied = false;
   bool _initializing = true;
+  String? _errorMessage;
+  Timer? _watchdogTimer;
   bool _capturing = false;
   String _flashMode = 'off';
   CameraMode _mode = CameraMode.single;
@@ -45,16 +47,45 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _scanLineController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 2),
     )..repeat();
+
     if (kIsWeb) {
       _initializing = false;
     } else {
       _initCamera();
     }
     _maybeShowInstructions();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _watchdogTimer?.cancel();
+    _scanLineController.dispose();
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final CameraController? cameraController = _controller;
+
+    if (cameraController == null || !cameraController.value.isInitialized) {
+      if (state == AppLifecycleState.resumed && !_permissionDenied) {
+        _initCamera();
+      }
+      return;
+    }
+
+    if (state == AppLifecycleState.inactive) {
+      cameraController.dispose();
+    } else if (state == AppLifecycleState.resumed) {
+      _setupController(cameraController.description);
+    }
   }
 
   Future<void> _maybeShowInstructions() async {
@@ -77,38 +108,108 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
   }
 
   Future<void> _initCamera() async {
-    final status = await Permission.camera.request();
-    if (!status.isGranted) {
+    _watchdogTimer?.cancel();
+    if (mounted) {
       setState(() {
-        _permissionDenied = true;
-        _initializing = false;
+        _initializing = true;
+        _errorMessage = null;
+        _permissionDenied = false;
       });
-      return;
     }
 
-    _cameras = await availableCameras();
-    if (_cameras.isEmpty) {
-      setState(() => _initializing = false);
-      return;
-    }
+    // Safety watchdog: ensure UI is never stuck on spinner forever
+    _watchdogTimer = Timer(const Duration(seconds: 7), () {
+      if (mounted && _initializing && (_controller == null || !_controller!.value.isInitialized)) {
+        setState(() {
+          _initializing = false;
+          _errorMessage = 'Camera initialization timed out. You can retry or choose a coin photo from your gallery.';
+        });
+      }
+    });
 
-    await _setupController(_cameras.first);
-    final recent = await ref.read(historyProvider.notifier).getRecent(limit: 1);
-    if (recent.isNotEmpty) {
-      setState(() => _lastThumbPath = recent.first.imageThumbnailPath);
+    try {
+      if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS)) {
+        final status = await Permission.camera.request();
+        if (!status.isGranted) {
+          _watchdogTimer?.cancel();
+          if (mounted) {
+            setState(() {
+              _permissionDenied = true;
+              _initializing = false;
+            });
+          }
+          return;
+        }
+      }
+
+      _cameras = await availableCameras();
+      if (_cameras.isEmpty) {
+        _watchdogTimer?.cancel();
+        if (mounted) {
+          setState(() {
+            _initializing = false;
+            _errorMessage = 'No camera hardware detected on this device. You can pick an image from the gallery to scan.';
+          });
+        }
+        return;
+      }
+
+      await _setupController(_cameras.first);
+      _watchdogTimer?.cancel();
+
+      final recent = await ref.read(historyProvider.notifier).getRecent(limit: 1);
+      if (recent.isNotEmpty && mounted) {
+        setState(() => _lastThumbPath = recent.first.imageThumbnailPath);
+      }
+    } catch (e) {
+      _watchdogTimer?.cancel();
+      debugPrint('Error initializing camera: $e');
+      if (mounted) {
+        setState(() {
+          _initializing = false;
+          _errorMessage = 'Unable to access camera: $e';
+        });
+      }
     }
   }
 
   Future<void> _setupController(CameraDescription camera) async {
-    await _controller?.dispose();
-    _controller = CameraController(
-      camera,
+    try {
+      await _controller?.dispose();
+    } catch (_) {}
+
+    // Fallback order: High -> Medium -> Low
+    const presets = [
       ResolutionPreset.high,
-      enableAudio: false,
-    );
-    await _controller!.initialize();
+      ResolutionPreset.medium,
+      ResolutionPreset.low,
+    ];
+
+    for (final preset in presets) {
+      try {
+        _controller = CameraController(
+          camera,
+          preset,
+          enableAudio: false,
+        );
+        await _controller!.initialize();
+        if (mounted) {
+          setState(() {
+            _initializing = false;
+            _errorMessage = null;
+          });
+        }
+        return;
+      } catch (e) {
+        debugPrint('Camera preset $preset failed: $e');
+      }
+    }
+
     if (mounted) {
-      setState(() => _initializing = false);
+      setState(() {
+        _initializing = false;
+        _errorMessage = 'Camera hardware could not be initialized with supported presets.';
+      });
     }
   }
 
@@ -121,7 +222,6 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
     );
     setState(() => _initializing = true);
     await _setupController(next);
-    setState(() => _initializing = false);
   }
 
   Future<void> _cycleFlash() async {
@@ -219,13 +319,6 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
   }
 
   @override
-  void dispose() {
-    _scanLineController.dispose();
-    _controller?.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     if (kIsWeb) {
       return _buildWebGalleryScreen(context);
@@ -237,6 +330,11 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           foregroundColor: Colors.white,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => context.canPop() ? context.pop() : context.go('/home'),
+          ),
+          title: const Text('Camera Permission'),
         ),
         body: Center(
           child: Padding(
@@ -248,12 +346,92 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
                 const SizedBox(height: 16),
                 Text(
                   'Camera permission required',
-                  style: AppTypography.body(16, color: Colors.white),
+                  style: AppTypography.body(16, color: Colors.white, weight: FontWeight.w600),
                 ),
-                const SizedBox(height: 16),
-                ElevatedButton(
+                const SizedBox(height: 8),
+                Text(
+                  'NumiIT needs camera access to scan coins. Please grant access in Settings, or import a photo from your gallery.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.body(13, color: Colors.white70),
+                ),
+                const SizedBox(height: 24),
+                ElevatedButton.icon(
                   onPressed: openAppSettings,
-                  child: const Text('Open Settings'),
+                  icon: const Icon(Icons.settings),
+                  label: const Text('Open Settings'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.accent,
+                    foregroundColor: AppColors.primaryDark,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _gallery,
+                  icon: const Icon(Icons.photo_library, color: Colors.white),
+                  label: const Text('Pick from Gallery', style: TextStyle(color: Colors.white)),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Colors.white30),
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (_errorMessage != null || (_cameras.isEmpty && !_initializing)) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          foregroundColor: Colors.white,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => context.canPop() ? context.pop() : context.go('/home'),
+          ),
+          title: const Text('Camera'),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.videocam_off_outlined, size: 64, color: Colors.amber),
+                const SizedBox(height: 16),
+                Text(
+                  'Camera Unavailable',
+                  style: AppTypography.body(16, color: Colors.white, weight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _errorMessage ?? 'Unable to connect to camera on this device.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.body(13, color: Colors.white70),
+                ),
+                const SizedBox(height: 24),
+                ElevatedButton.icon(
+                  onPressed: _initCamera,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Retry Camera'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.accent,
+                    foregroundColor: AppColors.primaryDark,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _gallery,
+                  icon: const Icon(Icons.photo_library, color: Colors.white),
+                  label: const Text('Pick from Gallery', style: TextStyle(color: Colors.white)),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Colors.white30),
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  ),
                 ),
               ],
             ),
@@ -263,9 +441,32 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
     }
 
     if (_initializing || _controller == null || !_controller!.value.isInitialized) {
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: Colors.black,
-        body: Center(child: CircularProgressIndicator(color: Colors.white)),
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          foregroundColor: Colors.white,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => context.canPop() ? context.pop() : context.go('/home'),
+          ),
+        ),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(color: AppColors.accent),
+              const SizedBox(height: 16),
+              const Text('Starting camera...', style: TextStyle(color: Colors.white70, fontSize: 13)),
+              const SizedBox(height: 20),
+              TextButton.icon(
+                onPressed: _gallery,
+                icon: const Icon(Icons.photo_library, color: Colors.white60, size: 18),
+                label: const Text('Pick from Gallery instead', style: TextStyle(color: Colors.white60, fontSize: 13)),
+              ),
+            ],
+          ),
+        ),
       );
     }
 

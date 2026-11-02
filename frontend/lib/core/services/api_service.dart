@@ -127,8 +127,11 @@ class ApiService {
     return data['access_token'] as String;
   }
 
-  Future<Map<String, dynamic>> getCurrentUser() async {
-    final response = await _client.dio.get('/users/me');
+  Future<Map<String, dynamic>> getCurrentUser([String? token]) async {
+    final options = (token != null && token.isNotEmpty)
+        ? Options(headers: {'Authorization': 'Bearer $token'})
+        : null;
+    final response = await _client.dio.get('/users/me', options: options);
     return response.data as Map<String, dynamic>;
   }
 
