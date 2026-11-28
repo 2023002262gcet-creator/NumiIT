@@ -1,5 +1,5 @@
 from datetime import datetime
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class BoundingBox(BaseModel):
@@ -24,6 +24,8 @@ class DetectedRegionSchema(BaseModel):
 class ScanBase(BaseModel):
     image_path: str
     thumbnail_path: str
+    reverse_image_path: str | None = None
+    scan_mode: str = "coin"
     primary_script: str
     primary_confidence: float
     notes: str | None = None
@@ -43,11 +45,16 @@ class ScanUpdate(BaseModel):
 
 
 class ScanRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
+    scan_uuid: str | None = None
     user_id: int | None = None
     user_email: str
     image_path: str
     thumbnail_path: str
+    reverse_image_path: str | None = None
+    scan_mode: str = "coin"
     primary_script: str
     primary_confidence: float
     notes: str | None = None
@@ -55,6 +62,3 @@ class ScanRead(BaseModel):
     is_starred: bool
     regions: list[DetectedRegionSchema]
     scanned_at: datetime
-
-    class Config:
-        from_attributes = True

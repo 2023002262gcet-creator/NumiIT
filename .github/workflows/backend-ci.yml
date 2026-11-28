@@ -1,0 +1,68 @@
+name: Backend CI
+
+on:
+  push:
+    branches: ["main", "master"]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-ci.yml"
+  pull_request:
+    branches: ["main", "master"]
+    paths:
+      - "backend/**"
+
+jobs:
+  test-and-lint:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend and dev dependencies (CPU-only PyTorch)
+        run: |
+          python -m pip install --upgrade pip
+          pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
+          pip install pytest httpx ruff pip-audit
+
+      - name: Run Ruff lint checks
+        run: ruff check app tests
+
+      - name: Verify Alembic migration configuration
+        env:
+          ENVIRONMENT: testing
+          DATABASE_URL: sqlite:///./ci_alembic.db
+          SECRET_KEY: ci-test-secret-key-at-least-32-characters-long
+        run: |
+          alembic heads
+          alembic upgrade head
+          rm -f ci_alembic.db
+
+      - name: Run automated test suite
+        env:
+          ENVIRONMENT: testing
+          SECRET_KEY: ci-test-secret-key-at-least-32-characters-long
+        run: pytest -v
+
+      - name: Run dependency security audit
+        run: pip-audit -r requirements.txt
+
+  docker-build:
+    runs-on: ubuntu-24.04
+    needs: test-and-lint
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build production Docker image
+        run: docker build -f backend/Dockerfile -t numiit-backend:ci backend

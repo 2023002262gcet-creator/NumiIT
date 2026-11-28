@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import math
+import threading
 from pathlib import Path
 from typing import Any
 import cv2
@@ -22,58 +23,72 @@ try:
 except ImportError:
     Levenshtein = None
 
+from app.core.config import get_settings
+
 logger = logging.getLogger(__name__)
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Absolute paths to the two trained model weights
+# Absolute paths to the trained model weights
 # ─────────────────────────────────────────────────────────────────────────────
 
-# Try to find the models inside the backend folder first (new location), then fall back to the repo root (old location)
 _BACKEND_ROOT = Path(__file__).resolve().parents[2]
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
-if (_BACKEND_ROOT / "runs_coins_final").exists():
-    _MODEL_ROOT = _BACKEND_ROOT
-else:
-    _MODEL_ROOT = _REPO_ROOT
 
-COIN_MODEL_PATH = (
-    _MODEL_ROOT
-    / "runs_coins_final"
-    / "segment"
-    / "brahmi_coins_identification"
-    / "initial_19_coins"
-    / "weights"
-    / "best.pt"
-)
+def resolve_model_paths() -> dict[str, Path]:
+    """Resolve model checkpoint paths from configured models_dir, backend, or repo root."""
+    configured = get_settings().models_dir.strip()
+    if configured:
+        model_root = Path(configured).resolve()
+    elif (_BACKEND_ROOT / "runs_coins_final").exists():
+        model_root = _BACKEND_ROOT
+    else:
+        model_root = _REPO_ROOT
 
-CHAR_MODEL_PATH = (
-    _MODEL_ROOT
-    / "runs_characters"
-    / "segment"
-    / "brahmi_character_handwritten_identification"
-    / "handwritten_character"
-    / "weights"
-    / "best.pt"
-)
+    coin_model_path = (
+        model_root
+        / "runs_coins_final"
+        / "segment"
+        / "brahmi_coins_identification"
+        / "initial_19_coins"
+        / "weights"
+        / "best.pt"
+    )
+    char_model_path = (
+        model_root
+        / "runs_characters"
+        / "segment"
+        / "brahmi_character_handwritten_identification"
+        / "handwritten_character"
+        / "weights"
+        / "best.pt"
+    )
+    coin_classifier_path = model_root / "coins_classification" / "best_model.pth"
 
-COIN_CLASSIFIER_PATH = (
-    _MODEL_ROOT
-    / "coins_classification"
-    / "best_model.pth"
-)
+    if (model_root / "coins_classification" / "final_summary.json").exists():
+        paired_coin_dir = model_root / "coins_classification"
+    elif (_BACKEND_ROOT / "coins_classification" / "final_summary.json").exists():
+        paired_coin_dir = _BACKEND_ROOT / "coins_classification"
+    elif (model_root / "coins_classification" / "joint_siamese_224.pth").exists():
+        paired_coin_dir = model_root / "coins_classification"
+    elif (_BACKEND_ROOT.parent / "final").exists():
+        paired_coin_dir = _BACKEND_ROOT.parent / "final"
+    else:
+        paired_coin_dir = _REPO_ROOT / "final"
 
-# Method 1 Two-Sided (Paired) Model Directory (stored in coins_classification)
-if (_BACKEND_ROOT / "coins_classification" / "final_summary.json").exists():
-    PAIRED_COIN_DIR = _BACKEND_ROOT / "coins_classification"
-elif (_MODEL_ROOT / "coins_classification" / "final_summary.json").exists():
-    PAIRED_COIN_DIR = _MODEL_ROOT / "coins_classification"
-elif (_MODEL_ROOT / "coins_classification" / "joint_siamese_224.pth").exists():
-    PAIRED_COIN_DIR = _MODEL_ROOT / "coins_classification"
-elif (_BACKEND_ROOT.parent / "final").exists():
-    PAIRED_COIN_DIR = _BACKEND_ROOT.parent / "final"
-else:
-    PAIRED_COIN_DIR = _REPO_ROOT / "final"
+    return {
+        "coin_model": coin_model_path,
+        "char_model": char_model_path,
+        "coin_classifier": coin_classifier_path,
+        "paired_coin_dir": paired_coin_dir,
+    }
+
+
+_RESOLVED_PATHS = resolve_model_paths()
+COIN_MODEL_PATH = _RESOLVED_PATHS["coin_model"]
+CHAR_MODEL_PATH = _RESOLVED_PATHS["char_model"]
+COIN_CLASSIFIER_PATH = _RESOLVED_PATHS["coin_classifier"]
+PAIRED_COIN_DIR = _RESOLVED_PATHS["paired_coin_dir"]
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -811,9 +826,11 @@ KNOWN_LEGENDS: dict[str, dict[str, str]] = {
 # ─────────────────────────────────────────────────────────────────────────────
 
 class _ModelHolder:
-    """Lazy-loaded singleton holding both YOLO models."""
+    """Thread-safe lazy-loaded singleton holding YOLO and PyTorch models."""
 
     def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._torch_configured = False
         self._coin_model: Any | None = None
         self._char_model: Any | None = None
         self._classifier_model: Any | None = None
@@ -821,112 +838,157 @@ class _ModelHolder:
         self._coin_names: dict[int, str] = {}
         self._char_names: dict[int, str] = {}
         self._classifier_classes: list[str] = []
+        self._classifier_device: Any | None = None
         self._paired_classes: list[str] = []
         self._paired_cache: Any | None = None
         self._paired_device: Any | None = None
 
+    def _configure_cpu_torch(self) -> Any:
+        import torch
+
+        if not self._torch_configured:
+            threads = max(1, get_settings().ml_cpu_threads)
+            torch.set_num_threads(threads)
+            self._torch_configured = True
+        return torch.device("cpu")
+
     def _load_coin_model(self) -> Any:
         if self._coin_model is None:
-            try:
-                from ultralytics import YOLO  # type: ignore[import-untyped]
-                logger.info("Loading coin recognition model from %s", COIN_MODEL_PATH)
-                self._coin_model = YOLO(str(COIN_MODEL_PATH))
-                self._coin_names = self._coin_model.names  # {0: 'class_name', ...}
-                logger.info("Coin model loaded. Classes: %s", self._coin_names)
-            except Exception as exc:
-                logger.error("Failed to load coin model: %s", exc)
-                raise
+            with self._lock:
+                if self._coin_model is None:
+                    if not COIN_MODEL_PATH.exists():
+                        raise FileNotFoundError(f"Coin YOLO weights not found at: {COIN_MODEL_PATH}")
+                    from ultralytics import YOLO  # type: ignore[import-untyped]
+
+                    self._configure_cpu_torch()
+                    logger.info("Loading coin recognition model from %s", COIN_MODEL_PATH)
+                    self._coin_model = YOLO(str(COIN_MODEL_PATH))
+                    self._coin_names = self._coin_model.names
+                    logger.info("Coin model loaded (%d classes)", len(self._coin_names))
         return self._coin_model
 
     def _load_char_model(self) -> Any:
         if self._char_model is None:
-            try:
-                from ultralytics import YOLO  # type: ignore[import-untyped]
-                logger.info("Loading character recognition model from %s", CHAR_MODEL_PATH)
-                self._char_model = YOLO(str(CHAR_MODEL_PATH))
-                self._char_names = self._char_model.names
-                logger.info("Character model loaded. Classes: %s", self._char_names)
-            except Exception as exc:
-                logger.error("Failed to load character model: %s", exc)
-                raise
+            with self._lock:
+                if self._char_model is None:
+                    if not CHAR_MODEL_PATH.exists():
+                        raise FileNotFoundError(f"Character YOLO weights not found at: {CHAR_MODEL_PATH}")
+                    from ultralytics import YOLO  # type: ignore[import-untyped]
+
+                    self._configure_cpu_torch()
+                    logger.info("Loading character recognition model from %s", CHAR_MODEL_PATH)
+                    self._char_model = YOLO(str(CHAR_MODEL_PATH))
+                    self._char_names = self._char_model.names
+                    logger.info("Character model loaded (%d classes)", len(self._char_names))
         return self._char_model
 
     def _load_classifier_model(self) -> Any:
         if self._classifier_model is None:
-            try:
-                import torch
-                from app.services.coin_classifier import ImprovCoinNet
-                logger.info("Loading ArcFace coin classifier from %s", COIN_CLASSIFIER_PATH)
-                if not COIN_CLASSIFIER_PATH.exists():
-                    raise FileNotFoundError(f"Classification model weights not found at: {COIN_CLASSIFIER_PATH}")
+            with self._lock:
+                if self._classifier_model is None:
+                    import torch
+                    from app.services.coin_classifier import ImprovCoinNet
 
-                device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-                checkpoint = torch.load(COIN_CLASSIFIER_PATH, map_location=device, weights_only=False)
-                self._classifier_classes = checkpoint.get("class_names", [])
-                arch_cfg = checkpoint.get("arch_config", {})
+                    if not COIN_CLASSIFIER_PATH.exists():
+                        raise FileNotFoundError(f"Classification model weights not found at: {COIN_CLASSIFIER_PATH}")
 
-                model = ImprovCoinNet(
-                    num_classes=len(self._classifier_classes),
-                    backbone=arch_cfg.get("backbone", "resnet18"),
-                    embedding_dim=arch_cfg.get("embedding_dim", 512),
-                    s=arch_cfg.get("scale", 30.0),
-                    m=arch_cfg.get("margin", 0.50),
-                    pretrained=False,
-                ).to(device)
+                    device = self._configure_cpu_torch()
+                    logger.info("Loading ArcFace coin classifier from %s", COIN_CLASSIFIER_PATH)
+                    checkpoint = torch.load(COIN_CLASSIFIER_PATH, map_location=device, weights_only=False)
+                    self._classifier_classes = checkpoint.get("class_names", [])
+                    arch_cfg = checkpoint.get("arch_config", {})
 
-                model.load_state_dict(checkpoint["model_state_dict"])
-                model.eval()
-                self._classifier_model = model
-                self._classifier_device = device
-                logger.info("Coin classifier loaded. Total classes: %d (Device: %s)", len(self._classifier_classes), device)
-            except Exception as exc:
-                logger.error("Failed to load classifier model: %s", exc)
-                raise
+                    model = ImprovCoinNet(
+                        num_classes=len(self._classifier_classes),
+                        backbone=arch_cfg.get("backbone", "resnet18"),
+                        embedding_dim=arch_cfg.get("embedding_dim", 512),
+                        s=arch_cfg.get("scale", 30.0),
+                        m=arch_cfg.get("margin", 0.50),
+                        pretrained=False,
+                    ).to(device)
+
+                    model.load_state_dict(checkpoint["model_state_dict"])
+                    model.eval()
+                    self._classifier_model = model
+                    self._classifier_device = device
+                    logger.info("Coin classifier loaded (%d classes, device=%s)", len(self._classifier_classes), device)
         return self._classifier_model
 
     def _load_paired_models(self) -> Any:
         if self._paired_models is None:
-            try:
-                import json
-                import torch
-                from app.services.coin_classifier_paired import load_paired_models
-                logger.info("Loading Method 1 Paired models from %s", PAIRED_COIN_DIR)
+            with self._lock:
+                if self._paired_models is None:
+                    import json
+                    import torch
+                    from app.services.coin_classifier_paired import load_paired_models
 
-                summary_file = PAIRED_COIN_DIR / "final_summary.json"
-                if not summary_file.exists():
-                    summary_file = PAIRED_COIN_DIR / "results" / "final_summary.json"
-                if not summary_file.exists():
-                    raise FileNotFoundError(f"final_summary.json not found in {PAIRED_COIN_DIR}")
+                    logger.info("Loading Method 1 Paired models from %s", PAIRED_COIN_DIR)
+                    summary_file = PAIRED_COIN_DIR / "final_summary.json"
+                    if not summary_file.exists():
+                        summary_file = PAIRED_COIN_DIR / "results" / "final_summary.json"
+                    if not summary_file.exists():
+                        raise FileNotFoundError(f"final_summary.json not found in {PAIRED_COIN_DIR}")
 
-                with open(summary_file, "r", encoding="utf-8") as f:
-                    summary = json.load(f)
-                self._paired_classes = [x["king"] for x in summary.get("per_king_stats", [])]
+                    with open(summary_file, "r", encoding="utf-8") as f:
+                        summary = json.load(f)
+                    self._paired_classes = [x["king"] for x in summary.get("per_king_stats", [])]
 
-                device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-                if (PAIRED_COIN_DIR / "joint_siamese_224.pth").exists() or (PAIRED_COIN_DIR / "joint_siamese_224.pth.part1").exists() or (PAIRED_COIN_DIR / "legend_model.pth").exists():
-                    ckpt_dir = PAIRED_COIN_DIR
-                else:
-                    ckpt_dir = PAIRED_COIN_DIR / "checkpoints"
-                self._paired_models = load_paired_models(ckpt_dir, len(self._paired_classes), device)
+                    device = self._configure_cpu_torch()
+                    if (
+                        (PAIRED_COIN_DIR / "joint_siamese_224.pth").exists()
+                        or (PAIRED_COIN_DIR / "joint_siamese_224.pth.part1").exists()
+                        or (PAIRED_COIN_DIR / "legend_model.pth").exists()
+                    ):
+                        ckpt_dir = PAIRED_COIN_DIR
+                    else:
+                        ckpt_dir = PAIRED_COIN_DIR / "checkpoints"
+                    self._paired_models = load_paired_models(ckpt_dir, len(self._paired_classes), device)
 
-                cache_file = PAIRED_COIN_DIR / "cached_embeddings.pt"
-                if not cache_file.exists():
-                    cache_file = PAIRED_COIN_DIR / "results" / "cached_embeddings.pt"
+                    cache_file = PAIRED_COIN_DIR / "cached_embeddings.pt"
+                    if not cache_file.exists():
+                        cache_file = PAIRED_COIN_DIR / "results" / "cached_embeddings.pt"
 
-                if cache_file.exists():
-                    loaded_cache = torch.load(cache_file, map_location="cpu", weights_only=False)
-                    if "train_embs_fused" in loaded_cache and isinstance(loaded_cache["train_embs_fused"], torch.Tensor):
-                        loaded_cache["train_embs_fused"] = loaded_cache["train_embs_fused"].to(device)
-                    self._paired_cache = loaded_cache
-                else:
-                    self._paired_cache = None
+                    if cache_file.exists():
+                        loaded_cache = torch.load(cache_file, map_location="cpu", weights_only=False)
+                        if "train_embs_fused" in loaded_cache and isinstance(loaded_cache["train_embs_fused"], torch.Tensor):
+                            loaded_cache["train_embs_fused"] = loaded_cache["train_embs_fused"].to(device)
+                        self._paired_cache = loaded_cache
+                    else:
+                        self._paired_cache = None
 
-                self._paired_device = device
-                logger.info("Method 1 Paired models loaded successfully. Total classes: %d (Device: %s)", len(self._paired_classes), device)
-            except Exception as exc:
-                logger.error("Failed to load Method 1 paired models: %s", exc)
-                raise
+                    self._paired_device = device
+                    logger.info("Method 1 Paired models loaded (%d classes, device=%s)", len(self._paired_classes), device)
         return self._paired_models
+
+    def get_status(self) -> dict[str, Any]:
+        """Return truthful checkpoint availability and model load status."""
+        paired_ckpts_exist = (
+            (PAIRED_COIN_DIR / "final_summary.json").exists()
+            and ((PAIRED_COIN_DIR / "joint_siamese_224.pth").exists() or (PAIRED_COIN_DIR / "joint_siamese_224.pth.part1").exists())
+            and ((PAIRED_COIN_DIR / "joint_siamese_288.pth").exists() or (PAIRED_COIN_DIR / "joint_siamese_288.pth.part1").exists())
+            and (PAIRED_COIN_DIR / "legend_model.pth").exists()
+            and (PAIRED_COIN_DIR / "face_model.pth").exists()
+        )
+        coin_ok = COIN_MODEL_PATH.exists()
+        char_ok = CHAR_MODEL_PATH.exists()
+        cls_ok = COIN_CLASSIFIER_PATH.exists()
+
+        return {
+            "coin_detector": "loaded" if self._coin_model is not None else ("checkpoint_ready" if coin_ok else "checkpoint_missing"),
+            "character_recognizer": "loaded" if self._char_model is not None else ("checkpoint_ready" if char_ok else "checkpoint_missing"),
+            "single_classifier": "loaded" if self._classifier_model is not None else ("checkpoint_ready" if cls_ok else "checkpoint_missing"),
+            "paired_classifier": "loaded" if self._paired_models is not None else ("checkpoint_ready" if paired_ckpts_exist else "checkpoint_missing"),
+            "models_loaded": any(
+                m is not None
+                for m in (self._coin_model, self._char_model, self._classifier_model, self._paired_models)
+            ),
+            "checkpoints_available": {
+                "coin_detector": coin_ok,
+                "character_recognizer": char_ok,
+                "single_classifier": cls_ok,
+                "paired_classifier": paired_ckpts_exist,
+            },
+        }
 
     @property
     def coin_model(self) -> Any:
@@ -981,6 +1043,12 @@ class _ModelHolder:
 
 
 _holder = _ModelHolder()
+_INFERENCE_SEMAPHORE = threading.BoundedSemaphore(max(1, get_settings().ml_max_concurrent_inferences))
+
+
+def get_model_status() -> dict[str, Any]:
+    """Return truthful model checkpoint and initialization status."""
+    return _holder.get_status()
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1187,16 +1255,17 @@ def infer_coin(image_path: str) -> dict:
     }
     """
     try:
-        model = _holder.coin_model
-        all_names = _holder.coin_names
+        with _INFERENCE_SEMAPHORE:
+            model = _holder.coin_model
+            all_names = _holder.coin_names
 
-        results = model.predict(
-            source=image_path,
-            conf=0.25,
-            iou=0.42,
-            verbose=False,
-            save=False,
-        )
+            results = model.predict(
+                source=image_path,
+                conf=0.25,
+                iou=0.42,
+                verbose=False,
+                save=False,
+            )
 
         # Overwrite the original image with YOLO's plotted image
         for result in results:
@@ -1439,20 +1508,19 @@ def infer_coin(image_path: str) -> dict:
 
     except Exception as exc:
         logger.exception("Coin inference failed: %s", exc)
-        # Return graceful fallback so the API doesn't 500
         return {
             "scan_mode": "coin",
-            "era_scores": [
-                {"era": "Unknown", "class_name": "unknown",
-                 "confidence": 0.0, "is_primary": True}
-            ],
-            "primary_era": "Unknown",
+            "era_scores": [],
+            "primary_era": "No King Found",
             "primary_confidence": 0.0,
+            "threshold": 0.45,
+            "is_confident": False,
             "dynasty_context": "Unidentified",
-            "script": "Unknown",
+            "script": "None",
             "transliteration": "—",
-            "translation": "Model inference failed",
+            "translation": "Model inference unavailable",
             "regions": [],
+            "alert": "service_unavailable",
             "error": str(exc),
         }
 
@@ -1470,16 +1538,17 @@ def infer_character(image_path: str) -> dict:
     }
     """
     try:
-        model = _holder.char_model
-        all_names = _holder.char_names
+        with _INFERENCE_SEMAPHORE:
+            model = _holder.char_model
+            all_names = _holder.char_names
 
-        results = model.predict(
-            source=image_path,
-            conf=0.25,
-            iou=0.42,
-            verbose=False,
-            save=False,
-        )
+            results = model.predict(
+                source=image_path,
+                conf=0.25,
+                iou=0.42,
+                verbose=False,
+                save=False,
+            )
 
         # Overwrite the original image with YOLO's plotted image
         for result in results:
@@ -1592,22 +1661,15 @@ def infer_character(image_path: str) -> dict:
         return {
             "scan_mode": "character",
             "characters": [],
-            "regions": [
-                {
-                    "regionIndex": 0,
-                    "boundingBox": {"left": 0.05, "top": 0.05, "width": 0.9, "height": 0.9},
-                    "scriptName": "Brahmi",
-                    "originalText": "",
-                    "transliteration": "—",
-                    "translation": "Character model inference failed",
-                    "dynastyContext": str(exc),
-                    "confidence": 0.0,
-                    "glyphCount": 0,
-                }
-            ],
-            "predicted_king_from_text": "Unknown",
-            "predicted_father_from_text": "Unknown",
-            "predicted_legend": ""
+            "regions": [],
+            "primary_confidence": 0.0,
+            "threshold": 0.45,
+            "is_confident": False,
+            "predicted_king_from_text": "None",
+            "predicted_father_from_text": "None",
+            "predicted_legend": "",
+            "alert": "service_unavailable",
+            "error": str(exc),
         }
 
 
@@ -1735,14 +1797,17 @@ def infer_coin_classification(image_path: str, use_tta: bool = True) -> dict:
         logger.exception("Coin classification inference failed: %s", exc)
         return {
             "scan_mode": "classification",
-            "predicted_king": "Unknown",
+            "predicted_king": "No King Found",
             "confidence": 0.0,
+            "threshold": 0.40,
+            "is_confident": False,
             "top_predictions": [],
             "dynasty_context": "Unidentified",
             "script": "Brahmi",
             "transliteration": "—",
-            "translation": "Coin classification inference failed",
+            "translation": "Coin classification inference unavailable",
             "father": "Unknown",
+            "alert": "service_unavailable",
             "error": str(exc),
         }
 
@@ -1762,15 +1827,16 @@ def infer_paired_coins(obverse_path: str, reverse_path: str, use_genealogy: bool
         train_cache = _holder.paired_cache
         device = _holder.paired_device
 
-        res = predict_paired_coins(
-            obverse_img_or_path=obverse_path,
-            reverse_img_or_path=reverse_path,
-            models_tuple=models,
-            class_names=class_names,
-            train_cache=train_cache,
-            device=device,
-            use_genealogy=use_genealogy,
-        )
+        with _INFERENCE_SEMAPHORE:
+            res = predict_paired_coins(
+                obverse_img_or_path=obverse_path,
+                reverse_img_or_path=reverse_path,
+                models_tuple=models,
+                class_names=class_names,
+                train_cache=train_cache,
+                device=device,
+                use_genealogy=use_genealogy,
+            )
 
         CONFIDENCE_THRESHOLD = 0.40
         predicted_king = res["predicted_king"]
@@ -1822,15 +1888,18 @@ def infer_paired_coins(obverse_path: str, reverse_path: str, use_genealogy: bool
         logger.exception("Paired coin inference failed: %s", exc)
         return {
             "scan_mode": "paired_classification",
-            "predicted_king": "Unknown",
+            "predicted_king": "No King Found",
             "confidence": 0.0,
+            "threshold": 0.40,
+            "is_confident": False,
             "top_predictions": [],
             "disambiguation_applied": False,
             "disambiguation_note": "Inference error",
             "dynasty_context": "Unidentified",
             "script": "Brahmi",
             "transliteration": "—",
-            "translation": "Paired coin inference failed",
+            "translation": "Paired coin inference unavailable",
             "father": "Unknown",
+            "alert": "service_unavailable",
             "error": str(exc),
         }
