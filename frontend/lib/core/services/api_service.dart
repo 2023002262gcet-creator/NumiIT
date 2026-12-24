@@ -29,39 +29,20 @@ class ApiService {
     }
   }
 
-  Future<Map<String, dynamic>> sendOtp(String mobileNumber) async {
-    final response = await _client.dio.post(
-      '/auth/otp/send',
-      data: {'mobile_number': mobileNumber},
-    );
-    return response.data as Map<String, dynamic>;
-  }
-
-  Future<String> verifyOtp(String mobileNumber, String otp) async {
-    final response = await _client.dio.post(
-      '/auth/otp/verify',
-      data: {
-        'mobile_number': mobileNumber,
-        'otp': otp,
-      },
-    );
-    final data = response.data as Map<String, dynamic>;
-    return data['verification_token'] as String;
-  }
-
-  Future<String> registerWithMobile({
-    required String verificationToken,
-    required String name,
-    required String password,
-    String? email,
+  Future<String> register(
+    String name,
+    String email,
+    String password, {
+    String? mobileNumber,
   }) async {
     final response = await _client.dio.post(
-      '/auth/register-mobile',
+      '/auth/register',
       data: {
-        'verification_token': verificationToken,
         'name': name,
+        'email': email,
         'password': password,
-        if (email != null && email.isNotEmpty) 'email': email,
+        if (mobileNumber != null && mobileNumber.isNotEmpty)
+          'mobile_number': mobileNumber,
       },
     );
     final data = response.data as Map<String, dynamic>;
@@ -95,19 +76,6 @@ class ApiService {
     final response = await _client.dio.post(
       '/auth/login',
       data: {
-        'email': email,
-        'password': password,
-      },
-    );
-    final data = response.data as Map<String, dynamic>;
-    return data['access_token'] as String;
-  }
-
-  Future<String> register(String name, String email, String password) async {
-    final response = await _client.dio.post(
-      '/auth/register',
-      data: {
-        'name': name,
         'email': email,
         'password': password,
       },

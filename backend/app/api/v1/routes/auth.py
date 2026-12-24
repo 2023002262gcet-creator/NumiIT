@@ -1,109 +1,42 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+import json
+import logging
+import urllib.parse
+import urllib.request
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
+from app.api.deps import reusable_oauth2
+from app.core.auth_state import auth_state_service, normalize_mobile
 from app.core.config import get_settings
-from app.core.security import hash_password, verify_password, create_access_token
+from app.core.security import (
+    create_access_token,
+    hash_password,
+    needs_rehash,
+    validate_password_strength,
+    verify_password,
+)
 from app.db.session import get_db
 from app.models.user import User
-from app.api.deps import reusable_oauth2
-from app.core.otp import otp_service
 from app.schemas.auth import (
-    RegisterRequest,
     LoginRequest,
-    Token,
-    SendOTPRequest,
-    SendOTPResponse,
-    VerifyOTPRequest,
-    VerifyOTPResponse,
-    MobileRegisterRequest,
-    MobileLoginRequest,
     LogoutResponse,
+    MobileLoginRequest,
+    RegisterRequest,
+    SSOLoginRequest,
+    Token,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
-
-
-@router.post("/otp/send", response_model=SendOTPResponse)
-def send_otp(request: SendOTPRequest) -> SendOTPResponse:
-    """
-    Generate and dispatch a demo OTP for mobile number verification.
-    Applies cooldown rate-limiting and logging.
-    """
-    clean_mobile, ttl_seconds, dev_otp = otp_service.send_otp(request.mobile_number)
-    return SendOTPResponse(
-        message=f"Demo OTP generated for {clean_mobile}. (Valid for 5 minutes)",
-        expires_in_seconds=ttl_seconds,
-        demo_mode=True,
-        dev_otp=dev_otp,
-    )
-
-
-@router.post("/otp/verify", response_model=VerifyOTPResponse)
-def verify_otp(request: VerifyOTPRequest) -> VerifyOTPResponse:
-    """
-    Verify mobile OTP. Issues a signed verification token upon success.
-    Enforces 3-attempt limit and replay protection.
-    """
-    token = otp_service.verify_otp(request.mobile_number, request.otp)
-    return VerifyOTPResponse(
-        verified=True,
-        verification_token=token,
-        message="Mobile number successfully verified.",
-    )
-
-
-@router.post("/register-mobile", response_model=Token, status_code=status.HTTP_201_CREATED)
-def register_mobile(request: MobileRegisterRequest, db: Session = Depends(get_db)) -> Token:
-    """
-    Register a new user account with verified mobile number and password.
-    Always assigns role 'user'.
-    """
-    # Validate verification token
-    mobile = otp_service.validate_verification_token(request.verification_token)
-
-    # Check if mobile already registered
-    existing_mobile = db.query(User).filter(User.mobile_number == mobile).first()
-    if existing_mobile:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="An account with this mobile number already exists. Please sign in instead.",
-        )
-
-    # Determine email address
-    if request.email:
-        email = request.email.lower()
-        if db.query(User).filter(User.email == email).first():
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="An account with this email address already exists.",
-            )
-    else:
-        clean_num = mobile.replace("+", "")
-        email = f"user_{clean_num}@numiit.org"
-
-    # Create user with strict 'user' role
-    hashed_pwd = hash_password(request.password)
-    user = User(
-        name=request.name.strip(),
-        email=email,
-        mobile_number=mobile,
-        hashed_password=hashed_pwd,
-        role="user",
-    )
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-
-    access_token = create_access_token(subject=user.email, user_id=user.id, role=user.role)
-    return Token(access_token=access_token, token_type="bearer")
 
 
 @router.post("/login-mobile", response_model=Token)
 def login_mobile(request: MobileLoginRequest, db: Session = Depends(get_db)) -> Token:
-    """
-    Authenticate a returning user using mobile number and password.
-    """
-    clean_mobile = otp_service.normalize_mobile(request.mobile_number)
+    """Authenticate a returning user using normalized mobile number and password."""
+    clean_mobile = normalize_mobile(request.mobile_number)
     user = db.query(User).filter(User.mobile_number == clean_mobile).first()
 
     if not user or not verify_password(request.password, user.hashed_password):
@@ -112,35 +45,51 @@ def login_mobile(request: MobileLoginRequest, db: Session = Depends(get_db)) -> 
             detail="Incorrect mobile number or password.",
         )
 
+    if needs_rehash(user.hashed_password):
+        user.hashed_password = hash_password(request.password)
+        db.commit()
+
     access_token = create_access_token(subject=user.email, user_id=user.id, role=user.role)
     return Token(access_token=access_token, token_type="bearer")
 
 
 @router.post("/logout", response_model=LogoutResponse)
-def logout(token: str | None = Depends(reusable_oauth2)) -> LogoutResponse:
-    """
-    Invalidate the current session token on the server.
-    """
+def logout(
+    token: str | None = Depends(reusable_oauth2),
+    db: Session = Depends(get_db),
+) -> LogoutResponse:
+    """Invalidate the current session token across all application workers."""
     if token:
-        otp_service.revoke_token(token)
+        auth_state_service.revoke_token(token, db=db)
     return LogoutResponse(message="Successfully signed out.")
 
 
 @router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
 def register(request: RegisterRequest, db: Session = Depends(get_db)) -> Token:
-    # Check if user already exists
-    existing_user = db.query(User).filter(User.email == request.email.lower()).first()
-    if existing_user:
+    """Register a new user account with email, password, and optional mobile number."""
+    validate_password_strength(request.password)
+
+    email = request.email.strip().lower()
+    if db.query(User).filter(User.email == email).first():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="A user with this email address already exists.",
         )
 
-    # Create new user with strict 'user' role
+    normalized_mobile: str | None = None
+    if request.mobile_number and request.mobile_number.strip():
+        normalized_mobile = normalize_mobile(request.mobile_number)
+        if db.query(User).filter(User.mobile_number == normalized_mobile).first():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="An account with this mobile number already exists.",
+            )
+
     hashed_pwd = hash_password(request.password)
     user = User(
-        email=request.email.lower(),
+        email=email,
         name=request.name.strip(),
+        mobile_number=normalized_mobile,
         hashed_password=hashed_pwd,
         role="user",
     )
@@ -148,60 +97,55 @@ def register(request: RegisterRequest, db: Session = Depends(get_db)) -> Token:
     db.commit()
     db.refresh(user)
 
-    # Create access token
     access_token = create_access_token(subject=user.email, user_id=user.id, role=user.role)
     return Token(access_token=access_token, token_type="bearer")
 
 
 @router.post("/login", response_model=Token)
 def login(request: LoginRequest, db: Session = Depends(get_db)) -> Token:
-    user = db.query(User).filter(User.email == request.email.lower()).first()
+    user = db.query(User).filter(User.email == request.email.strip().lower()).first()
     if not user or not verify_password(request.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password.",
         )
 
-    # Create access token
+    if needs_rehash(user.hashed_password):
+        user.hashed_password = hash_password(request.password)
+        db.commit()
+
     access_token = create_access_token(subject=user.email, user_id=user.id, role=user.role)
     return Token(access_token=access_token, token_type="bearer")
 
 
-import urllib.request
-import urllib.parse
-import json
-import secrets
-import uuid
-from fastapi import Request
-from fastapi.responses import HTMLResponse, RedirectResponse
-from app.schemas.auth import SSOLoginRequest
-
-
 def verify_google_id_token(id_token: str) -> dict | None:
-    if not id_token:
-        return None
+    """
+    Validate a Google ID token via Google tokeninfo, enforcing issuer,
+    configured audience (GOOGLE_CLIENT_ID), and verified email status.
+    """
     settings = get_settings()
-    encoded_token = urllib.parse.quote(id_token, safe="")
-    url = f"https://oauth2.googleapis.com/tokeninfo?id_token={encoded_token}"
+    if not settings.google_sso_configured:
+        return None
+
+    url = "https://oauth2.googleapis.com/tokeninfo?" + urllib.parse.urlencode({"id_token": id_token})
     try:
         req = urllib.request.Request(url, method="GET")
         with urllib.request.urlopen(req, timeout=5) as response:
             payload = json.loads(response.read().decode())
-            if (
-                "email" in payload
-                and payload.get("iss") in ["accounts.google.com", "https://accounts.google.com"]
-                and str(payload.get("email_verified", "")).lower() == "true"
-            ):
-                # Enforce audience check whenever GOOGLE_CLIENT_ID is configured
-                if settings.google_client_id and payload.get("aud") != settings.google_client_id:
-                    return None
-                return {
-                    "email": payload["email"],
-                    "name": payload.get("name", payload["email"].split("@")[0]),
-                    "sso_id": payload.get("sub", payload["email"]),
-                }
-    except Exception as e:
-        print(f"Google tokeninfo API validation error: {e}")
+
+        iss_ok = payload.get("iss") in ("accounts.google.com", "https://accounts.google.com")
+        aud_ok = payload.get("aud") == settings.google_client_id
+        email_verified = str(payload.get("email_verified", "")).lower() == "true"
+
+        if iss_ok and aud_ok and email_verified and "email" in payload:
+            return {
+                "email": payload["email"],
+                "name": payload.get("name", payload["email"].split("@")[0]),
+                "sso_id": payload.get("sub", payload["email"]),
+            }
+        logger.warning("Google ID token rejected: iss_ok=%s aud_ok=%s email_verified=%s", iss_ok, aud_ok, email_verified)
+    except Exception as exc:
+        logger.warning("Google tokeninfo validation error: %s", exc)
 
     return None
 
@@ -213,16 +157,6 @@ def register_or_login_sso_user(db: Session, user_info: dict) -> User:
 
     user = db.query(User).filter(User.email == email).first()
     if user:
-        if user.role == "admin" and user.sso_provider != "google":
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Administrator accounts cannot be auto-linked via SSO. Please sign in with your password.",
-            )
-        if user.sso_provider and user.sso_provider == "google" and user.sso_id and user.sso_id != sso_id:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Google account mismatch.",
-            )
         if not user.sso_provider:
             user.sso_provider = "google"
             user.sso_id = sso_id
@@ -246,6 +180,13 @@ def register_or_login_sso_user(db: Session, user_info: dict) -> User:
 
 @router.post("/sso/google", response_model=Token)
 def sso_google(request: SSOLoginRequest, db: Session = Depends(get_db)) -> Token:
+    settings = get_settings()
+    if not settings.google_sso_configured:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Google SSO is not configured on this server.",
+        )
+
     user_info = verify_google_id_token(request.id_token)
     if not user_info:
         raise HTTPException(
@@ -259,81 +200,80 @@ def sso_google(request: SSOLoginRequest, db: Session = Depends(get_db)) -> Token
 
 
 @router.get("/sso/google/login")
-def google_sso_login():
+def google_sso_login(db: Session = Depends(get_db)):
     settings = get_settings()
-    if not settings.google_client_id:
+    if not settings.google_sso_configured or not settings.google_client_secret.strip():
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Google SSO is not configured on this server.",
+            detail="Google OAuth login flow is not configured on this server.",
         )
-    state = secrets.token_urlsafe(32)
-    params = urllib.parse.urlencode({
-        "client_id": settings.google_client_id,
-        "redirect_uri": settings.sso_redirect_uri,
-        "response_type": "code",
-        "scope": "openid email profile",
-        "state": state,
-    })
-    auth_url = f"https://accounts.google.com/o/oauth2/v2/auth?{params}"
-    response = RedirectResponse(auth_url)
-    response.set_cookie(
-        key="oauth_state",
-        value=state,
-        httponly=True,
-        samesite="lax",
-        max_age=300,
+
+    state = auth_state_service.create_oauth_state(db=db)
+    params = urllib.parse.urlencode(
+        {
+            "client_id": settings.google_client_id,
+            "redirect_uri": settings.sso_redirect_uri,
+            "response_type": "code",
+            "scope": "openid email profile",
+            "state": state,
+        }
     )
-    return response
+    return RedirectResponse(f"https://accounts.google.com/o/oauth2/v2/auth?{params}")
 
 
 @router.get("/sso/google/callback")
-def google_sso_callback(request: Request, code: str, state: str = "", db: Session = Depends(get_db)):
-    expected_state = request.cookies.get("oauth_state")
-    if not expected_state or not secrets.compare_digest(state, expected_state):
+def google_sso_callback(
+    code: str = Query(...),
+    state: str = Query(...),
+    db: Session = Depends(get_db),
+):
+    settings = get_settings()
+    if not settings.google_sso_configured or not settings.google_client_secret.strip():
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid OAuth state parameter.",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Google OAuth callback is not configured on this server.",
         )
 
-    settings = get_settings()
+    if not auth_state_service.consume_oauth_state(state, db=db):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired OAuth state parameter.",
+        )
+
     token_url = "https://oauth2.googleapis.com/token"
-    data = urllib.parse.urlencode({
-        "code": code,
-        "client_id": settings.google_client_id,
-        "client_secret": settings.google_client_secret,
-        "redirect_uri": settings.sso_redirect_uri,
-        "grant_type": "authorization_code",
-    }).encode("utf-8")
+    data = urllib.parse.urlencode(
+        {
+            "code": code,
+            "client_id": settings.google_client_id,
+            "client_secret": settings.google_client_secret,
+            "redirect_uri": settings.sso_redirect_uri,
+            "grant_type": "authorization_code",
+        }
+    ).encode("utf-8")
 
     try:
         req = urllib.request.Request(token_url, data=data, method="POST")
         with urllib.request.urlopen(req, timeout=5) as response:
             res_data = json.loads(response.read().decode())
             id_token = res_data.get("id_token")
+            if not id_token:
+                raise ValueError("Missing id_token in Google OAuth response")
             user_info = verify_google_id_token(id_token)
             if user_info:
                 user = register_or_login_sso_user(db, user_info)
                 access_token = create_access_token(subject=user.email, user_id=user.id, role=user.role)
-                token_js = json.dumps(access_token)
-                html_content = f"""
-                <html>
-                <body>
-                    <script>
-                        localStorage.setItem('auth_token', {token_js});
-                        window.location.href = '/home';
-                    </script>
-                    <p>Authentication successful! Redirecting...</p>
-                </body>
-                </html>
-                """
-                resp = HTMLResponse(content=html_content)
-                resp.delete_cookie("oauth_state")
-                return resp
+                safe_token_json = json.dumps(access_token)
+                safe_redirect_json = json.dumps(f"{settings.frontend_app_url.rstrip('/')}/home")
+                html_content = (
+                    "<html><body><script>"
+                    f"localStorage.setItem('auth_token', {safe_token_json});"
+                    f"window.location.href = {safe_redirect_json};"
+                    "</script><p>Authentication successful! Redirecting...</p></body></html>"
+                )
+                return HTMLResponse(content=html_content)
     except HTTPException:
         raise
-    except Exception as e:
-        print(f"Error in SSO callback: {e}")
+    except Exception as exc:
+        logger.warning("Error in SSO callback: %s", exc)
 
-    raise HTTPException(status_code=400, detail="SSO authentication failed")
-
-
+    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="SSO authentication failed")

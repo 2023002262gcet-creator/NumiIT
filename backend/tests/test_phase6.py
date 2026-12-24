@@ -30,18 +30,12 @@ class TestPhase6(unittest.TestCase):
 
     def _register_mobile_user(self, name_prefix="User"):
         mobile = f"+9188{uuid.uuid4().int % 100000000:08d}"
-        send_res = self.client.post("/api/v1/auth/otp/send", json={"mobile_number": mobile})
-        self.assertEqual(send_res.status_code, 200)
-        otp = send_res.json()["dev_otp"]
-
-        verif_res = self.client.post("/api/v1/auth/otp/verify", json={"mobile_number": mobile, "otp": otp})
-        self.assertEqual(verif_res.status_code, 200)
-        verif_token = verif_res.json()["verification_token"]
-
-        reg_res = self.client.post("/api/v1/auth/register-mobile", json={
-            "verification_token": verif_token,
+        email = f"{name_prefix.lower()}_{uuid.uuid4().hex[:6]}@example.com"
+        reg_res = self.client.post("/api/v1/auth/register", json={
             "name": f"{name_prefix}_{uuid.uuid4().hex[:6]}",
+            "email": email,
             "password": "StrongPassword123!",
+            "mobile_number": mobile,
         })
         self.assertEqual(reg_res.status_code, 201)
         token = reg_res.json()["access_token"]
@@ -199,9 +193,9 @@ class TestPhase6(unittest.TestCase):
                 f"Endpoint {endpoint} must reject unauthenticated requests with 401, got {res.status_code}",
             )
 
-        # 2. Endpoints requiring ownership or admin authorization -> 403
+        # 2. Unauthenticated file access must be rejected with 401
         file_res = self.client.get(f"/api/v1/scans/files/1/{uuid.uuid4()}/obverse.jpg")
-        self.assertEqual(file_res.status_code, 403, "Unauthenticated file access must return 403")
+        self.assertEqual(file_res.status_code, 401, "Unauthenticated file access must return 401")
 
     def test_05_session_logout_token_revocation(self):
         """Verify that logging out revokes the token and blocks subsequent calls."""

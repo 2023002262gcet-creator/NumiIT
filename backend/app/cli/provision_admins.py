@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import sys
 
+from app.core.auth_state import normalize_mobile
 from app.core.config import get_settings
-from app.core.otp import otp_service
 from app.core.security import hash_password, validate_password_strength
 from app.db.session import SessionLocal
 from app.models.user import User
@@ -51,7 +51,7 @@ def provision_admins() -> int:
     try:
         for label, email, raw_mobile, name, password in specs:
             validate_password_strength(password)
-            mobile = otp_service.normalize_mobile(raw_mobile) if raw_mobile else None
+            mobile = normalize_mobile(raw_mobile) if raw_mobile else None
 
             existing_email = db.query(User).filter(User.email == email).first()
             if existing_email:

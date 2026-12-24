@@ -53,6 +53,7 @@ dist/
 # Local database files
 *.sqlite3
 *.db
+*.bak.*
 
 # Frontend outputs
 frontend/**/.dart_tool/

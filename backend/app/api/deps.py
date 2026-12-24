@@ -14,8 +14,7 @@ reusable_oauth2 = OAuth2PasswordBearer(
 )
 
 
-from fastapi import Query
-from app.core.otp import otp_service
+from app.core.auth_state import auth_state_service
 
 def get_current_user(
     token: str | None = Depends(reusable_oauth2),
@@ -27,7 +26,7 @@ def get_current_user(
             detail="Not authenticated",
         )
 
-    if otp_service.is_token_revoked(token):
+    if auth_state_service.is_token_revoked(token, db=db):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Session has been revoked. Please sign in again.",
@@ -76,7 +75,7 @@ def get_current_user_optional(
     if not token:
         return None
 
-    if otp_service.is_token_revoked(token):
+    if auth_state_service.is_token_revoked(token, db=db):
         return None
 
     settings = get_settings()

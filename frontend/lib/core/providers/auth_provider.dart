@@ -12,7 +12,6 @@ class AuthState {
   final String? email;
   final String? displayName;
   final String? photoUrl;
-  final String? verificationToken;
   final String role;
   final String? ssoProvider;
   final bool isLoading;
@@ -25,7 +24,6 @@ class AuthState {
     this.email,
     this.displayName,
     this.photoUrl,
-    this.verificationToken,
     this.role = 'user',
     this.ssoProvider,
     this.isLoading = false,
@@ -41,7 +39,6 @@ class AuthState {
     String? email,
     String? displayName,
     String? photoUrl,
-    String? verificationToken,
     String? role,
     String? ssoProvider,
     bool? isLoading,
@@ -54,7 +51,6 @@ class AuthState {
       email: email ?? this.email,
       displayName: displayName ?? this.displayName,
       photoUrl: photoUrl ?? this.photoUrl,
-      verificationToken: verificationToken ?? this.verificationToken,
       role: role ?? this.role,
       ssoProvider: ssoProvider ?? this.ssoProvider,
       isLoading: isLoading ?? this.isLoading,
@@ -130,89 +126,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = const AuthState(isLoading: false);
   }
 
-  // -- Phase 2 & 4 Mobile Number OTP Operations -----------------------------
-
-  Future<Map<String, dynamic>?> sendOtp(String mobileNumber) async {
-    state = state.copyWith(isLoading: true, error: null);
-    try {
-      final result = await _api.sendOtp(mobileNumber);
-      state = state.copyWith(isLoading: false);
-      return result;
-    } catch (e) {
-      final errorMsg = _extractErrorMessage(e);
-      state = state.copyWith(isLoading: false, error: errorMsg);
-      return null;
-    }
-  }
-
-  Future<bool> verifyOtp(String mobileNumber, String otp) async {
-    state = state.copyWith(isLoading: true, error: null);
-    try {
-      final token = await _api.verifyOtp(mobileNumber, otp);
-      state = state.copyWith(
-        isLoading: false,
-        verificationToken: token,
-      );
-      return true;
-    } catch (e) {
-      final errorMsg = _extractErrorMessage(e);
-      state = state.copyWith(isLoading: false, error: errorMsg);
-      return false;
-    }
-  }
-
-  Future<bool> registerWithMobile({
-    required String name,
-    required String password,
-    String? email,
-  }) async {
-    final verifToken = state.verificationToken;
-    if (verifToken == null) {
-      state = state.copyWith(error: 'Mobile verification session expired. Please verify again.');
-      return false;
-    }
-
-    state = state.copyWith(isLoading: true, error: null);
-    try {
-      final token = await _api.registerWithMobile(
-        verificationToken: verifToken,
-        name: name,
-        password: password,
-        email: email,
-      );
-      await _secureStorage.saveToken(token);
-
-      final userProfile = await _api.getCurrentUser(token);
-      final id = userProfile['id'] as int? ?? 0;
-      final role = userProfile['role'] as String? ?? 'user';
-      final cleanEmail = userProfile['email'] as String? ?? '';
-      final mobile = userProfile['mobile_number'] as String?;
-
-      await _secureStorage.saveSession(
-        token: token,
-        userId: id,
-        role: role,
-        email: cleanEmail,
-        mobile: mobile,
-      );
-
-      state = AuthState(
-        isAuthenticated: true,
-        internalUserId: id,
-        mobileNumber: mobile,
-        email: cleanEmail,
-        displayName: name,
-        photoUrl: null,
-        role: role,
-        isLoading: false,
-      );
-      return true;
-    } catch (e) {
-      final errorMsg = _extractErrorMessage(e);
-      state = state.copyWith(isLoading: false, error: errorMsg);
-      return false;
-    }
-  }
+  // -- Mobile Number Login --------------------------------------------------
 
   Future<bool> loginWithMobile(String mobileNumber, String password) async {
     state = state.copyWith(isLoading: true, error: null);
@@ -298,14 +212,30 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  Future<bool> register(String name, String email, String password) async {
+  Future<bool> register(
+    String name,
+    String email,
+    String password, {
+    String? mobileNumber,
+  }) async {
     final cleanEmail = email.trim().toLowerCase();
     final cleanName = name.trim();
-    if (cleanEmail.isEmpty || password.length < 6 || cleanName.isEmpty) return false;
+    final cleanMobile = mobileNumber?.trim();
+    if (cleanEmail.isEmpty || password.length < 8 || cleanName.isEmpty) {
+      state = state.copyWith(
+        error: 'Please enter a valid name, email, and password (at least 8 characters).',
+      );
+      return false;
+    }
 
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final token = await _api.register(cleanName, cleanEmail, password);
+      final token = await _api.register(
+        cleanName,
+        cleanEmail,
+        password,
+        mobileNumber: (cleanMobile != null && cleanMobile.isNotEmpty) ? cleanMobile : null,
+      );
       await _secureStorage.saveToken(token);
 
       final userProfile = await _api.getCurrentUser(token);

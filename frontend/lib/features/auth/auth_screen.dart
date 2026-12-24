@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,10 +23,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
   // Form Keys
   final _loginFormKey = GlobalKey<FormState>();
   final _registerFormKey = GlobalKey<FormState>();
-  final _otpFormKey = GlobalKey<FormState>();
-
-  // Registration Step: 0 = Input Details, 1 = Verify OTP
-  int _registerStep = 0;
 
   // Login Form Controllers
   final _loginIdentifierController = TextEditingController();
@@ -39,7 +34,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
   final _registerEmailController = TextEditingController();
   final _registerPasswordController = TextEditingController();
   final _registerConfirmPasswordController = TextEditingController();
-  final _otpController = TextEditingController();
 
   // Password Visibility
   bool _obscureLoginPassword = true;
@@ -49,10 +43,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
   // Loading & State
   bool _isLoading = false;
   String? _errorMessage;
-  String? _pendingMobile;
-  String? _devOtp;
-  int _resendCountdown = 60;
-  Timer? _countdownTimer;
 
   @override
   void initState() {
@@ -67,7 +57,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
       if (_tabController.indexIsChanging) {
         setState(() {
           _errorMessage = null;
-          _registerStep = 0;
         });
       }
     });
@@ -75,7 +64,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
 
   @override
   void dispose() {
-    _countdownTimer?.cancel();
     _tabController.dispose();
     _loginIdentifierController.dispose();
     _loginPasswordController.dispose();
@@ -84,7 +72,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
     _registerEmailController.dispose();
     _registerPasswordController.dispose();
     _registerConfirmPasswordController.dispose();
-    _otpController.dispose();
     super.dispose();
   }
 
@@ -106,26 +93,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
       return '+91$trimmed';
     }
     return trimmed;
-  }
-
-  String _maskMobile(String mobile) {
-    if (mobile.length < 8) return mobile;
-    final prefix = mobile.length > 5 ? mobile.substring(0, 5) : mobile.substring(0, 3);
-    final suffix = mobile.substring(mobile.length - 3);
-    return '$prefix*****$suffix';
-  }
-
-  void _startCountdownTimer() {
-    setState(() => _resendCountdown = 60);
-    _countdownTimer?.cancel();
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_resendCountdown > 1) {
-        if (mounted) setState(() => _resendCountdown--);
-      } else {
-        timer.cancel();
-        if (mounted) setState(() => _resendCountdown = 0);
-      }
-    });
   }
 
   void _navigateAfterAuth() {
@@ -176,117 +143,25 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
     }
   }
 
-  Future<void> _handleSendRegistrationOtp() async {
+  Future<void> _handleRegister() async {
     if (!_registerFormKey.currentState!.validate()) return;
 
-    final rawMobile = _registerMobileController.text.trim();
-    final normalizedMobile = _normalizeMobile(rawMobile);
-
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
-    final res = await ref.read(authProvider.notifier).sendOtp(normalizedMobile);
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-
-    if (res != null) {
-      final devOtp = res['dev_otp'] as String?;
-      setState(() {
-        _pendingMobile = normalizedMobile;
-        _devOtp = devOtp;
-        _registerStep = 1;
-        _otpController.clear();
-      });
-      _startCountdownTimer();
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            devOtp != null
-                ? 'Demo OTP generated: $devOtp (Development Mode)'
-                : 'OTP verification code sent to ${_maskMobile(normalizedMobile)}',
-          ),
-          backgroundColor: AppColors.primaryMid,
-          duration: const Duration(seconds: 4),
-        ),
-      );
-    } else {
-      final authError = ref.read(authProvider).error;
-      _showError(authError ?? 'Failed to send verification code. Please try again.');
-    }
-  }
-
-  Future<void> _handleResendOtp() async {
-    if (_resendCountdown > 0 || _pendingMobile == null) return;
-
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
-    final res = await ref.read(authProvider.notifier).sendOtp(_pendingMobile!);
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-
-    if (res != null) {
-      final devOtp = res['dev_otp'] as String?;
-      setState(() {
-        _devOtp = devOtp;
-      });
-      _startCountdownTimer();
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            devOtp != null
-                ? 'New Demo OTP: $devOtp'
-                : 'New verification code sent to ${_maskMobile(_pendingMobile!)}',
-          ),
-          backgroundColor: AppColors.primaryMid,
-        ),
-      );
-    } else {
-      final authError = ref.read(authProvider).error;
-      _showError(authError ?? 'Failed to resend OTP. Please try again later.');
-    }
-  }
-
-  Future<void> _handleVerifyAndRegister() async {
-    if (!_otpFormKey.currentState!.validate()) return;
-    if (_pendingMobile == null) {
-      _showError('Registration session expired. Please restart registration.');
-      setState(() => _registerStep = 0);
-      return;
-    }
-
-    final otp = _otpController.text.trim();
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
-    final verified = await ref.read(authProvider.notifier).verifyOtp(_pendingMobile!, otp);
-    if (!mounted) return;
-
-    if (!verified) {
-      setState(() => _isLoading = false);
-      final authError = ref.read(authProvider).error;
-      _showError(authError ?? 'Invalid or expired OTP code.');
-      return;
-    }
-
     final name = _registerNameController.text.trim();
+    final email = _registerEmailController.text.trim();
     final password = _registerPasswordController.text;
-    final optionalEmail = _registerEmailController.text.trim().isNotEmpty
-        ? _registerEmailController.text.trim()
-        : null;
+    final rawMobile = _registerMobileController.text.trim();
+    final normalizedMobile = rawMobile.isNotEmpty ? _normalizeMobile(rawMobile) : null;
 
-    final registered = await ref.read(authProvider.notifier).registerWithMobile(
-          name: name,
-          password: password,
-          email: optionalEmail,
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    final registered = await ref.read(authProvider.notifier).register(
+          name,
+          email,
+          password,
+          mobileNumber: normalizedMobile,
         );
 
     if (!mounted) return;
@@ -295,7 +170,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
     if (registered) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Account verified and created successfully! Welcome, $name.'),
+          content: Text('Account created successfully! Welcome, $name.'),
           backgroundColor: AppColors.successGreen,
         ),
       );
@@ -346,7 +221,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
           ],
         ),
         content: Text(
-          'For institutional security, password recovery is managed by your system administrator. Please contact admin1@numiit.org or create a new user account with your verified mobile number.',
+          'For institutional security, password recovery is managed by your system administrator. Please contact your system administrator or create a new user account.',
           style: AppTypography.body(13, color: isDark ? Colors.white70 : AppColors.textSecondary),
         ),
         actions: [
@@ -375,12 +250,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
         leading: IconButton(
           icon: Icon(Icons.arrow_back, color: isDark ? Colors.white : AppColors.textPrimary),
           onPressed: () {
-            if (_registerStep == 1) {
-              setState(() {
-                _registerStep = 0;
-                _errorMessage = null;
-              });
-            } else if (context.canPop()) {
+            if (context.canPop()) {
               context.pop();
             } else {
               context.go('/home');
@@ -486,7 +356,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
                   duration: const Duration(milliseconds: 250),
                   child: [
                     _buildSignInForm(),
-                    _registerStep == 0 ? _buildRegistrationStep1() : _buildRegistrationStep2Otp(),
+                    _buildRegistrationForm(),
                   ][_tabController.index],
                 ),
                 const SizedBox(height: 20),
@@ -629,10 +499,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
   }
 
   // ---------------------------------------------------------------------------
-  // Tab 2 - Step 1: Registration Form
+  // Tab 2: Single-Step Registration Form
   // ---------------------------------------------------------------------------
 
-  Widget _buildRegistrationStep1() {
+  Widget _buildRegistrationForm() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Form(
@@ -656,7 +526,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
               FilteringTextInputFormatter.allow(RegExp(r'[\d\+\-\s]')),
             ],
             style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
-            decoration: _inputDecoration('Mobile Number', Icons.phone_android_outlined).copyWith(
+            decoration: _inputDecoration('Mobile Number (Optional)', Icons.phone_android_outlined).copyWith(
               hintText: '+91 98765 43210',
               hintStyle: TextStyle(
                 color: isDark ? Colors.white24 : Colors.black26,
@@ -666,9 +536,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
               helperStyle: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
             ),
             validator: (val) {
-              if (val == null || val.trim().isEmpty) return 'Mobile number is required';
-              final digits = val.replaceAll(RegExp(r'\D'), '');
-              if (digits.length < 10) return 'Must be at least 10 digits';
+              if (val != null && val.trim().isNotEmpty) {
+                final digits = val.replaceAll(RegExp(r'\D'), '');
+                if (digits.length < 10) return 'Must be at least 10 digits';
+              }
               return null;
             },
           ),
@@ -677,7 +548,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
             controller: _registerEmailController,
             keyboardType: TextInputType.emailAddress,
             style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
-            decoration: _inputDecoration('Email (Optional)', Icons.email_outlined).copyWith(
+            decoration: _inputDecoration('Email Address', Icons.email_outlined).copyWith(
               hintText: 'user@example.com',
               hintStyle: TextStyle(
                 color: isDark ? Colors.white24 : Colors.black26,
@@ -685,10 +556,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
               ),
             ),
             validator: (val) {
-              if (val != null && val.trim().isNotEmpty) {
-                if (!val.contains('@') || !val.contains('.')) {
-                  return 'Enter a valid email address';
-                }
+              if (val == null || val.trim().isEmpty) return 'Email is required';
+              if (!val.contains('@') || !val.contains('.')) {
+                return 'Enter a valid email address';
               }
               return null;
             },
@@ -698,7 +568,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
             controller: _registerPasswordController,
             obscureText: _obscureRegisterPassword,
             style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
-            decoration: _inputDecoration('Password (min 6 chars)', Icons.lock_outline).copyWith(
+            decoration: _inputDecoration('Password (min 8 chars)', Icons.lock_outline).copyWith(
               suffixIcon: IconButton(
                 icon: Icon(
                   _obscureRegisterPassword ? Icons.visibility_off : Icons.visibility,
@@ -709,7 +579,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
             ),
             validator: (val) {
               if (val == null || val.isEmpty) return 'Password is required';
-              if (val.length < 6) return 'Password must be at least 6 characters';
+              if (val.length < 8) return 'Password must be at least 8 characters';
               return null;
             },
           ),
@@ -742,7 +612,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               elevation: 0,
             ),
-            onPressed: _isLoading ? null : _handleSendRegistrationOtp,
+            onPressed: _isLoading ? null : _handleRegister,
             child: _isLoading
                 ? const SizedBox(
                     height: 20,
@@ -752,228 +622,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
                 : Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.send_outlined, size: 18),
+                      const Icon(Icons.person_add_outlined, size: 18),
                       const SizedBox(width: 8),
-                      Text('Send Verification OTP', style: AppTypography.body(15, weight: FontWeight.bold)),
-                    ],
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Tab 2 - Step 2: OTP Verification & Registration Finalization
-  // ---------------------------------------------------------------------------
-
-  Widget _buildRegistrationStep2Otp() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final masked = _pendingMobile != null ? _maskMobile(_pendingMobile!) : '';
-
-    return Form(
-      key: _otpFormKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Step Header
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new, size: 16),
-                color: AppColors.accent,
-                onPressed: () => setState(() {
-                  _registerStep = 0;
-                  _errorMessage = null;
-                }),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Verify Mobile Number',
-                      style: AppTypography.body(15, color: isDark ? Colors.white : AppColors.textPrimary, weight: FontWeight.bold),
-                    ),
-                    Text(
-                      'Code sent to $masked',
-                      style: AppTypography.body(12, color: AppColors.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-              TextButton(
-                onPressed: () => setState(() {
-                  _registerStep = 0;
-                  _errorMessage = null;
-                }),
-                child: const Text('Edit', style: TextStyle(color: AppColors.accent, fontSize: 13)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // Development Demo Banner
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.accent.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.accent.withValues(alpha: 0.35)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.info_outline, color: AppColors.accent, size: 18),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Development Demo Notice',
-                      style: AppTypography.body(13, color: AppColors.accent, weight: FontWeight.bold),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'In production, this OTP is dispatched via an SMS gateway to your mobile carrier.',
-                  style: AppTypography.body(11, color: isDark ? Colors.white70 : AppColors.textSecondary),
-                ),
-                if (_devOtp != null) ...[
-                  const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          const Text('Demo Code: ', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                          Text(
-                            _devOtp!,
-                            style: AppTypography.body(16, color: AppColors.accent, weight: FontWeight.w800),
-                          ),
-                        ],
-                      ),
-                      InkWell(
-                        onTap: () {
-                          _otpController.text = _devOtp!;
-                          HapticFeedback.lightImpact();
-                        },
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: AppColors.accent.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: AppColors.accent, width: 1),
-                          ),
-                          child: const Row(
-                            children: [
-                              Icon(Icons.touch_app, size: 14, color: AppColors.accent),
-                              SizedBox(width: 4),
-                              Text(
-                                'Auto-Fill',
-                                style: TextStyle(fontSize: 11, color: AppColors.accent, fontWeight: FontWeight.bold),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // OTP Input Field
-          TextFormField(
-            controller: _otpController,
-            keyboardType: TextInputType.number,
-            textAlign: TextAlign.center,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(6),
-            ],
-            style: const TextStyle(
-              fontSize: 24,
-              letterSpacing: 10,
-              fontWeight: FontWeight.bold,
-              color: AppColors.accent,
-            ),
-            decoration: InputDecoration(
-              labelText: '6-Digit Verification Code',
-              labelStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 13, letterSpacing: 0),
-              prefixIcon: const Icon(Icons.password_outlined, color: AppColors.accent, size: 20),
-              filled: true,
-              fillColor: isDark ? Colors.black26 : Colors.black.withValues(alpha: 0.03),
-              contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: isDark ? Colors.white12 : Colors.black12),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: isDark ? Colors.white12 : Colors.black12),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: AppColors.accent, width: 2),
-              ),
-            ),
-            validator: (val) {
-              if (val == null || val.trim().isEmpty) return 'Enter the 6-digit verification code';
-              if (val.trim().length != 6) return 'Code must be 6 digits';
-              return null;
-            },
-          ),
-          const SizedBox(height: 16),
-
-          // Resend Cooldown Timer
-          Center(
-            child: _resendCountdown > 0
-                ? Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.timer_outlined, size: 16, color: AppColors.textSecondary),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Resend OTP in ${_resendCountdown}s',
-                        style: AppTypography.body(12, color: AppColors.textSecondary),
-                      ),
-                    ],
-                  )
-                : TextButton.icon(
-                    icon: const Icon(Icons.refresh_outlined, size: 16, color: AppColors.accent),
-                    label: const Text('Resend OTP Code', style: TextStyle(color: AppColors.accent, fontWeight: FontWeight.bold)),
-                    onPressed: _isLoading ? null : _handleResendOtp,
-                  ),
-          ),
-          const SizedBox(height: 20),
-
-          // Submit Button
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.accent,
-              foregroundColor: AppColors.primaryDark,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              elevation: 0,
-            ),
-            onPressed: _isLoading ? null : _handleVerifyAndRegister,
-            child: _isLoading
-                ? const SizedBox(
-                    height: 20,
-                    width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primaryDark),
-                  )
-                : Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.verified_user_outlined, size: 18),
-                      const SizedBox(width: 8),
-                      Text('Verify & Create Account', style: AppTypography.body(15, weight: FontWeight.bold)),
+                      Text('Create Account', style: AppTypography.body(15, weight: FontWeight.bold)),
                     ],
                   ),
           ),
