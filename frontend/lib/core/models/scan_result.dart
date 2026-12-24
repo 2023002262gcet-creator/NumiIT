@@ -10,6 +10,7 @@ class ScanResult {
     required this.regions,
     required this.primaryScript,
     required this.primaryConfidence,
+    this.threshold,
     this.eraScores = const [],
     this.scanMode = 'coin',
     this.reverseImagePath,
@@ -34,6 +35,7 @@ class ScanResult {
   final List<DetectedRegion> regions;
   final String primaryScript;
   final double primaryConfidence;
+  final double? threshold;
   final List<EraScore> eraScores;
   final String scanMode;
   final String? reverseImagePath;
@@ -72,6 +74,7 @@ class ScanResult {
     List<DetectedRegion>? regions,
     String? primaryScript,
     double? primaryConfidence,
+    double? threshold,
     List<EraScore>? eraScores,
     String? scanMode,
     String? reverseImagePath,
@@ -96,6 +99,7 @@ class ScanResult {
       regions: regions ?? this.regions,
       primaryScript: primaryScript ?? this.primaryScript,
       primaryConfidence: primaryConfidence ?? this.primaryConfidence,
+      threshold: threshold ?? this.threshold,
       eraScores: eraScores ?? this.eraScores,
       scanMode: scanMode ?? this.scanMode,
       reverseImagePath: reverseImagePath ?? this.reverseImagePath,

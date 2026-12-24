@@ -5,53 +5,57 @@ POST /api/v1/analyze-character
 Accepts a multipart image and returns individual Brahmi character detections
 with Unicode codepoints, IAST transliterations, bounding boxes, and confidence.
 """
-import shutil
-import uuid
 from pathlib import Path
+import uuid
 
-from fastapi import APIRouter, File, UploadFile, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+
+from app.api.deps import get_current_user
+from app.core.storage import ALLOWED_EXTENSIONS, save_recognition_output, save_scan_file, save_scan_metadata
+from app.models.user import User
 
 router = APIRouter()
 
-REPO_ROOT = Path(__file__).resolve().parents[5]
-UPLOADS_DIR = REPO_ROOT / "backend" / "uploads"
+_MAX_UPLOAD_BYTES = 15 * 1024 * 1024  # 15 MB
 
 
 @router.post("")
-def analyze_character(file: UploadFile = File(...)) -> dict:
+async def analyze_character(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+) -> dict:
     """
     Recognise individual Brahmi characters (handwritten or distorted) in an image.
-
-    Returns:
-    - **characters**: list of detected characters with Unicode, IAST transliteration,
-      confidence, and normalised bounding box.
-    - **regions**: DetectedRegion-compatible list for the frontend detection screen.
-    - **scan_mode**: always "character"
+    Requires authentication and stores uploads in the user's isolated folder.
     """
-    # Ensure directory exists
-    UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
-
-    # Validate extension
-    file_ext = Path(file.filename).suffix.lower()
-    if file_ext not in [".jpg", ".jpeg", ".png", ".webp"]:
+    filename = file.filename or "image.jpg"
+    file_ext = Path(filename).suffix.lower()
+    if file_ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only image files (jpg, jpeg, png, webp) are allowed.",
+            detail=f"Only image files ({', '.join(sorted(ALLOWED_EXTENSIONS))}) are allowed.",
         )
 
-    unique_filename = f"char_{uuid.uuid4()}{file_ext}"
-    dest_path = UPLOADS_DIR / unique_filename
-
-    try:
-        with dest_path.open("wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
-    except Exception as e:
+    file_bytes = await file.read()
+    if not file_bytes:
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to save uploaded image: {str(e)}",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded file is empty.",
+        )
+    if len(file_bytes) > _MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Image exceeds the 15 MB maximum upload size.",
         )
 
-    image_url = f"/uploads/{unique_filename}"
+    scan_id = str(uuid.uuid4())
+    dest_path, image_url = save_scan_file(
+        user_id=current_user.id,
+        scan_id=scan_id,
+        filename_prefix="character",
+        original_filename=filename,
+        file_bytes=file_bytes,
+    )
 
     try:
         from app.services.ml_inference import infer_character
@@ -61,8 +65,8 @@ def analyze_character(file: UploadFile = File(...)) -> dict:
             "scan_mode": "character",
             "characters": [],
             "regions": [],
-            "alert": "no_brahmi_found",
-            "message": "Character inference dependencies unavailable (ultralytics/torch not installed).",
+            "alert": "service_unavailable",
+            "message": "Character inference dependencies unavailable.",
         }
     except Exception as e:
         raise HTTPException(
@@ -70,7 +74,12 @@ def analyze_character(file: UploadFile = File(...)) -> dict:
             detail=f"Character inference failed: {str(e)}",
         )
 
+    save_recognition_output(current_user.id, scan_id, result)
+    save_scan_metadata(current_user.id, scan_id, {"mode": "character", "user_id": current_user.id, "scan_id": scan_id})
+
     return {
+        "scan_id": scan_id,
+        "user_id": current_user.id,
         "image_path": image_url,
         "thumbnail_path": image_url,
         **result,

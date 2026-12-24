@@ -7,6 +7,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/models/scan_result.dart';
+import '../../core/providers/auth_provider.dart';
 import '../../core/providers/history_provider.dart';
 import '../../shared/utils/scan_image.dart';
 import '../../shared/widgets/app_drawer.dart';
@@ -72,13 +73,13 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
     final ruler = scan.primaryEra.isNotEmpty ? scan.primaryEra : scan.primaryScript;
     final text = 'NUMIIT Two-Sided Coin Attribution Report\n\n'
         'Identified Ruler: $ruler\n'
-        'Dynasty: ${scan.dynastyContext ?? "Western Kshatrapas"}\n'
+        'Dynasty: ${scan.dynastyContext ?? "Unidentified"}\n'
         'Father / Predecessor: ${scan.father ?? "Unknown"}\n'
-        'Script: ${scan.primaryScript}\n'
+        'Script: ${scan.primaryScript.isNotEmpty ? scan.primaryScript : "Unknown"}\n'
         'Transliteration: ${scan.transliteration ?? "—"}\n'
         'Translation: ${scan.translation ?? "—"}\n'
         'Attribution Confidence: ${(scan.primaryConfidence * 100).toStringAsFixed(1)}%\n'
-        'Disambiguation: ${scan.disambiguationNote ?? "Standard Multi-Scale Consensus"}\n'
+        'Disambiguation: ${(scan.disambiguationNote?.isNotEmpty == true) ? scan.disambiguationNote : "None"}\n'
         'Scanned: ${scan.scannedAt.toLocal().toString().split(".")[0]}';
 
     Clipboard.setData(ClipboardData(text: text));
@@ -163,7 +164,12 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
     return Scaffold(
       drawer: const AppNavigationDrawer(),
       appBar: AppBar(
-        title: const Text('Two-Sided Coin Attribution'),
+        title: const Text(
+          'Two-Sided',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        titleSpacing: 0,
         leading: Builder(
           builder: (context) => IconButton(
             icon: const Icon(Icons.menu),
@@ -227,25 +233,28 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
             const SizedBox(height: AppSpacing.lg),
 
             // Bottom Buttons
-            Row(
-              children: [
-                Expanded(
-                  child: GoldButton(
-                    label: _saved ? '✅ Saved in History' : 'Save to History',
-                    icon: _saved ? Icons.bookmark : Icons.bookmark_border,
-                    onTap: _saved ? null : _save,
+            SafeArea(
+              top: false,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: GoldButton(
+                      label: _saved ? 'Saved' : 'Save',
+                      icon: _saved ? Icons.bookmark : Icons.bookmark_border,
+                      onTap: _saved ? null : _save,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: GhostButton(
-                    label: 'New Scan',
-                    onTap: () => context.push('/camera'),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: GhostButton(
+                      label: 'New Scan',
+                      onTap: () => context.push('/camera'),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-            const SizedBox(height: AppSpacing.xl),
+            const SizedBox(height: AppSpacing.md),
           ],
         ),
       ),
@@ -295,11 +304,16 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'COIN FLAN FACES',
-                  style: AppTypography.body(11, color: isDark ? Colors.white54 : Colors.black45, weight: FontWeight.w700)
-                      .copyWith(letterSpacing: 1.2),
+                Flexible(
+                  child: Text(
+                    'COIN FLAN FACES',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.body(11, color: isDark ? Colors.white54 : Colors.black45, weight: FontWeight.w700)
+                        .copyWith(letterSpacing: 1.2),
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                   decoration: BoxDecoration(
@@ -429,10 +443,17 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
   }
 
   Widget _buildRulerHeroCard(String rulerName, ScanResult scan, bool isDark) {
+    final isAdmin = ref.watch(authProvider).isAdmin;
     final confPct = (scan.primaryConfidence * 100).toStringAsFixed(1);
-    final dynasty = scan.dynastyContext ?? 'Western Kshatrapas';
+    final threshold = scan.threshold ?? 0.30;
+    final thresholdPct = (threshold * 100).toStringAsFixed(0);
+    final dynasty = (scan.dynastyContext != null && scan.dynastyContext!.isNotEmpty)
+        ? scan.dynastyContext!
+        : 'Unidentified';
     final father = scan.father ?? 'Unknown';
-    final isUnidentified = rulerName == 'No King Found' || scan.primaryConfidence < 0.40;
+    final isUnidentified = rulerName == 'No King Found' ||
+        rulerName == 'Unknown' ||
+        scan.primaryConfidence < threshold;
 
     if (isUnidentified) {
       return Container(
@@ -448,26 +469,33 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.amber.shade700.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.amber.shade700.withValues(alpha: 0.3)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.warning_amber_rounded, color: Colors.amber.shade800, size: 16),
-                      const SizedBox(width: 4),
-                      Text(
-                        'ATTRIBUTION UNVERIFIED',
-                        style: AppTypography.body(10, color: Colors.amber.shade800, weight: FontWeight.w800)
-                            .copyWith(letterSpacing: 1.2),
-                      ),
-                    ],
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.shade700.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.amber.shade700.withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.warning_amber_rounded, color: Colors.amber.shade800, size: 16),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            'ATTRIBUTION UNVERIFIED',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.body(10, color: Colors.amber.shade800, weight: FontWeight.w800)
+                                .copyWith(letterSpacing: 1.0),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 ConfidenceBadge(confidence: scan.primaryConfidence),
               ],
             ),
@@ -484,18 +512,22 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
             ),
             const SizedBox(height: 14),
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
               decoration: BoxDecoration(
                 color: isDark ? Colors.black26 : Colors.white,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: Colors.amber.shade700.withValues(alpha: 0.2)),
               ),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _statCellDark('Match Confidence', '$confPct%', isDark),
-                  _statCellDark('Required Threshold', '40.0%', isDark),
-                  _statCellDark('Attribution Status', 'Below Threshold', isDark),
+                  Expanded(child: _statCellDark('Match Confidence', '$confPct%', isDark)),
+                  if (isAdmin) ...[
+                    const SizedBox(width: 6),
+                    Expanded(child: _statCellDark('Threshold', '$thresholdPct%', isDark)),
+                  ],
+                  const SizedBox(width: 6),
+                  Expanded(child: _statCellDark('Status', 'Below Min', isDark)),
                 ],
               ),
             ),
@@ -528,26 +560,33 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.accent.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.accent.withValues(alpha: 0.4)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.workspace_premium, color: AppColors.accent, size: 16),
-                    const SizedBox(width: 4),
-                    Text(
-                      '👑 VERIFIED RULER ATTRIBUTION',
-                      style: AppTypography.body(10, color: AppColors.accent, weight: FontWeight.w800)
-                          .copyWith(letterSpacing: 1.2),
-                    ),
-                  ],
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.accent.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: AppColors.accent.withValues(alpha: 0.4)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.workspace_premium, color: AppColors.accent, size: 16),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          'VERIFIED RULER ATTRIBUTION',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.body(10, color: AppColors.accent, weight: FontWeight.w800)
+                              .copyWith(letterSpacing: 1.0),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               ConfidenceBadge(confidence: scan.primaryConfidence),
             ],
           ),
@@ -567,26 +606,39 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
               children: [
                 const Icon(Icons.family_restroom, color: Colors.white70, size: 16),
                 const SizedBox(width: 6),
-                Text(
-                  'Father: $father',
-                  style: AppTypography.body(13, color: Colors.white70),
+                Expanded(
+                  child: Text(
+                    'Father: $father',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.body(13, color: Colors.white70),
+                  ),
                 ),
               ],
             ),
           ],
           const SizedBox(height: 14),
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _statCell('Accuracy', '$confPct%'),
-                _statCell('Threshold', '40.0% Passed'),
-                _statCell('Script', scan.primaryScript.contains('(') ? 'Brahmi' : scan.primaryScript),
+                Expanded(child: _statCell('Accuracy', '$confPct%')),
+                if (isAdmin) ...[
+                  const SizedBox(width: 6),
+                  Expanded(child: _statCell('Threshold', '$thresholdPct% Passed')),
+                ],
+                const SizedBox(width: 6),
+                Expanded(
+                  child: _statCell(
+                    'Script',
+                    scan.primaryScript.isNotEmpty ? scan.primaryScript : 'Unknown',
+                  ),
+                ),
               ],
             ),
           ),
@@ -597,14 +649,21 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
 
   Widget _statCellDark(String label, String value, bool isDark) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
           style: AppTypography.body(13, color: isDark ? Colors.white : Colors.black87, weight: FontWeight.w700),
         ),
         const SizedBox(height: 2),
         Text(
           label,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
           style: AppTypography.body(10, color: AppColors.textSecondary),
         ),
       ],
@@ -613,14 +672,21 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
 
   Widget _statCell(String label, String value) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
           style: AppTypography.body(13, color: Colors.white, weight: FontWeight.w700),
         ),
         const SizedBox(height: 2),
         Text(
           label,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
           style: AppTypography.body(10, color: Colors.white60),
         ),
       ],
@@ -629,7 +695,15 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
 
   Widget _buildDisambiguationCard(ScanResult scan, bool isDark) {
     final applied = scan.disambiguationApplied ?? false;
-    final note = scan.disambiguationNote ?? 'None (Standard multi-scale consensus)';
+    final rawNote = (scan.disambiguationNote ?? '').trim();
+    final threshold = scan.threshold ?? 0.30;
+    final isUnidentified = scan.primaryEra == 'No King Found' ||
+        scan.primaryEra == 'Unknown' ||
+        scan.primaryConfidence < threshold;
+
+    if (!applied && (rawNote.isEmpty || isUnidentified)) {
+      return const SizedBox.shrink();
+    }
 
     return Card(
       elevation: applied ? 3 : 1,
@@ -653,21 +727,18 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
                   size: 20,
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  'ROYAL LINEAGE & FAMILY',
-                  style: AppTypography.body(11, weight: FontWeight.bold)
-                      .copyWith(letterSpacing: 1.0),
+                Expanded(
+                  child: Text(
+                    'ROYAL LINEAGE & FAMILY',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.body(11, weight: FontWeight.bold)
+                        .copyWith(letterSpacing: 1.0),
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 10),
-            Text(
-              applied
-                  ? 'Royal family lineage was matched with historical dynasty records:'
-                  : 'Ruler identity confirmed from portrait profile and Brahmi inscription:',
-              style: AppTypography.body(12, color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -690,7 +761,7 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      note,
+                      rawNote,
                       style: AppTypography.body(
                         12,
                         color: applied ? (isDark ? Colors.amber.shade200 : Colors.amber.shade900) : null,
@@ -710,6 +781,12 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
   Widget _buildCandidateRankingCard(ScanResult scan, bool isDark) {
     final predictions = scan.eraScores;
     if (predictions.isEmpty) return const SizedBox.shrink();
+    final isAdmin = ref.watch(authProvider).isAdmin;
+    final threshold = scan.threshold ?? 0.30;
+    final thresholdPct = (threshold * 100).toStringAsFixed(0);
+    final isUnconfirmed = scan.primaryEra == 'No King Found' ||
+        scan.primaryEra == 'Unknown' ||
+        scan.primaryConfidence < threshold;
 
     return Card(
       elevation: 1,
@@ -722,14 +799,25 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'CANDIDATE RULER DISTRIBUTION',
-                  style: AppTypography.body(11, color: isDark ? Colors.white54 : Colors.black45, weight: FontWeight.bold)
-                      .copyWith(letterSpacing: 1.0),
+                Expanded(
+                  child: Text(
+                    'CANDIDATE RULER DISTRIBUTION',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.body(11, color: isDark ? Colors.white54 : Colors.black45, weight: FontWeight.bold)
+                        .copyWith(letterSpacing: 0.8),
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Text(
-                  'Top Candidates',
-                  style: AppTypography.body(11, color: AppColors.accent, weight: FontWeight.w600),
+                  isUnconfirmed
+                      ? (isAdmin ? 'Unconfirmed (<$thresholdPct%)' : 'Unconfirmed')
+                      : 'Top 5',
+                  style: AppTypography.body(
+                    11,
+                    color: isUnconfirmed ? Colors.amber : AppColors.accent,
+                    weight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
@@ -748,36 +836,43 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 22,
-                              height: 22,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: isTop ? AppColors.accent : (isDark ? Colors.white12 : Colors.black12),
-                              ),
-                              child: Text(
-                                '$rank',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: isTop ? Colors.black : (isDark ? Colors.white : Colors.black),
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 22,
+                                height: 22,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: isTop ? AppColors.accent : (isDark ? Colors.white12 : Colors.black12),
+                                ),
+                                child: Text(
+                                  '$rank',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: isTop ? Colors.black : (isDark ? Colors.white : Colors.black),
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              p.era,
-                              style: AppTypography.body(
-                                13,
-                                weight: isTop ? FontWeight.bold : FontWeight.w500,
-                                color: isTop ? AppColors.accent : null,
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  p.era,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.body(
+                                    13,
+                                    weight: isTop ? FontWeight.bold : FontWeight.w500,
+                                    color: isTop ? AppColors.accent : null,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
+                        const SizedBox(width: 8),
                         Text(
                           '$pct%',
                           style: AppTypography.body(
@@ -811,6 +906,15 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
   }
 
   Widget _buildHistoricalContextCard(ScanResult scan, bool isDark) {
+    final hasTranslit =
+        scan.transliteration != null && scan.transliteration!.isNotEmpty && scan.transliteration != '—';
+    final hasTranslation =
+        scan.translation != null && scan.translation!.isNotEmpty && scan.translation != '—';
+
+    if (!hasTranslit && !hasTranslation) {
+      return const SizedBox.shrink();
+    }
+
     return Card(
       elevation: 1,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -820,47 +924,17 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'EPIGRAPHIC & NUMISMATIC DETAILS',
+              'EPIGRAPHIC DETAILS',
               style: AppTypography.body(11, color: isDark ? Colors.white54 : Colors.black45, weight: FontWeight.bold)
                   .copyWith(letterSpacing: 1.0),
             ),
             const SizedBox(height: 12),
-            if (scan.transliteration != null && scan.transliteration != '—') ...[
-              _detailRow('Brahmi Legend (IAST)', scan.transliteration!),
-              const Divider(height: 16),
+            if (hasTranslit) ...[
+              _detailRow('Legend (IAST)', scan.transliteration!),
+              if (hasTranslation) const Divider(height: 16),
             ],
-            if (scan.translation != null && scan.translation != '—') ...[
+            if (hasTranslation)
               _detailRow('English Translation', scan.translation!),
-              const Divider(height: 16),
-            ],
-            if (scan.description != null && scan.description!.isNotEmpty) ...[
-              _detailRow('Flan Characteristics', scan.description!),
-              const Divider(height: 16),
-            ],
-            if (scan.rules.isNotEmpty) ...[
-              Text(
-                'Numismatic Identification Rules:',
-                style: AppTypography.body(12, weight: FontWeight.bold),
-              ),
-              const SizedBox(height: 6),
-              ...scan.rules.map(
-                (rule) => Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('• ', style: TextStyle(color: AppColors.accent, fontSize: 14)),
-                      Expanded(
-                        child: Text(
-                          rule,
-                          style: AppTypography.body(11, color: AppColors.textSecondary),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
           ],
         ),
       ),

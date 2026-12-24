@@ -16,12 +16,18 @@ class MLAnalysisResult {
     this.eraScores = const [],
     this.scanMode = 'coin',
     this.primaryConfidence = 0.0,
+    this.primaryEra,
+    this.primaryScript,
+    this.threshold,
   });
 
   final List<DetectedRegion> regions;
   final List<EraScore> eraScores;
   final String scanMode;
   final double primaryConfidence;
+  final String? primaryEra;
+  final String? primaryScript;
+  final double? threshold;
 }
 
 abstract class MLService {
@@ -142,18 +148,24 @@ class DioMLService implements MLService {
 
       final scanModeStr = response['scan_mode'] as String? ?? modeStr;
       final apiPrimaryConfidence = (response['primary_confidence'] as num?)?.toDouble() ?? 0.0;
+      final apiPrimaryEra = response['primary_era'] as String?;
+      final apiScript = response['script'] as String?;
+      final apiThreshold = (response['threshold'] as num?)?.toDouble();
 
       return MLAnalysisResult(
         regions: regions,
         eraScores: eraScores,
         scanMode: scanModeStr,
         primaryConfidence: apiPrimaryConfidence,
+        primaryEra: apiPrimaryEra,
+        primaryScript: apiScript,
+        threshold: apiThreshold,
       );
     } catch (e) {
       if (kDebugMode) {
         print('ML Service upload analysis error: $e');
       }
-      return _unknownResult(mode);
+      rethrow;
     }
   }
 }

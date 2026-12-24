@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../core/providers/settings_provider.dart';
 import 'scan_image_platform.dart';
 
-/// Displays a scan image from local path (mobile) or blob/network path (web).
+/// Displays a scan image from local path (mobile) or authenticated/network path (mobile & web).
 class ScanImage extends StatelessWidget {
   const ScanImage({
     super.key,
@@ -23,18 +22,13 @@ class ScanImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    String effectivePath = path;
-    if (effectivePath.contains('/scans/files/') && !effectivePath.contains('token=')) {
-      try {
-        final token = sharedPrefs.getString('numiit_secure_token') ?? sharedPrefs.getString('auth_token');
-        if (token != null && token.isNotEmpty) {
-          final sep = effectivePath.contains('?') ? '&' : '?';
-          effectivePath = '$effectivePath${sep}token=$token';
-        }
-      } catch (_) {}
-    }
-
-    Widget child = buildScanImage(effectivePath, width: width, height: height, fit: fit, onError: onImageError);
+    Widget child = buildScanImage(
+      path,
+      width: width,
+      height: height,
+      fit: fit,
+      onError: onImageError,
+    );
 
     if (borderRadius != null) {
       child = ClipRRect(borderRadius: borderRadius!, child: child);

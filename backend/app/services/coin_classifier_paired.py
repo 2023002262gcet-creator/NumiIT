@@ -327,6 +327,7 @@ def predict_paired_coins(
     train_cache: dict[str, Any] | None,
     device: torch.device,
     use_genealogy: bool = True,
+    confidence_threshold: float = 0.30,
 ) -> dict[str, Any]:
     """
     Executes Method 1 Two-Sided Classification Pipeline (Optimized for Production):
@@ -432,13 +433,13 @@ def predict_paired_coins(
             for w, idx in zip(weights, top_k):
                 p_knn[train_labels[idx]] += w
         else:
-            p_knn = np.zeros(num_classes, dtype=np.float32)
+            p_knn = None
 
     p_cent = 0.35 * p_c224 + 0.35 * p_c288 + 0.30 * p_cleg
-    p_base = 0.90 * p_cent + 0.10 * p_knn
+    p_base = (0.90 * p_cent + 0.10 * p_knn) if p_knn is not None else p_cent
 
     # 5. Domain-Informed Genealogical Disambiguation Engine
-    disamb_note = "None (Standard multi-scale consensus)"
+    disamb_note = ""
     disamb_applied = False
     final_pred = int(np.argmax(p_base))
 
@@ -446,34 +447,36 @@ def predict_paired_coins(
         top2 = np.argsort(p_base)[-2:][::-1]
         c1, c2 = top2[0], top2[1]
         pair = frozenset([c1, c2])
+        margin = float(p_base[c1] - p_base[c2])
 
-        # Rule 1: Simhasena vs Visvasena (Patronymic reverse flan truncation)
-        if "Simhasena" in c2i and "Visvasena" in c2i and pair == frozenset([c2i["Simhasena"], c2i["Visvasena"]]):
-            if p_face[c2i["Visvasena"]] > 0.01 and c1 == c2i["Simhasena"]:
-                final_pred = c2i["Visvasena"]
-                disamb_note = "Patronymic Disambiguation: Visvasena (Ksatrapa ~300 CE) confirmed over Simhasena (Swami-Mahaksatrapa ~382 CE)"
-                disamb_applied = True
+        # Only apply genealogical tie-breaking when the top two candidates are genuinely close
+        if margin <= 0.15:
+            # Rule 1: Simhasena vs Visvasena (Patronymic reverse flan truncation)
+            if "Simhasena" in c2i and "Visvasena" in c2i and pair == frozenset([c2i["Simhasena"], c2i["Visvasena"]]):
+                if c1 == c2i["Simhasena"] and p_face[c2i["Visvasena"]] > p_face[c2i["Simhasena"]] and p_face[c2i["Visvasena"]] >= 0.30:
+                    final_pred = c2i["Visvasena"]
+                    disamb_note = "Patronymic Disambiguation: Visvasena (Ksatrapa ~300 CE) favored over Simhasena (Swami-Mahaksatrapa ~382 CE) on close score."
+                    disamb_applied = True
 
-        # Rule 2: Damasena vs Damajadasri II (Uncle vs Nephew patronymic formula)
-        elif "Damasena" in c2i and "Damajadasri II" in c2i and pair == frozenset([c2i["Damasena"], c2i["Damajadasri II"]]):
-            if c1 == c2i["Damasena"] and p_base[c2i["Damajadasri II"]] > 0.15:
-                final_pred = c2i["Damajadasri II"]
-                disamb_note = "Patronymic Disambiguation: Damajadasri II (Ksatrapa Nephew) confirmed over Damasena (Mahaksatrapa Uncle)"
-                disamb_applied = True
+            # Rule 2: Damasena vs Damajadasri II (Uncle vs Nephew patronymic formula)
+            elif "Damasena" in c2i and "Damajadasri II" in c2i and pair == frozenset([c2i["Damasena"], c2i["Damajadasri II"]]):
+                if c1 == c2i["Damasena"] and p_base[c2i["Damajadasri II"]] >= 0.30:
+                    final_pred = c2i["Damajadasri II"]
+                    disamb_note = "Patronymic Disambiguation: Damajadasri II (Ksatrapa Nephew) favored over Damasena (Mahaksatrapa Uncle) on close score."
+                    disamb_applied = True
 
-        # Rule 3: Vijayasena vs Yasodaman I (Damasenaputrasa royal brothers)
-        elif "Vijayasena" in c2i and "Yasodaman I" in c2i and pair == frozenset([c2i["Vijayasena"], c2i["Yasodaman I"]]):
-            if c1 == c2i["Vijayasena"] and p_face[c2i["Yasodaman I"]] >= p_face[c2i["Vijayasena"]]:
-                final_pred = c2i["Yasodaman I"]
-                disamb_note = "Patronymic Disambiguation: Yasodaman I (Ksatrapa) confirmed over Vijayasena (Mahaksatrapa brother)"
-                disamb_applied = True
+            # Rule 3: Vijayasena vs Yasodaman I (Damasenaputrasa royal brothers)
+            elif "Vijayasena" in c2i and "Yasodaman I" in c2i and pair == frozenset([c2i["Vijayasena"], c2i["Yasodaman I"]]):
+                if c1 == c2i["Vijayasena"] and p_face[c2i["Yasodaman I"]] > p_face[c2i["Vijayasena"]]:
+                    final_pred = c2i["Yasodaman I"]
+                    disamb_note = "Patronymic Disambiguation: Yasodaman I (Ksatrapa) favored over Vijayasena (Mahaksatrapa brother) on close score."
+                    disamb_applied = True
 
     final_pred_name = class_names[final_pred]
     best_conf = float(p_base[final_pred])
-    CONFIDENCE_THRESHOLD = 0.40
-    if best_conf < CONFIDENCE_THRESHOLD:
+    if best_conf < confidence_threshold:
         final_pred_name = "No King Found"
-        disamb_note = "Attribution rejected: Confidence below 40% identification threshold."
+        disamb_note = f"Attribution rejected: Confidence below {confidence_threshold * 100:.0f}% identification threshold."
         disamb_applied = False
 
     top5_idx = np.argsort(p_base)[-5:][::-1]

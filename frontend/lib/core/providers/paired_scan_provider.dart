@@ -1,4 +1,4 @@
-import 'dart:ui';
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dio/dio.dart' as dio_lib;
@@ -6,11 +6,9 @@ import 'package:universal_io/io.dart';
 
 import '../models/era_score.dart';
 import '../models/scan_result.dart';
-import '../models/detected_region.dart';
 import '../services/api_service.dart';
 import '../services/dio_client.dart';
 import 'history_provider.dart';
-import 'settings_provider.dart';
 
 enum PairedStep { enhancing, embedding, disambiguating }
 
@@ -25,7 +23,7 @@ class PairedScanState {
     this.disambiguationApplied = false,
     this.disambiguationNote,
     this.dynastyContext,
-    this.script = 'Brahmi',
+    this.script = 'Unknown',
     this.transliteration,
     this.translation,
     this.father,
@@ -116,17 +114,7 @@ class PairedScanNotifier extends Notifier<PairedScanState> {
     final portPart = uri.hasPort ? ':${uri.port}' : '';
     final origin = '${uri.scheme}://${uri.host}$portPart';
     final cleanPath = path.startsWith('/') ? path : '/$path';
-    String fullUrl = '$origin$cleanPath';
-    if (fullUrl.contains('/scans/files/') && !fullUrl.contains('token=')) {
-      try {
-        final token = sharedPrefs.getString('numiit_secure_token') ?? sharedPrefs.getString('auth_token');
-        if (token != null && token.isNotEmpty) {
-          final sep = fullUrl.contains('?') ? '&' : '?';
-          fullUrl = '$fullUrl${sep}token=$token';
-        }
-      } catch (_) {}
-    }
-    return fullUrl;
+    return '$origin$cleanPath';
   }
 
   Future<ScanResult?> processPairedImages({
@@ -138,6 +126,7 @@ class PairedScanNotifier extends Notifier<PairedScanState> {
     final stopwatch = Stopwatch()..start();
     final apiService = ref.read(apiServiceProvider);
 
+    StreamSubscription<int>? stepTicker;
     try {
       List<int>? obvBytes;
       String? obvName;
@@ -177,7 +166,7 @@ class PairedScanNotifier extends Notifier<PairedScanState> {
       state = state.copyWith(step: PairedStep.enhancing);
 
       // Advance steps dynamically in parallel with the network request
-      final stepTicker = Stream.periodic(const Duration(milliseconds: 1200), (i) => i).listen((count) {
+      stepTicker = Stream.periodic(const Duration(milliseconds: 1200), (i) => i).listen((count) {
         if (count == 0) {
           state = state.copyWith(step: PairedStep.embedding);
         } else {
@@ -196,6 +185,7 @@ class PairedScanNotifier extends Notifier<PairedScanState> {
       );
 
       await stepTicker.cancel();
+      stepTicker = null;
 
       stopwatch.stop();
 
@@ -206,10 +196,11 @@ class PairedScanNotifier extends Notifier<PairedScanState> {
 
       final predictedKing = response['predicted_king'] as String? ?? 'Unknown';
       final confidence = (response['confidence'] as num?)?.toDouble() ?? 0.0;
+      final threshold = (response['threshold'] as num?)?.toDouble() ?? 0.30;
       final disambApplied = response['disambiguation_applied'] as bool? ?? false;
       final disambNote = response['disambiguation_note'] as String? ?? '';
-      final dynasty = response['dynasty_context'] as String? ?? 'Western Kshatrapas';
-      final script = response['script'] as String? ?? 'Brahmi';
+      final dynasty = response['dynasty_context'] as String? ?? 'Unidentified';
+      final script = response['script'] as String? ?? 'Unknown';
       final transliteration = response['transliteration'] as String? ?? '—';
       final translation = response['translation'] as String? ?? '—';
       final father = response['father'] as String? ?? 'Unknown';
@@ -259,19 +250,7 @@ class PairedScanNotifier extends Notifier<PairedScanState> {
         imageThumbnailPath: absObv,
         reverseImagePath: absRev,
         scannedAt: DateTime.now(),
-        regions: [
-          DetectedRegion(
-            regionIndex: 0,
-            boundingBox: const Rect.fromLTWH(0.05, 0.05, 0.9, 0.9),
-            scriptName: script,
-            originalText: predictedKing,
-            transliteration: transliteration,
-            translation: translation,
-            dynastyContext: '$dynasty (Father: $father)',
-            confidence: confidence,
-            glyphCount: 1,
-          ),
-        ],
+        regions: const [],
         eraScores: topPredictions.isNotEmpty
             ? topPredictions
             : [
@@ -283,8 +262,9 @@ class PairedScanNotifier extends Notifier<PairedScanState> {
                 )
               ],
         scanMode: 'paired',
-        primaryScript: '$predictedKing ($script)',
+        primaryScript: script,
         primaryConfidence: confidence,
+        threshold: threshold,
         father: father,
         disambiguationApplied: disambApplied,
         disambiguationNote: disambNote,
@@ -310,6 +290,8 @@ class PairedScanNotifier extends Notifier<PairedScanState> {
         error: e.toString(),
       );
       return null;
+    } finally {
+      await stepTicker?.cancel();
     }
   }
 

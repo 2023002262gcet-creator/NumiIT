@@ -19,17 +19,15 @@ from app.core.otp import otp_service
 
 def get_current_user(
     token: str | None = Depends(reusable_oauth2),
-    token_query: str | None = Query(None, alias="token"),
     db: Session = Depends(get_db),
 ) -> User:
-    effective_token = token or token_query
-    if not effective_token:
+    if not token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Not authenticated",
         )
 
-    if otp_service.is_token_revoked(effective_token):
+    if otp_service.is_token_revoked(token):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Session has been revoked. Please sign in again.",
@@ -38,7 +36,7 @@ def get_current_user(
     settings = get_settings()
     try:
         payload = jwt.decode(
-            effective_token, settings.secret_key, algorithms=[settings.algorithm]
+            token, settings.secret_key, algorithms=[settings.algorithm]
         )
         user_id = payload.get("user_id")
         email: str | None = payload.get("sub")
@@ -73,20 +71,18 @@ def get_current_user(
 
 def get_current_user_optional(
     token: str | None = Depends(reusable_oauth2),
-    token_query: str | None = Query(None, alias="token"),
     db: Session = Depends(get_db),
 ) -> User | None:
-    effective_token = token or token_query
-    if not effective_token:
+    if not token:
         return None
 
-    if otp_service.is_token_revoked(effective_token):
+    if otp_service.is_token_revoked(token):
         return None
 
     settings = get_settings()
     try:
         payload = jwt.decode(
-            effective_token, settings.secret_key, algorithms=[settings.algorithm]
+            token, settings.secret_key, algorithms=[settings.algorithm]
         )
         user_id = payload.get("user_id")
         email: str | None = payload.get("sub")

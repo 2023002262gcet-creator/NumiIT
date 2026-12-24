@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/services/api_service.dart';
+import '../../shared/utils/scan_image.dart';
 import '../../shared/widgets/web_footer.dart';
 
 class AdminDashboardScreen extends ConsumerStatefulWidget {
@@ -28,6 +29,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
   String? _scansError;
   String? _diagnosticsError;
 
+  double _coinThreshold = 0.30;
+  double _pairedThreshold = 0.30;
+  bool _isSavingThresholds = false;
+
   @override
   void initState() {
     super.initState();
@@ -35,6 +40,48 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     _loadUsers();
     _loadScans();
     _loadDiagnostics();
+    _loadThresholds();
+  }
+
+  Future<void> _loadThresholds() async {
+    try {
+      final t = await ref.read(apiServiceProvider).getThresholds();
+      if (!mounted) return;
+      setState(() {
+        _coinThreshold = t['coin_threshold'] ?? 0.30;
+        _pairedThreshold = t['paired_threshold'] ?? 0.30;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _saveThresholds() async {
+    setState(() => _isSavingThresholds = true);
+    try {
+      final updated = await ref.read(apiServiceProvider).updateThresholds(
+        coinThreshold: _coinThreshold,
+        pairedThreshold: _pairedThreshold,
+      );
+      if (!mounted) return;
+      setState(() {
+        _coinThreshold = updated['coin_threshold'] ?? _coinThreshold;
+        _pairedThreshold = updated['paired_threshold'] ?? _pairedThreshold;
+        _isSavingThresholds = false;
+      });
+      ref.invalidate(thresholdsProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Saved: Coin ${(_coinThreshold * 100).round()}%, Two-Sided ${(_pairedThreshold * 100).round()}%',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSavingThresholds = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to save thresholds: $e')),
+      );
+    }
   }
 
   @override
@@ -194,132 +241,145 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isWide = MediaQuery.sizeOf(context).width > 800;
+    final bgColor = isDark ? AppColors.primaryDark : AppColors.surface;
+    final cardColor = isDark ? AppColors.primaryMid : Colors.white;
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.08);
+    final mutedText = isDark ? Colors.white60 : AppColors.textSecondary;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: bgColor,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. In-Page Top Navigation & Banner (Always provides explicit Back navigation)
+          // 1. In-Page Top Banner (Back button shown on wide web layouts only; mobile uses AppHeader)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.arrow_back, size: 16),
-                      label: const Text('Back to Settings'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: isDark ? Colors.white : AppColors.textPrimary,
-                        side: BorderSide(
-                          color: isDark ? Colors.white24 : Colors.black12,
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      onPressed: () {
-                        if (context.canPop()) {
-                          context.pop();
-                        } else {
-                          context.go('/settings');
-                        }
-                      },
-                    ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.amber.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.amber, width: 1),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.admin_panel_settings, color: Colors.amber, size: 14),
-                          SizedBox(width: 4),
-                          Text(
-                            'Administrator Portal',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.amber,
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: borderColor),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (isWide) ...[
+                    Row(
+                      children: [
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.arrow_back, size: 16),
+                          label: const Text('Back to Settings'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: isDark ? Colors.white : AppColors.textPrimary,
+                            side: BorderSide(color: borderColor),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
                             ),
                           ),
-                        ],
-                      ),
+                          onPressed: () {
+                            if (context.canPop()) {
+                              context.pop();
+                            } else {
+                              context.go('/settings');
+                            }
+                          },
+                        ),
+                        const Spacer(),
+                        _adminPortalPill(),
+                      ],
                     ),
+                    const SizedBox(height: 12),
                   ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Colors.amber.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(10),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(Icons.shield_outlined, color: Colors.amber, size: 22),
                       ),
-                      child: const Icon(Icons.shield_outlined, color: Colors.amber, size: 24),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Admin Console',
-                            style: AppTypography.display(20, weight: FontWeight.bold),
-                          ),
-                          Text(
-                            'User governance, scan verification, and live diagnostics.',
-                            style: AppTypography.body(12, color: AppColors.textSecondary),
-                          ),
-                        ],
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  'Admin Console',
+                                  style: AppTypography.display(
+                                    18,
+                                    color: isDark ? Colors.white : AppColors.textPrimary,
+                                    weight: FontWeight.bold,
+                                  ),
+                                ),
+                                if (!isWide) _adminPortalPill(),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'User governance, scan verification, and live diagnostics.',
+                              style: AppTypography.body(12, color: mutedText),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
 
           // 2. Styled TabBar
           Container(
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: isDark
-                  ? AppColors.primaryMid.withValues(alpha: 0.6)
-                  : Colors.grey.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
+              color: cardColor,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: borderColor),
             ),
             child: TabBar(
               controller: _tabController,
-              indicatorColor: AppColors.accent,
+              dividerColor: Colors.transparent,
+              labelPadding: EdgeInsets.zero,
               indicatorSize: TabBarIndicatorSize.tab,
               indicator: BoxDecoration(
                 color: AppColors.accent.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.accent, width: 1.5),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.accent, width: 1.2),
               ),
               labelColor: AppColors.accent,
-              unselectedLabelColor: isDark ? Colors.white70 : Colors.black54,
-              labelStyle: AppTypography.body(13, weight: FontWeight.bold),
+              unselectedLabelColor: isDark ? Colors.white60 : Colors.black54,
+              labelStyle: AppTypography.body(12, weight: FontWeight.bold),
+              unselectedLabelStyle: AppTypography.body(12, weight: FontWeight.w500),
               tabs: [
                 Tab(
+                  height: 48,
+                  iconMargin: const EdgeInsets.only(bottom: 2),
                   icon: const Icon(Icons.people_outline, size: 18),
                   text: 'Users (${_users.length})',
                 ),
                 Tab(
+                  height: 48,
+                  iconMargin: const EdgeInsets.only(bottom: 2),
                   icon: const Icon(Icons.history_edu_outlined, size: 18),
-                  text: 'Global Scans (${_scans.length})',
+                  text: 'Scans (${_scans.length})',
                 ),
                 const Tab(
+                  height: 48,
+                  iconMargin: EdgeInsets.only(bottom: 2),
                   icon: Icon(Icons.monitor_heart_outlined, size: 18),
                   text: 'Diagnostics',
                 ),
@@ -336,6 +396,32 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
                 _buildScansTab(isDark),
                 _buildDiagnosticsTab(isDark, isWide),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _adminPortalPill() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: Colors.amber.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.amber.withValues(alpha: 0.8), width: 1),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.admin_panel_settings, color: Colors.amber, size: 13),
+          SizedBox(width: 4),
+          Text(
+            'Admin Portal',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: Colors.amber,
             ),
           ),
         ],
@@ -380,83 +466,133 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
           final userRole = user['role'] as String? ?? 'user';
           final ssoProvider = user['sso_provider'] as String?;
 
+          final isAdminRole = userRole == 'admin';
+          final cardColor = isDark ? AppColors.primaryMid : Colors.white;
+          final borderColor = isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.08);
+          final titleColor = isDark ? Colors.white : AppColors.textPrimary;
+          final mutedColor = isDark ? Colors.white70 : AppColors.textSecondary;
+
           return Card(
             margin: const EdgeInsets.only(bottom: 12),
+            elevation: 0,
+            color: cardColor,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              side: BorderSide(
-                color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
-              ),
+              side: BorderSide(color: borderColor),
             ),
-            color: isDark ? AppColors.primaryMid.withValues(alpha: 0.4) : Colors.white,
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              leading: CircleAvatar(
-                backgroundColor: userRole == 'admin'
-                    ? Colors.amber.withValues(alpha: 0.2)
-                    : AppColors.accent.withValues(alpha: 0.2),
-                foregroundColor: userRole == 'admin' ? Colors.amber : AppColors.accent,
-                child: Text(userName.isNotEmpty ? userName[0].toUpperCase() : 'U'),
-              ),
-              title: Row(
-                children: [
-                  Flexible(
-                    child: Text(userName, style: AppTypography.body(15, weight: FontWeight.bold), overflow: TextOverflow.ellipsis),
-                  ),
-                  const SizedBox(width: 8),
-                  if (ssoProvider == 'google')
-                    const Tooltip(
-                      message: 'Connected with Google SSO',
-                      child: Icon(Icons.g_mobiledata, color: Colors.blue, size: 24),
-                    ),
-                ],
-              ),
-              subtitle: Column(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 4),
-                  if (userMobile != null && userMobile.isNotEmpty)
-                    Text('Mobile: $userMobile', style: AppTypography.body(12, color: AppColors.textSecondary)),
-                  Text('Email: $userEmail', style: AppTypography.body(12, color: AppColors.textSecondary)),
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: userRole == 'admin'
-                          ? Colors.amber.withValues(alpha: 0.15)
-                          : Colors.grey.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      userRole.toUpperCase(),
-                      style: AppTypography.body(10,
-                          color: userRole == 'admin' ? Colors.amber : AppColors.textSecondary,
-                          weight: FontWeight.bold),
-                    ),
-                  ),
-                ],
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DropdownButton<String>(
-                    value: userRole,
-                    underline: const SizedBox(),
-                    icon: const Icon(Icons.arrow_drop_down),
-                    onChanged: (newRole) {
-                      if (newRole != null && newRole != userRole) {
-                        _changeRole(userId, newRole);
-                      }
-                    },
-                    items: const [
-                      DropdownMenuItem(value: 'user', child: Text('User')),
-                      DropdownMenuItem(value: 'admin', child: Text('Admin')),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      CircleAvatar(
+                        radius: 22,
+                        backgroundColor: isAdminRole
+                            ? Colors.amber.withValues(alpha: 0.2)
+                            : AppColors.accent.withValues(alpha: 0.2),
+                        foregroundColor: isAdminRole ? Colors.amber : AppColors.accent,
+                        child: Text(
+                          userName.isNotEmpty ? userName[0].toUpperCase() : 'U',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    userName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.body(15, color: titleColor, weight: FontWeight.bold),
+                                  ),
+                                ),
+                                if (ssoProvider == 'google') ...[
+                                  const SizedBox(width: 4),
+                                  const Tooltip(
+                                    message: 'Connected with Google SSO',
+                                    child: Icon(Icons.g_mobiledata, color: Colors.blue, size: 22),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            if (userEmail.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                userEmail,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.body(12, color: mutedColor),
+                              ),
+                            ],
+                            if (userMobile != null && userMobile.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                userMobile,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.body(12, color: mutedColor),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                     ],
                   ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                    onPressed: () => _deleteUser(userId, userEmail),
+                  const SizedBox(height: 10),
+                  Divider(height: 1, color: borderColor),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: isAdminRole
+                              ? Colors.amber.withValues(alpha: 0.16)
+                              : (isDark ? Colors.white10 : Colors.grey.withValues(alpha: 0.12)),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          userRole.toUpperCase(),
+                          style: AppTypography.body(
+                            10,
+                            color: isAdminRole ? Colors.amber : mutedColor,
+                            weight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      DropdownButton<String>(
+                        value: userRole,
+                        dropdownColor: cardColor,
+                        underline: const SizedBox(),
+                        style: AppTypography.body(13, color: titleColor, weight: FontWeight.w600),
+                        icon: Icon(Icons.arrow_drop_down, color: mutedColor),
+                        onChanged: (newRole) {
+                          if (newRole != null && newRole != userRole) {
+                            _changeRole(userId, newRole);
+                          }
+                        },
+                        items: const [
+                          DropdownMenuItem(value: 'user', child: Text('User')),
+                          DropdownMenuItem(value: 'admin', child: Text('Admin')),
+                        ],
+                      ),
+                      const SizedBox(width: 4),
+                      IconButton(
+                        tooltip: 'Delete user',
+                        icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
+                        onPressed: () => _deleteUser(userId, userEmail),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -519,54 +655,73 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
 
           return Card(
             margin: const EdgeInsets.only(bottom: 12),
+            elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
               side: BorderSide(
-                color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : Colors.black.withValues(alpha: 0.08),
               ),
             ),
-            color: isDark ? AppColors.primaryMid.withValues(alpha: 0.4) : Colors.white,
+            color: isDark ? AppColors.primaryMid : Colors.white,
             child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              leading: ClipRRect(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              leading: ScanImage(
+                path: thumbnailUrl,
+                width: 48,
+                height: 48,
+                fit: BoxFit.cover,
                 borderRadius: BorderRadius.circular(8),
-                child: Image.network(
-                  thumbnailUrl,
-                  width: 48,
-                  height: 48,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
-                    width: 48,
-                    height: 48,
-                    color: Colors.white10,
-                    child: const Icon(Icons.image_not_supported_outlined, size: 20),
-                  ),
-                ),
               ),
               title: Text(
                 'Script: $primaryScript (${confidence.round()}%)',
-                style: AppTypography.body(14, weight: FontWeight.bold),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.body(
+                  14,
+                  color: isDark ? Colors.white : AppColors.textPrimary,
+                  weight: FontWeight.bold,
+                ),
               ),
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 4),
-                  Text('Owner: $userEmail', style: AppTypography.body(12, color: AppColors.textSecondary)),
-                  const SizedBox(height: 4),
-                  Text(timeText, style: AppTypography.body(11, color: Colors.grey)),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Owner: $userEmail',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.body(
+                      12,
+                      color: isDark ? Colors.white70 : AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    timeText,
+                    style: AppTypography.body(
+                      11,
+                      color: isDark ? Colors.white54 : Colors.grey,
+                    ),
+                  ),
                 ],
               ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.arrow_forward_ios, size: 16),
+                    icon: Icon(
+                      Icons.arrow_forward_ios,
+                      size: 16,
+                      color: isDark ? Colors.white60 : AppColors.textSecondary,
+                    ),
                     onPressed: () {
                       context.push('/result/$scanId');
                     },
                   ),
                   IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
                     onPressed: () => _deleteScan(scanId),
                   ),
                 ],
@@ -606,14 +761,134 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     final models = diag['model_service'] as Map<String, dynamic>? ?? {};
     final initialAdmins = (diag['initial_admins_provisioned'] as List<dynamic>? ?? []).join(', ');
 
+    final cardColor = isDark ? AppColors.primaryMid : Colors.white;
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.08);
+    final cardShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(color: borderColor),
+    );
+    final titleColor = isDark ? Colors.white : AppColors.textPrimary;
+
     return RefreshIndicator(
-      onRefresh: _loadDiagnostics,
+      onRefresh: () async {
+        await Future.wait([_loadDiagnostics(), _loadThresholds()]);
+      },
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // Confidence Threshold Controls (Persisted in Backend DB)
+          Card(
+            elevation: 0,
+            color: cardColor,
+            shape: cardShape,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.tune, color: AppColors.accent),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Recognition Confidence Thresholds',
+                          style: AppTypography.body(15, color: titleColor, weight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Adjust minimum confidence required to confirm a ruler. Changes save directly to the backend database.',
+                    style: AppTypography.body(12, color: isDark ? Colors.white60 : AppColors.textSecondary),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          'Coin Recognition (1-Sided)',
+                          style: AppTypography.body(13, color: titleColor, weight: FontWeight.w600),
+                        ),
+                      ),
+                      Text(
+                        '${(_coinThreshold * 100).round()}%',
+                        style: AppTypography.body(14, color: AppColors.accent, weight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                  Slider(
+                    value: _coinThreshold.clamp(0.05, 0.95),
+                    min: 0.05,
+                    max: 0.95,
+                    divisions: 18,
+                    activeColor: AppColors.accent,
+                    label: '${(_coinThreshold * 100).round()}%',
+                    onChanged: (v) => setState(() => _coinThreshold = v),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          'Two-Sided Attribution',
+                          style: AppTypography.body(13, color: titleColor, weight: FontWeight.w600),
+                        ),
+                      ),
+                      Text(
+                        '${(_pairedThreshold * 100).round()}%',
+                        style: AppTypography.body(14, color: AppColors.accent, weight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                  Slider(
+                    value: _pairedThreshold.clamp(0.05, 0.95),
+                    min: 0.05,
+                    max: 0.95,
+                    divisions: 18,
+                    activeColor: AppColors.accent,
+                    label: '${(_pairedThreshold * 100).round()}%',
+                    onChanged: (v) => setState(() => _pairedThreshold = v),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.accent,
+                        foregroundColor: AppColors.primaryDark,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      icon: _isSavingThresholds
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primaryDark),
+                            )
+                          : const Icon(Icons.save_outlined),
+                      label: Text(
+                        _isSavingThresholds ? 'Saving...' : 'Save Thresholds to Backend',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      onPressed: _isSavingThresholds ? null : _saveThresholds,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
           // System Health Card
           Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            elevation: 0,
+            color: cardColor,
+            shape: cardShape,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -623,16 +898,25 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
                     children: [
                       const Icon(Icons.dns, color: Colors.green),
                       const SizedBox(width: 8),
-                      Text('System Health: ${diag['status']?.toString().toUpperCase()}',
-                          style: AppTypography.body(15, weight: FontWeight.bold, color: Colors.green)),
-                      const Spacer(),
-                      Text('v${diag['version'] ?? "1.0.0"}', style: AppTypography.body(12, color: AppColors.textSecondary)),
+                      Expanded(
+                        child: Text(
+                          'System Health: ${diag['status']?.toString().toUpperCase()}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.body(15, weight: FontWeight.bold, color: Colors.green),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'v${diag['version'] ?? "1.0.0"}',
+                        style: AppTypography.body(12, color: isDark ? Colors.white60 : AppColors.textSecondary),
+                      ),
                     ],
                   ),
                   const Divider(height: 24),
-                  _diagRow('Total Registered Users', '${diag['total_users'] ?? 0}'),
-                  _diagRow('Total Scans in Database', '${diag['total_scans'] ?? 0}'),
-                  _diagRow('Initial Admins Provisioned', initialAdmins),
+                  _diagRow('Total Registered Users', '${diag['total_users'] ?? 0}', isDark),
+                  _diagRow('Total Scans in Database', '${diag['total_scans'] ?? 0}', isDark),
+                  _diagRow('Initial Admins Provisioned', initialAdmins, isDark),
                 ],
               ),
             ),
@@ -641,7 +925,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
 
           // Storage Isolation Card
           Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            elevation: 0,
+            color: cardColor,
+            shape: cardShape,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -651,14 +937,19 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
                     children: [
                       const Icon(Icons.folder_shared_outlined, color: AppColors.accent),
                       const SizedBox(width: 8),
-                      Text('Storage Isolation & Hygiene', style: AppTypography.body(15, weight: FontWeight.bold)),
+                      Expanded(
+                        child: Text(
+                          'Storage Isolation & Hygiene',
+                          style: AppTypography.body(15, color: titleColor, weight: FontWeight.bold),
+                        ),
+                      ),
                     ],
                   ),
                   const Divider(height: 24),
-                  _diagRow('User-Isolated Folders', '${storage['user_isolated_folders_count'] ?? 0} directories'),
-                  _diagRow('Isolated Scans Data Size', '${((storage['user_isolated_size_bytes'] ?? 0) / 1024).round()} KB'),
-                  _diagRow('Legacy Quarantined Files', '${storage['legacy_quarantine_files_count'] ?? 0} files'),
-                  _diagRow('Quarantine Data Size', '${((storage['legacy_quarantine_size_bytes'] ?? 0) / 1024).round()} KB'),
+                  _diagRow('User-Isolated Folders', '${storage['user_isolated_folders_count'] ?? 0} directories', isDark),
+                  _diagRow('Isolated Scans Data Size', '${((storage['user_isolated_size_bytes'] ?? 0) / 1024).round()} KB', isDark),
+                  _diagRow('Legacy Quarantined Files', '${storage['legacy_quarantine_files_count'] ?? 0} files', isDark),
+                  _diagRow('Quarantine Data Size', '${((storage['legacy_quarantine_size_bytes'] ?? 0) / 1024).round()} KB', isDark),
                 ],
               ),
             ),
@@ -667,7 +958,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
 
           // ML Pipelines Status
           Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            elevation: 0,
+            color: cardColor,
+            shape: cardShape,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -677,14 +970,19 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
                     children: [
                       const Icon(Icons.memory, color: Colors.amber),
                       const SizedBox(width: 8),
-                      Text('Machine Learning Pipelines', style: AppTypography.body(15, weight: FontWeight.bold)),
+                      Expanded(
+                        child: Text(
+                          'Machine Learning Pipelines',
+                          style: AppTypography.body(15, color: titleColor, weight: FontWeight.bold),
+                        ),
+                      ),
                     ],
                   ),
                   const Divider(height: 24),
-                  _diagRow('Coin Detector Model', '${models['coin_detector'] ?? "Operational"}'),
-                  _diagRow('Character Recognizer', '${models['character_recognizer'] ?? "Operational"}'),
-                  _diagRow('Coin Classifier Model', '${models['classifier'] ?? "Operational"}'),
-                  _diagRow('Inference Engine State', models['models_loaded'] == true ? 'Loaded in Memory' : 'Ready / On-Demand'),
+                  _diagRow('Coin Detector Model', '${models['coin_detector'] ?? "Operational"}', isDark),
+                  _diagRow('Character Recognizer', '${models['character_recognizer'] ?? "Operational"}', isDark),
+                  _diagRow('Coin Classifier Model', '${models['classifier'] ?? "Operational"}', isDark),
+                  _diagRow('Inference Engine State', models['models_loaded'] == true ? 'Loaded in Memory' : 'Ready / On-Demand', isDark),
                 ],
               ),
             ),
@@ -713,15 +1011,33 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     );
   }
 
-  Widget _diagRow(String label, String value) {
+  Widget _diagRow(String label, String value, bool isDark) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: AppTypography.body(13, color: AppColors.textSecondary)),
           Flexible(
-            child: Text(value, style: AppTypography.body(13, weight: FontWeight.bold), textAlign: TextAlign.right),
+            child: Text(
+              label,
+              style: AppTypography.body(
+                13,
+                color: isDark ? Colors.white60 : AppColors.textSecondary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              style: AppTypography.body(
+                13,
+                color: isDark ? Colors.white : AppColors.textPrimary,
+                weight: FontWeight.bold,
+              ),
+              textAlign: TextAlign.right,
+            ),
           ),
         ],
       ),

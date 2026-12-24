@@ -31,24 +31,26 @@ class ProfileScreen extends ConsumerWidget {
     final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
 
     return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 500),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Avatar Card
-                Card(
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                    side: BorderSide(
-                      color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 500),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Avatar Card
+                  Card(
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      side: BorderSide(
+                        color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06),
+                      ),
                     ),
-                  ),
-                  color: isDark ? AppColors.primaryMid.withValues(alpha: 0.5) : Colors.white,
+                    color: isDark ? AppColors.primaryMid : Colors.white,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
                     child: Column(
@@ -171,12 +173,12 @@ class ProfileScreen extends ConsumerWidget {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(20),
                     side: BorderSide(
-                      color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+                      color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06),
                     ),
                   ),
-                  color: isDark ? AppColors.primaryMid.withValues(alpha: 0.5) : Colors.white,
+                  color: isDark ? AppColors.primaryMid : Colors.white,
                   child: Padding(
-                    padding: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.all(20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -186,10 +188,10 @@ class ProfileScreen extends ConsumerWidget {
                               color: isDark ? Colors.white : AppColors.textPrimary),
                         ),
                         const Divider(height: 24, color: Colors.white10),
-                        _statRow('Internal Account ID', '#${auth.internalUserId ?? '-'}'),
-                        _statRow('Account Privilege', auth.isAdmin ? 'Administrator' : 'Standard Researcher'),
-                        _statRow('Personal Scans Recorded', '${history.totalScans}'),
-                        _statRow('Corpus Database Access', 'Indic Ancient Inscriptions (Full)'),
+                        _statRow(context, 'Account Role', auth.isAdmin ? 'Administrator' : 'Researcher'),
+                        _statRow(context, 'Scans Recorded', '${history.totalScans}'),
+                        if (email.isNotEmpty) _statRow(context, 'Email', email),
+                        if (mobile != null) _statRow(context, 'Mobile', mobile),
                       ],
                     ),
                   ),
@@ -226,18 +228,43 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ),
         ),
+        ),
       ),
     );
   }
 
-  Widget _statRow(String label, String value) {
+  Widget _statRow(BuildContext context, String label, String value) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: AppTypography.body(13, color: AppColors.textSecondary, weight: FontWeight.w500)),
-          Text(value, style: AppTypography.body(14, weight: FontWeight.bold)),
+          Flexible(
+            flex: 5,
+            child: Text(
+              label,
+              style: AppTypography.body(
+                13,
+                color: isDark ? Colors.white60 : AppColors.textSecondary,
+                weight: FontWeight.w500,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            flex: 5,
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: AppTypography.body(
+                13,
+                color: isDark ? Colors.white : AppColors.textPrimary,
+                weight: FontWeight.bold,
+              ),
+            ),
+          ),
         ],
       ),
     );

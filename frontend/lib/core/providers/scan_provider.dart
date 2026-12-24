@@ -66,12 +66,6 @@ class ScanNotifier extends Notifier<ScanProcessingState> {
 
     try {
       state = state.copyWith(step: ProcessingStep.preprocess);
-      await Future<void>.delayed(const Duration(milliseconds: 600));
-
-      state = state.copyWith(step: ProcessingStep.classify);
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-
-      state = state.copyWith(step: ProcessingStep.ocr);
       final result = await ml.analyzeImage(imagePath, mode: mode);
       stopwatch.stop();
 
@@ -95,20 +89,34 @@ class ScanNotifier extends Notifier<ScanProcessingState> {
         inferenceSeconds: stopwatch.elapsedMilliseconds / 1000,
       );
 
-      if (primary == null && eraScores.isEmpty) return null;
-
       final remoteImagePath = ml.lastUploadedImagePath ?? imagePath;
       final remoteThumbPath = ml.lastUploadedThumbnailPath ?? thumb;
+
+      final effectiveEraScores = eraScores.isNotEmpty
+          ? eraScores
+          : [
+              EraScore(
+                era: result.primaryEra ?? (primary == null ? 'No Brahmi Found' : 'Unknown'),
+                className: (result.primaryEra == 'No King Found' ||
+                        result.primaryEra == 'No Brahmi Found' ||
+                        primary == null)
+                    ? 'unknown'
+                    : 'detected',
+                confidence: result.primaryConfidence,
+                isPrimary: true,
+              ),
+            ];
 
       final scan = ScanResult(
         imageLocalPath: remoteImagePath,
         imageThumbnailPath: remoteThumbPath,
         scannedAt: DateTime.now(),
         regions: regions,
-        eraScores: eraScores,
+        eraScores: effectiveEraScores,
         scanMode: mode.name,
-        primaryScript: primary?.scriptName ?? 'Unknown',
+        primaryScript: result.primaryScript ?? primary?.scriptName ?? 'Unknown',
         primaryConfidence: result.primaryConfidence,
+        threshold: result.threshold,
       );
       
       // Auto-save to history

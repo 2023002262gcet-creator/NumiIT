@@ -1,19 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_typography.dart';
 import '../../../core/models/scan_result.dart';
 import '../../../core/models/era_score.dart';
+import '../../../core/providers/auth_provider.dart';
 import '../../detection/widgets/era_confidence_panel.dart';
 
-class DetailsTab extends StatelessWidget {
+class DetailsTab extends ConsumerWidget {
   const DetailsTab({super.key, required this.scan});
 
   final ScanResult scan;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isAdmin = ref.watch(authProvider).isAdmin;
 
     final primaryScore = scan.eraScores.firstWhere(
       (e) => e.isPrimary,
@@ -22,10 +25,14 @@ class DetailsTab extends StatelessWidget {
           : const EraScore(era: 'No King Found', className: 'unknown', confidence: 0.0, isPrimary: false),
     );
 
+    final threshold = scan.threshold ?? 0.30;
+    final thresholdPct = (threshold * 100).round();
+
     final isUnidentified = scan.primaryEra == 'No King Found' ||
         scan.primaryEra == 'No Brahmi Found' ||
+        scan.primaryEra == 'Unknown' ||
         primaryScore.className == 'unknown' ||
-        scan.primaryConfidence < 0.40;
+        scan.primaryConfidence < threshold;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -60,36 +67,51 @@ class DetailsTab extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'The detected legend does not match any known Western Kshatrapa royal formula with sufficient certainty. NumiIT refrains from hallucinating uncertain attributions.',
+                  'This coin could not be matched reliably to any known ruler in the database. Try a clearer, well-lit image focusing on the inscription margin.',
                   style: AppTypography.body(13, color: isDark ? Colors.white70 : Colors.black87),
                 ),
                 const SizedBox(height: 14),
                 // Exact Confidence vs Threshold display
                 Container(
+                  width: double.infinity,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
                     color: isDark ? Colors.black26 : Colors.white,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: Colors.amber.shade700.withValues(alpha: 0.2)),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
-                        'Match Confidence: ${(scan.primaryConfidence * 100).round()}%',
-                        style: AppTypography.body(13, weight: FontWeight.bold),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.amber.shade700.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          'Required Threshold: 45%',
-                          style: AppTypography.body(11, color: Colors.amber.shade800, weight: FontWeight.bold),
+                        scan.primaryConfidence > 0
+                            ? 'Ruler Confidence: ${(scan.primaryConfidence * 100).round()}%'
+                            : 'Ruler Match: Unconfirmed',
+                        style: AppTypography.body(
+                          13,
+                          color: isDark ? Colors.white : AppColors.textPrimary,
+                          weight: FontWeight.bold,
                         ),
                       ),
+                      if (isAdmin)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.shade700.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            'Required Threshold: $thresholdPct%',
+                            style: AppTypography.body(
+                              11,
+                              color: isDark ? Colors.amber.shade300 : Colors.amber.shade800,
+                              weight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -125,8 +147,11 @@ class DetailsTab extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -135,7 +160,7 @@ class DetailsTab extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        '👑 CONFIRMED RULER',
+                        'CONFIRMED RULER',
                         style: AppTypography.body(11, color: AppColors.accent, weight: FontWeight.bold),
                       ),
                     ),
@@ -160,12 +185,18 @@ class DetailsTab extends StatelessWidget {
                 if (primaryScore.father != null && primaryScore.father != 'Unknown') ...[
                   const SizedBox(height: 6),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.family_restroom, size: 16, color: AppColors.textSecondary),
+                      const Padding(
+                        padding: EdgeInsets.only(top: 1),
+                        child: Icon(Icons.family_restroom, size: 16, color: AppColors.textSecondary),
+                      ),
                       const SizedBox(width: 6),
-                      Text(
-                        'Father / Predecessor: ${primaryScore.father}',
-                        style: AppTypography.body(13, color: isDark ? Colors.white70 : Colors.black87),
+                      Expanded(
+                        child: Text(
+                          'Father / Predecessor: ${primaryScore.father}',
+                          style: AppTypography.body(13, color: isDark ? Colors.white70 : Colors.black87),
+                        ),
                       ),
                     ],
                   ),
@@ -178,8 +209,16 @@ class DetailsTab extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Identification Certainty', style: AppTypography.body(12, color: AppColors.textSecondary)),
-                        Text('Threshold: 45%', style: AppTypography.body(11, color: AppColors.textSecondary)),
+                        Flexible(
+                          child: Text(
+                            'Identification Certainty',
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.body(12, color: AppColors.textSecondary),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        if (isAdmin)
+                          Text('Threshold: $thresholdPct%', style: AppTypography.body(11, color: AppColors.textSecondary)),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -220,7 +259,7 @@ class DetailsTab extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 SizedBox(
-                  height: 90,
+                  height: 106,
                   child: ListView.builder(
                     scrollDirection: Axis.horizontal,
                     itemCount: scan.regions.length,
@@ -230,8 +269,9 @@ class DetailsTab extends StatelessWidget {
                           ? region.fontChar
                           : (region.originalText.isNotEmpty ? region.originalText : '?');
                       return Container(
-                        width: 75,
+                        width: 78,
                         margin: const EdgeInsets.only(right: 10),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                         decoration: BoxDecoration(
                           color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.03),
                           borderRadius: BorderRadius.circular(10),
@@ -239,6 +279,7 @@ class DetailsTab extends StatelessWidget {
                         ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
                               charText,
@@ -248,11 +289,21 @@ class DetailsTab extends StatelessWidget {
                             const SizedBox(height: 4),
                             Text(
                               region.transliteration,
-                              style: AppTypography.body(12, weight: FontWeight.bold),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.body(
+                                12,
+                                color: isDark ? Colors.white : AppColors.textPrimary,
+                                weight: FontWeight.bold,
+                              ),
                             ),
+                            const SizedBox(height: 2),
                             Text(
                               '${(region.confidence * 100).round()}%',
-                              style: AppTypography.body(10, color: AppColors.textSecondary),
+                              style: AppTypography.body(
+                                10,
+                                color: isDark ? Colors.white60 : AppColors.textSecondary,
+                              ),
                             ),
                           ],
                         ),
@@ -263,7 +314,7 @@ class DetailsTab extends StatelessWidget {
                 if (primaryScore.transliteration != null && primaryScore.transliteration!.isNotEmpty) ...[
                   const Divider(height: 24),
                   Text(
-                    'Standard Brahmi Legend Formula:',
+                    'Legend Formula (IAST):',
                     style: AppTypography.body(11, color: AppColors.textSecondary, weight: FontWeight.w600),
                   ),
                   const SizedBox(height: 4),

@@ -1,11 +1,60 @@
+from pathlib import Path
 import uuid
 from fastapi import APIRouter, File, Query, UploadFile, HTTPException, Depends, status
 
-from app.api.deps import get_current_user_optional
+from app.api.deps import get_current_user
 from app.models.user import User
 from app.core.storage import save_scan_file, save_recognition_output, save_scan_metadata
 
 router = APIRouter()
+
+_MAX_UPLOAD_BYTES = 15 * 1024 * 1024  # 15 MB
+_ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".heic", ".heif"}
+_ALLOWED_CONTENT_TYPES = {
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "image/webp",
+    "image/bmp",
+    "image/heic",
+    "image/heif",
+}
+
+
+def _has_image_magic_bytes(data: bytes) -> bool:
+    if len(data) < 12:
+        return False
+    # JPEG, PNG, BMP, WEBP
+    return (
+        data.startswith(b"\xff\xd8\xff")
+        or data.startswith(b"\x89PNG\r\n\x1a\n")
+        or data.startswith(b"BM")
+        or (data.startswith(b"RIFF") and data[8:12] == b"WEBP")
+    )
+
+
+def _validate_image_upload(upload: UploadFile, data: bytes) -> None:
+    if not data:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded file is empty.",
+        )
+    if len(data) > _MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Image exceeds the 15 MB maximum upload size.",
+        )
+    content_type = (upload.content_type or "").lower()
+    ext = Path(upload.filename or "").suffix.lower()
+    if (
+        content_type not in _ALLOWED_CONTENT_TYPES
+        and ext not in _ALLOWED_EXTENSIONS
+        and not _has_image_magic_bytes(data)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported file type. Please upload a valid image (JPG, PNG, WEBP, BMP, or HEIC).",
+        )
 
 
 @router.post("")
@@ -13,18 +62,18 @@ async def upload_image(
     file: UploadFile = File(..., description="Primary image (or obverse face if running paired classification)"),
     reverse: UploadFile | None = File(None, description="Optional reverse legend image for two-sided classification"),
     mode: str = Query(default="coin", description="Scan mode: 'coin', 'character', 'classify', or 'paired'"),
-    current_user: User | None = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
 ) -> dict:
     """
     Upload a coin/character image and run ML inference.
     Saves image and results into the authenticated user's isolated storage:
     uploads/users/{user_id}/scans/{scan_id}/
     """
-    # Use authenticated user ID or fall back to demo user 1
-    user_id = current_user.id if current_user else 1
+    user_id = current_user.id
     scan_id = str(uuid.uuid4())
 
     file_bytes = await file.read()
+    _validate_image_upload(file, file_bytes)
     dest_path, image_url = save_scan_file(
         user_id=user_id,
         scan_id=scan_id,
@@ -42,6 +91,7 @@ async def upload_image(
             )
 
         rev_bytes = await reverse.read()
+        _validate_image_upload(reverse, rev_bytes)
         rev_dest_path, rev_url = save_scan_file(
             user_id=user_id,
             scan_id=scan_id,
@@ -110,17 +160,19 @@ async def upload_paired_coins(
     obverse: UploadFile = File(..., description="Obverse / Face portrait image of the coin"),
     reverse: UploadFile = File(..., description="Reverse / Legend inscription image of the coin"),
     use_genealogy: bool = Query(default=True, description="Enable domain-informed genealogical disambiguation"),
-    current_user: User | None = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
 ) -> dict:
     """
     Method 1 Two-Sided Western Kshatrapa Coin Attribution Endpoint.
     Saves pair into authenticated user's isolated storage directory.
     """
-    user_id = current_user.id if current_user else 1
+    user_id = current_user.id
     scan_id = str(uuid.uuid4())
 
     obv_bytes = await obverse.read()
     rev_bytes = await reverse.read()
+    _validate_image_upload(obverse, obv_bytes)
+    _validate_image_upload(reverse, rev_bytes)
 
     obv_dest, obv_url = save_scan_file(
         user_id=user_id,
@@ -166,6 +218,16 @@ def _unknown_result(mode: str, error: str | None = None) -> dict:
     Returns an explicit alert result when model dependencies are unavailable
     or inference fails.
     """
+    from app.core.app_settings import (
+        COIN_THRESHOLD_KEY,
+        DEFAULT_COIN_THRESHOLD,
+        DEFAULT_PAIRED_THRESHOLD,
+        PAIRED_THRESHOLD_KEY,
+        get_threshold_live,
+    )
+    coin_threshold = get_threshold_live(COIN_THRESHOLD_KEY, DEFAULT_COIN_THRESHOLD)
+    paired_threshold = get_threshold_live(PAIRED_THRESHOLD_KEY, DEFAULT_PAIRED_THRESHOLD)
+
     reason = error or "Model dependencies are not installed"
     if mode == "character":
         return {
@@ -181,13 +243,13 @@ def _unknown_result(mode: str, error: str | None = None) -> dict:
             "scan_mode": "paired_classification",
             "predicted_king": "No King Found",
             "confidence": 0.0,
-            "threshold": 0.40,
+            "threshold": paired_threshold,
             "is_confident": False,
             "top_predictions": [],
             "disambiguation_applied": False,
             "disambiguation_note": "Inference unavailable",
             "dynasty_context": "Unidentified",
-            "script": "Brahmi",
+            "script": "Unknown",
             "transliteration": "—",
             "translation": "Coin attribution unavailable",
             "father": "Unknown",
@@ -199,11 +261,11 @@ def _unknown_result(mode: str, error: str | None = None) -> dict:
             "scan_mode": "classification",
             "predicted_king": "No King Found",
             "confidence": 0.0,
-            "threshold": 0.40,
+            "threshold": paired_threshold,
             "is_confident": False,
             "top_predictions": [],
             "dynasty_context": "Unidentified",
-            "script": "Brahmi",
+            "script": "Unknown",
             "transliteration": "—",
             "translation": "Coin classification unavailable",
             "father": "Unknown",
@@ -216,7 +278,7 @@ def _unknown_result(mode: str, error: str | None = None) -> dict:
             "era_scores": [],
             "primary_era": "No King Found",
             "primary_confidence": 0.0,
-            "threshold": 0.45,
+            "threshold": coin_threshold,
             "is_confident": False,
             "dynasty_context": "Unidentified",
             "script": "None",

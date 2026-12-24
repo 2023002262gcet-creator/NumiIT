@@ -1035,62 +1035,194 @@ def _get_circular_order(characters: list[dict], regions: list[dict]) -> tuple[li
     return sorted_chars, sorted_regions
 
 
+def _bbox_iou(box_a: dict, box_b: dict) -> float:
+    """Compute IoU between two normalized {left, top, width, height} bounding boxes."""
+    ax1, ay1 = float(box_a.get("left", 0.0)), float(box_a.get("top", 0.0))
+    ax2, ay2 = ax1 + float(box_a.get("width", 0.0)), ay1 + float(box_a.get("height", 0.0))
+    bx1, by1 = float(box_b.get("left", 0.0)), float(box_b.get("top", 0.0))
+    bx2, by2 = bx1 + float(box_b.get("width", 0.0)), by1 + float(box_b.get("height", 0.0))
+
+    ix1, iy1 = max(ax1, bx1), max(ay1, by1)
+    ix2, iy2 = min(ax2, bx2), min(ay2, by2)
+    inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+    if inter <= 0.0:
+        return 0.0
+    area_a = max(0.0, ax2 - ax1) * max(0.0, ay2 - ay1)
+    area_b = max(0.0, bx2 - bx1) * max(0.0, by2 - by1)
+    union = area_a + area_b - inter
+    return (inter / union) if union > 0.0 else 0.0
+
+
+def _dedupe_overlapping_detections(
+    characters: list[dict],
+    regions: list[dict],
+    iou_threshold: float = 0.55,
+) -> tuple[list[dict], list[dict]]:
+    """Cross-class NMS: keep only the highest-confidence glyph when boxes overlap."""
+    if len(characters) <= 1:
+        return characters, regions
+
+    order = sorted(
+        range(len(characters)),
+        key=lambda i: float(characters[i].get("confidence", 0.0)),
+        reverse=True,
+    )
+    kept_indices: list[int] = []
+    for idx in order:
+        box = characters[idx].get("boundingBox", {})
+        if any(_bbox_iou(box, characters[k].get("boundingBox", {})) >= iou_threshold for k in kept_indices):
+            continue
+        kept_indices.append(idx)
+
+    kept_set = set(kept_indices)
+    clean_chars = [c for i, c in enumerate(characters) if i in kept_set]
+    clean_regions = [r for i, r in enumerate(regions) if i in kept_set]
+    return clean_chars, clean_regions
+
+
+def _extract_unique_name_tokens(legend: str) -> list[str]:
+    """Strip shared Western Kshatrapa royal titles to isolate father/ruler name tokens."""
+    stripped = legend.lower().replace(" ", "")
+    for token in (
+        "rajnomahaksatrapasa",
+        "rajnoksatrapasa",
+        "rajnoksaharatasa",
+        "mahaksatrapasa",
+        "ksatrapasa",
+        "ksaharatasa",
+        "putrasa",
+        "svami",
+        "rajno",
+    ):
+        stripped = stripped.replace(token, "|")
+    parts = []
+    for part in stripped.split("|"):
+        part = part.strip()
+        if part.endswith("sa") and len(part) > 4:
+            part = part[:-2]
+        if len(part) >= 3:
+            parts.append(part)
+    return parts
+
+
+def _best_circular_substring_sim(candidate_strings: list[str], target: str) -> float:
+    """Best Levenshtein similarity between target and any circular window of candidate_strings."""
+    if not candidate_strings or not target:
+        return 0.0
+    t_len = len(target)
+    best_dist = float("inf")
+    for cand in candidate_strings:
+        c_len = len(cand)
+        if c_len == 0:
+            continue
+        if t_len <= c_len:
+            cand_full = cand + cand
+            for i in range(c_len):
+                d = _levenshtein_distance(cand_full[i:i + t_len], target)
+                if d < best_dist:
+                    best_dist = d
+        else:
+            d = _levenshtein_distance(cand, target)
+            if d < best_dist:
+                best_dist = d
+    if best_dist == float("inf"):
+        return 0.0
+    return max(0.0, 1.0 - (best_dist / t_len))
+
+
+def _score_candidate_legend(candidate_strings: list[str], legend: str) -> float:
+    """Combine full-legend circular similarity with unique ruler/father name token similarity."""
+    if not candidate_strings or not legend:
+        return 0.0
+
+    # Full-legend sliding window similarity across both circular directions
+    legend_full = legend + legend
+    best_dist = float("inf")
+    best_len = len(legend)
+    for cand in candidate_strings:
+        c_len = len(cand)
+        if c_len == 0:
+            continue
+        if c_len >= len(legend):
+            d = _levenshtein_distance(cand, legend)
+            if d < best_dist:
+                best_dist = d
+                best_len = c_len
+        else:
+            for i in range(len(legend)):
+                d = _levenshtein_distance(cand, legend_full[i:i + c_len])
+                if d < best_dist:
+                    best_dist = d
+                    best_len = c_len
+    full_sim = max(0.0, 1.0 - (best_dist / best_len)) if best_dist != float("inf") and best_len > 0 else 0.0
+
+    # Unique ruler + father name similarity (prevents ties caused by shared titles)
+    tokens = _extract_unique_name_tokens(legend)
+    if tokens:
+        token_sims = [_best_circular_substring_sim(candidate_strings, tok) for tok in tokens]
+        unique_sim = sum(token_sims) / len(token_sims)
+        return (0.45 * full_sim) + (0.55 * unique_sim)
+    return full_sim
+
+
+def _build_matching_strings(characters: list[dict], min_conf: float = 0.35) -> list[str]:
+    """Build candidate strings in both circular directions, filtering low-confidence noise."""
+    filtered = [c for c in characters if float(c.get("confidence", 0.0)) >= min_conf]
+    source = filtered if len(filtered) >= 3 else characters
+    if not source:
+        return []
+    fwd = "".join(c.get("iast", "").lower().replace(" ", "") for c in source)
+    rev = "".join(c.get("iast", "").lower().replace(" ", "") for c in reversed(source))
+    return [fwd] if fwd == rev else [fwd, rev]
+
+
 def _align_and_match_sequence(characters: list[dict], regions: list[dict]) -> tuple[list[dict], list[dict], str | None, dict | None]:
-    """Find the best circular shift that matches a known legend template."""
+    """Find the best circular shift & direction that matches a known legend template."""
     if not characters:
         return characters, regions, None, None
-        
-    # The standard Kshatrapa coin legend is mostly titles (rajnoksatrapasa...putrasa...).
-    # If the model only detects title characters, it's impossible to uniquely identify the king.
-    # The following characters only appear in the specific names of the kings/fathers in our dataset:
+
+    # Deduplicate overlapping cross-class boxes first
+    characters, regions = _dedupe_overlapping_detections(characters, regions)
+
+    # Filter low-confidence noise only for template matching
+    match_chars = [c for c in characters if float(c.get("confidence", 0.0)) >= 0.35]
+    if len(match_chars) < 3:
+        match_chars = characters
+
     UNIQUE_NAME_CHARS = {"da", "dra", "na", "ru", "se", "vi"}
-    
-    detected_iast_set = {c.get("iast", "").lower().replace(" ", "") for c in characters}
+    detected_iast_set = {c.get("iast", "").lower().replace(" ", "") for c in match_chars}
     if not detected_iast_set.intersection(UNIQUE_NAME_CHARS):
-        # No unique king/father characters detected; cannot confidently identify the king.
         return characters, regions, None, None
-        
-    n = len(characters)
+
+    candidate_strings = _build_matching_strings(characters)
+    if not candidate_strings:
+        return characters, regions, None, None
+
     best_score = -1.0
-    best_shift = 0
-    best_legend_keys = []
-    
-    # Generate all candidate strings (transliterations)
-    for shift in range(n):
-        shifted_chars = characters[shift:] + characters[:shift]
-        candidate_str = "".join(c.get("iast", "").lower().replace(" ", "") for c in shifted_chars)
-        window_size = len(candidate_str)
-        
-        if window_size == 0:
-            continue
-            
-        # Compare against all known legends using a sliding window to eliminate length bias
-        for key, info in KNOWN_LEGENDS.items():
-            legend = info["legend"]
-            legend_full = legend + legend # for circular wrap-around
-            
-            if window_size >= len(legend):
-                dist = _levenshtein_distance(candidate_str, legend)
-            else:
-                dist = float('inf')
-                for i in range(len(legend)):
-                    sub_legend = legend_full[i:i+window_size]
-                    d = _levenshtein_distance(candidate_str, sub_legend)
-                    if d < dist:
-                        dist = d
-            
-            # Accuracy score (0.0 to 1.0). 1.0 means perfect substring match.
-            score = 1.0 - (dist / window_size)
-            
-            if score > best_score:
-                best_score = score
-                best_shift = shift
-                best_legend_keys = [key]
-            elif score == best_score and key not in best_legend_keys:
-                best_legend_keys.append(key)
-                
-    # If the score is too low, we cannot identify the king.
-    if best_score < 0.5:
+    second_best_diff_king = -1.0
+    best_legend_keys: list[str] = []
+    scored_keys: list[tuple[str, float]] = []
+
+    for key, info in KNOWN_LEGENDS.items():
+        score = _score_candidate_legend(candidate_strings, info["legend"])
+        scored_keys.append((key, score))
+        if score > best_score + 1e-6:
+            best_score = score
+            best_legend_keys = [key]
+        elif abs(score - best_score) <= 1e-6 and key not in best_legend_keys:
+            best_legend_keys.append(key)
+
+    if best_score < 0.45:
+        return characters, regions, None, None
+
+    # Require a clear margin over the closest DIFFERENT king so ambiguous coins return
+    # honest "No King Found" (with all real candidate probabilities still shown).
+    top_base_names = {KNOWN_LEGENDS[k]["king"].split(" I")[0].strip() for k in best_legend_keys}
+    for key, score in scored_keys:
+        base = KNOWN_LEGENDS[key]["king"].split(" I")[0].strip()
+        if base not in top_base_names and score > second_best_diff_king:
+            second_best_diff_king = score
+    if second_best_diff_king >= 0.0 and (best_score - second_best_diff_king) < 0.05:
         return characters, regions, None, None
 
     ambiguous_base_name = None
@@ -1098,28 +1230,20 @@ def _align_and_match_sequence(characters: list[dict], regions: list[dict]) -> tu
         base_names = set()
         for key in best_legend_keys:
             king_name = KNOWN_LEGENDS[key]["king"]
-            # Remove " I", " II", " III", " IV" to get base name
             base = king_name.split(" I")[0].strip()
             base_names.add(base)
-            
         if len(base_names) == 1:
             ambiguous_base_name = base_names.pop()
         else:
-            # Ambiguous across DIFFERENT kings, truly unknown
             return characters, regions, None, None
-                
-    # Realign lists based on best shift
-    aligned_chars = characters[best_shift:] + characters[:best_shift]
-    aligned_regions = regions[best_shift:] + regions[:best_shift]
-    
+
     best_key = best_legend_keys[0]
     match_info = KNOWN_LEGENDS[best_key].copy()
-    
     if ambiguous_base_name:
         match_info["king"] = ambiguous_base_name
         match_info["father"] = "Unknown"
-        
-    return aligned_chars, aligned_regions, best_key, match_info
+
+    return characters, regions, best_key, match_info
 
 def _normalize_class_name(raw: str) -> str:
     """Lowercase, strip spaces, replace spaces/dashes with underscores."""
@@ -1169,6 +1293,53 @@ def _build_era_scores_from_predictions(
 # Public API
 # ─────────────────────────────────────────────────────────────────────────────
 
+def _compute_real_era_scores(
+    characters: list[dict],
+    primary_class: str | None,
+    match_info: dict | None,
+    avg_char_conf: float,
+) -> list[dict]:
+    """Compute real sorted similarity probabilities using bidirectional, name-weighted legend matching."""
+    era_scores: list[dict] = []
+    candidate_strings = _build_matching_strings(characters)
+
+    for class_key, class_ctx in ERA_CONTEXT.items():
+        if class_key == "unknown":
+            continue
+
+        is_primary = (primary_class is not None and class_key == primary_class)
+
+        if not candidate_strings:
+            conf = 0.0
+        elif class_key == "brahmi_kshatrap":
+            conf = avg_char_conf if is_primary else 0.0
+        elif class_key in KNOWN_LEGENDS:
+            legend_score = _score_candidate_legend(candidate_strings, KNOWN_LEGENDS[class_key]["legend"])
+            conf = (0.75 * legend_score) + (0.25 * avg_char_conf) if legend_score > 0.0 else 0.0
+        else:
+            conf = 0.0
+
+        display_era = class_ctx["era"]
+        if is_primary and match_info:
+            display_era = match_info["king"]
+
+        era_scores.append({
+            "era": display_era,
+            "class_name": class_key,
+            "confidence": round(conf, 4),
+            "is_primary": is_primary,
+            "dynasty": class_ctx.get("dynasty", ""),
+            "transliteration": class_ctx.get("transliteration", ""),
+            "translation": class_ctx.get("translation", ""),
+            "father": class_ctx.get("father", ""),
+            "legend": class_ctx.get("legend", ""),
+            "rules": class_ctx.get("rules", []),
+        })
+
+    era_scores.sort(key=lambda x: x["confidence"], reverse=True)
+    return era_scores
+
+
 def infer_coin(image_path: str) -> dict:
     """
     Run coin-era recognition on the given image.
@@ -1197,12 +1368,6 @@ def infer_coin(image_path: str) -> dict:
             verbose=False,
             save=False,
         )
-
-        # Overwrite the original image with YOLO's plotted image
-        for result in results:
-            if result.boxes is not None:
-                im_bgr = result.plot()
-                cv2.imwrite(image_path, im_bgr)
 
         characters: list[dict] = []
         regions: list[dict] = []
@@ -1260,6 +1425,13 @@ def infer_coin(image_path: str) -> dict:
                 })
                 region_idx += 1
 
+        from app.core.app_settings import (
+            COIN_THRESHOLD_KEY,
+            DEFAULT_COIN_THRESHOLD,
+            get_threshold_live,
+        )
+        coin_threshold = get_threshold_live(COIN_THRESHOLD_KEY, DEFAULT_COIN_THRESHOLD)
+
         # If no characters detected, do not hallucinate! Directly alert user.
         if not characters:
             return {
@@ -1267,7 +1439,7 @@ def infer_coin(image_path: str) -> dict:
                 "era_scores": [],
                 "primary_era": "No Brahmi Found",
                 "primary_confidence": 0.0,
-                "threshold": 0.45,
+                "threshold": coin_threshold,
                 "is_confident": False,
                 "dynasty_context": "No Inscription Detected",
                 "script": "None",
@@ -1290,19 +1462,28 @@ def infer_coin(image_path: str) -> dict:
 
         avg_char_conf = sum(c["confidence"] for c in characters) / len(characters) if characters else 0.0
 
-        # If characters detected but no ruler matches, directly alert user!
+        # If characters detected but no single ruler cleared matching rules,
+        # still return honest "No King Found" PLUS the real candidate probabilities.
         if not best_legend_key:
+            candidate_scores = _compute_real_era_scores(
+                characters=characters,
+                primary_class=None,
+                match_info=None,
+                avg_char_conf=avg_char_conf,
+            )
+            best_candidate_conf = candidate_scores[0]["confidence"] if candidate_scores else 0.0
             return {
                 "scan_mode": "coin",
-                "era_scores": [],
+                "era_scores": candidate_scores,
                 "primary_era": "No King Found",
-                "primary_confidence": round(avg_char_conf, 4),
-                "threshold": 0.45,
+                "primary_confidence": best_candidate_conf,
+                "avg_glyph_confidence": round(avg_char_conf, 4),
+                "threshold": coin_threshold,
                 "is_confident": False,
-                "dynasty_context": "Brahmi Legend Unidentifiable",
-                "script": "Brahmi",
+                "dynasty_context": "Unidentified",
+                "script": "Unknown",
                 "transliteration": "".join(c.get("iast", "") for c in characters),
-                "translation": "Brahmi characters detected, but the inscription does not match any known Western Kshatrapa ruler formula.",
+                "translation": "Detected characters did not clearly confirm a single ruler. Showing candidate match probabilities.",
                 "regions": regions,
                 "alert": "no_king_found",
                 "father": "Unknown",
@@ -1315,71 +1496,12 @@ def infer_coin(image_path: str) -> dict:
         for r in regions:
             r["dynastyContext"] = f"{ctx.get('dynasty', 'Unknown Dynasty')} - {ctx.get('description', '')}".strip(" -")
 
-        # Build era_scores based on the matched template (Negative Calling)
-        era_scores = []
-        avg_char_conf = sum(c["confidence"] for c in characters) / len(characters) if characters else 0.0
-        candidate_str = "".join(c.get("iast", "").lower().replace(" ", "") for c in characters) if characters else ""
-
-        # For each class in ERA_CONTEXT, calculate its confidence
-        for class_key, class_ctx in ERA_CONTEXT.items():
-            if class_key == "unknown":
-                continue
-            
-            is_primary = (class_key == primary_class)
-            
-            if not characters:
-                conf = 0.0
-            elif class_key == "brahmi_kshatrap":
-                conf = avg_char_conf if primary_class == class_key else 0.0
-            elif class_key in KNOWN_LEGENDS:
-                # Calculate similarity score to this specific legend
-                legend = KNOWN_LEGENDS[class_key]["legend"]
-                legend_full = legend + legend
-                window_size = len(candidate_str)
-                
-                if window_size >= len(legend):
-                    dist = _levenshtein_distance(candidate_str, legend)
-                else:
-                    dist = float('inf')
-                    for idx in range(len(legend)):
-                        sub_legend = legend_full[idx:idx+window_size]
-                        d = _levenshtein_distance(candidate_str, sub_legend)
-                        if d < dist:
-                            dist = d
-                sim_score = max(0.0, 1.0 - (dist / window_size))
-                
-                # Combine similarity score with average character detection confidence
-                conf = sim_score * avg_char_conf
-                
-                # If this is the identified primary class, ensure a solid confidence
-                if is_primary:
-                    conf = max(conf, avg_char_conf)
-            else:
-                conf = 0.0
-
-            # Round to 4 decimal places
-            conf = round(conf, 4)
-            
-            # Format display era name correctly
-            display_era = class_ctx["era"]
-            if class_key == primary_class and match_info:
-                display_era = match_info["king"]
-
-            era_scores.append({
-                "era": display_era,
-                "class_name": class_key,
-                "confidence": conf,
-                "is_primary": is_primary,
-                "dynasty": class_ctx.get("dynasty", ""),
-                "transliteration": class_ctx.get("transliteration", ""),
-                "translation": class_ctx.get("translation", ""),
-                "father": class_ctx.get("father", ""),
-                "legend": class_ctx.get("legend", ""),
-                "rules": class_ctx.get("rules", []),
-            })
-
-        # Sort the era_scores descending by confidence
-        era_scores.sort(key=lambda x: x["confidence"], reverse=True)
+        era_scores = _compute_real_era_scores(
+            characters=characters,
+            primary_class=primary_class,
+            match_info=match_info,
+            avg_char_conf=avg_char_conf,
+        )
 
         # If primary class was unknown, or if no characters were detected,
         # ensure there is an 'unknown' score at the very top (or as primary)
@@ -1418,7 +1540,7 @@ def infer_coin(image_path: str) -> dict:
                 primary_conf = score_item["confidence"]
                 break
 
-        is_confident = (primary_conf >= 0.45)
+        is_confident = (primary_conf >= coin_threshold)
         alert = None if is_confident else "low_confidence"
 
         return {
@@ -1426,12 +1548,12 @@ def infer_coin(image_path: str) -> dict:
             "era_scores": era_scores,
             "primary_era": ctx["era"] if is_confident else "No King Found",
             "primary_confidence": primary_conf,
-            "threshold": 0.45,
+            "threshold": coin_threshold,
             "is_confident": is_confident,
             "dynasty_context": ctx["dynasty"] if is_confident else "Below Identification Threshold",
             "script": ctx["script"],
             "transliteration": ctx["transliteration"] if is_confident else "—",
-            "translation": ctx["translation"] if is_confident else "Confidence is below required threshold (45%). Ruler cannot be confirmed reliably.",
+            "translation": ctx["translation"] if is_confident else f"Confidence is below required threshold ({coin_threshold * 100:.0f}%). Ruler cannot be confirmed reliably.",
             "regions": regions,
             "alert": alert,
             "father": ctx.get("father", "Unknown") if is_confident else "Unknown",
@@ -1480,12 +1602,6 @@ def infer_character(image_path: str) -> dict:
             verbose=False,
             save=False,
         )
-
-        # Overwrite the original image with YOLO's plotted image
-        for result in results:
-            if result.boxes is not None:
-                im_bgr = result.plot()
-                cv2.imwrite(image_path, im_bgr)
 
         characters: list[dict] = []
         regions: list[dict] = []
@@ -1592,22 +1708,13 @@ def infer_character(image_path: str) -> dict:
         return {
             "scan_mode": "character",
             "characters": [],
-            "regions": [
-                {
-                    "regionIndex": 0,
-                    "boundingBox": {"left": 0.05, "top": 0.05, "width": 0.9, "height": 0.9},
-                    "scriptName": "Brahmi",
-                    "originalText": "",
-                    "transliteration": "—",
-                    "translation": "Character model inference failed",
-                    "dynastyContext": str(exc),
-                    "confidence": 0.0,
-                    "glyphCount": 0,
-                }
-            ],
+            "regions": [],
             "predicted_king_from_text": "Unknown",
             "predicted_father_from_text": "Unknown",
-            "predicted_legend": ""
+            "predicted_legend": "",
+            "alert": "inference_error",
+            "message": f"Character inference failed: {exc}",
+            "error": str(exc),
         }
 
 
@@ -1723,8 +1830,8 @@ def infer_coin_classification(image_path: str, use_tta: bool = True) -> dict:
             "threshold": CONFIDENCE_THRESHOLD,
             "is_confident": True,
             "top_predictions": top5_preds,
-            "dynasty_context": ctx.get("dynasty", "Western Kshatrapas"),
-            "script": ctx.get("script", "Brahmi"),
+            "dynasty_context": ctx.get("dynasty", "Unidentified"),
+            "script": ctx.get("script", "Unknown"),
             "transliteration": ctx.get("transliteration", "—"),
             "translation": ctx.get("translation", "—"),
             "father": ctx.get("father", "Unknown"),
@@ -1754,6 +1861,13 @@ def infer_paired_coins(obverse_path: str, reverse_path: str, use_genealogy: bool
     Uses Multi-Scale Concentric Ring TTA + Joint Siamese 224+288 + Soft k-NN +
     Genealogical Disambiguation Engine.
     """
+    from app.core.app_settings import (
+        DEFAULT_PAIRED_THRESHOLD,
+        PAIRED_THRESHOLD_KEY,
+        get_threshold_live,
+    )
+    paired_threshold = get_threshold_live(PAIRED_THRESHOLD_KEY, DEFAULT_PAIRED_THRESHOLD)
+
     try:
         from app.services.coin_classifier_paired import predict_paired_coins
 
@@ -1770,29 +1884,29 @@ def infer_paired_coins(obverse_path: str, reverse_path: str, use_genealogy: bool
             train_cache=train_cache,
             device=device,
             use_genealogy=use_genealogy,
+            confidence_threshold=paired_threshold,
         )
 
-        CONFIDENCE_THRESHOLD = 0.40
         predicted_king = res["predicted_king"]
         confidence = res["confidence"]
-        is_confident = (confidence >= CONFIDENCE_THRESHOLD and predicted_king != "No King Found")
+        is_confident = (confidence >= paired_threshold and predicted_king != "No King Found")
 
         if not is_confident:
             return {
                 "scan_mode": "paired_classification",
                 "predicted_king": "No King Found",
                 "confidence": confidence,
-                "threshold": CONFIDENCE_THRESHOLD,
+                "threshold": paired_threshold,
                 "is_confident": False,
                 "top_predictions": res["top_predictions"],
                 "disambiguation_applied": False,
-                "disambiguation_note": f"Confidence ({confidence * 100:.1f}%) is below required threshold (40.0%).",
-                "dynasty_context": "Unidentified Ruler / Below Threshold",
-                "script": "Brahmi",
+                "disambiguation_note": f"Confidence ({confidence * 100:.1f}%) is below required threshold ({paired_threshold * 100:.0f}%).",
+                "dynasty_context": "Unidentified",
+                "script": "Unknown",
                 "transliteration": "—",
                 "translation": "Coin faces could not be matched with sufficient certainty. No ruler confirmed.",
                 "father": "Unknown",
-                "description": "Flan wear or inscription quality is insufficient for positive royal attribution.",
+                "description": "",
                 "rules": [],
                 "alert": "low_confidence_no_king",
             }
@@ -1803,13 +1917,13 @@ def infer_paired_coins(obverse_path: str, reverse_path: str, use_genealogy: bool
             "scan_mode": "paired_classification",
             "predicted_king": predicted_king,
             "confidence": confidence,
-            "threshold": CONFIDENCE_THRESHOLD,
+            "threshold": paired_threshold,
             "is_confident": True,
             "top_predictions": res["top_predictions"],
             "disambiguation_applied": res["disambiguation_applied"],
             "disambiguation_note": res["disambiguation_note"],
-            "dynasty_context": ctx.get("dynasty", "Western Kshatrapas"),
-            "script": ctx.get("script", "Brahmi"),
+            "dynasty_context": ctx.get("dynasty", "Unidentified"),
+            "script": ctx.get("script", "Unknown"),
             "transliteration": ctx.get("transliteration", "—"),
             "translation": ctx.get("translation", "—"),
             "father": ctx.get("father", "Unknown"),
@@ -1824,13 +1938,16 @@ def infer_paired_coins(obverse_path: str, reverse_path: str, use_genealogy: bool
             "scan_mode": "paired_classification",
             "predicted_king": "Unknown",
             "confidence": 0.0,
+            "threshold": paired_threshold,
+            "is_confident": False,
             "top_predictions": [],
             "disambiguation_applied": False,
             "disambiguation_note": "Inference error",
             "dynasty_context": "Unidentified",
-            "script": "Brahmi",
+            "script": "Unknown",
             "transliteration": "—",
             "translation": "Paired coin inference failed",
             "father": "Unknown",
+            "alert": "inference_error",
             "error": str(exc),
         }

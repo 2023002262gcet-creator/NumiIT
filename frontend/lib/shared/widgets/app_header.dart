@@ -34,13 +34,15 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
     return AppBar(
       backgroundColor: isDark ? AppColors.primaryDark : Colors.white,
       elevation: 0,
+      titleSpacing: 4,
+      leadingWidth: 48,
       leading: leading ??
           (context.canPop() || title == 'Admin Console'
               ? IconButton(
                   icon: Icon(
                     Icons.arrow_back,
                     color: isDark ? Colors.white : AppColors.textPrimary,
-                    size: 24,
+                    size: 22,
                   ),
                   tooltip: 'Back',
                   onPressed: () {
@@ -55,7 +57,7 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
                   icon: Icon(
                     Icons.menu,
                     color: isDark ? Colors.white : AppColors.textPrimary,
-                    size: 24,
+                    size: 22,
                   ),
                   onPressed: () {
                     Scaffold.of(context).openDrawer();
@@ -64,21 +66,27 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
       title: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            title,
-            style: AppTypography.display(
-              18,
-              color: isDark ? Colors.white : AppColors.textPrimary,
-              weight: FontWeight.bold,
+          Flexible(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.display(
+                17,
+                color: isDark ? Colors.white : AppColors.textPrimary,
+                weight: FontWeight.bold,
+              ),
             ),
           ),
           // Server status pill: strictly Admin-only
           if (auth.isAdmin) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(
-                color: isConnected ? Colors.green.withValues(alpha: 0.12) : Colors.red.withValues(alpha: 0.12),
+                color: isConnected
+                    ? Colors.green.withValues(alpha: 0.14)
+                    : Colors.red.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: isConnected ? Colors.green : Colors.redAccent,
@@ -133,7 +141,7 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
                     ),
                     onPressed: () => context.go('/profile'),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 4),
                 ]
               : null),
     );

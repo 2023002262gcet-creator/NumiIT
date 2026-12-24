@@ -13,6 +13,7 @@ class StatsBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final history = ref.watch(historyProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -22,18 +23,21 @@ class StatsBar extends ConsumerWidget {
             child: _stat(
               AppLocalizations.of(context)?.totalScans ?? 'Total Scans',
               AnimatedCounter(value: history.totalScans),
+              isDark,
             ),
           ),
           Expanded(
             child: _stat(
               AppLocalizations.of(context)?.scriptsCount ?? 'Scripts',
               AnimatedCounter(value: history.scriptsDetected),
+              isDark,
             ),
           ),
           Expanded(
             child: _stat(
               AppLocalizations.of(context)?.thisWeek ?? 'This Week',
               AnimatedCounter(value: history.scansThisWeek),
+              isDark,
             ),
           ),
         ],
@@ -41,16 +45,21 @@ class StatsBar extends ConsumerWidget {
     );
   }
 
-  Widget _stat(String label, Widget value) {
+  Widget _stat(String label, Widget value, bool isDark) {
     return Container(
       padding: const EdgeInsets.all(12),
       margin: const EdgeInsets.symmetric(horizontal: 4),
       decoration: BoxDecoration(
-        color: AppColors.surfaceCard,
+        color: isDark ? AppColors.primaryMid : AppColors.surfaceCard,
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.05),
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -62,7 +71,10 @@ class StatsBar extends ConsumerWidget {
           const SizedBox(height: 4),
           Text(
             label,
-            style: AppTypography.body(10, color: AppColors.textSecondary),
+            style: AppTypography.body(
+              10,
+              color: isDark ? Colors.white60 : AppColors.textSecondary,
+            ),
             textAlign: TextAlign.center,
           ),
         ],

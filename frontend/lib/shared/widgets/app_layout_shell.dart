@@ -89,8 +89,10 @@ class AppLayoutShell extends ConsumerWidget {
       appBarTitle = 'Admin Console';
     }
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: isDark ? AppColors.primaryDark : AppColors.surface,
       drawer: const AppNavigationDrawer(),
       appBar: isWide
           ? PreferredSize(
@@ -103,7 +105,10 @@ class AppLayoutShell extends ConsumerWidget {
                   showAvatar: !uri.startsWith('/profile'),
                   leading: uri.startsWith('/admin-dashboard')
                       ? IconButton(
-                          icon: const Icon(Icons.arrow_back),
+                          icon: Icon(
+                            Icons.arrow_back,
+                            color: isDark ? Colors.white : AppColors.textPrimary,
+                          ),
                           tooltip: 'Back to Settings',
                           onPressed: () {
                             if (context.canPop()) {

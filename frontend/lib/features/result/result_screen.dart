@@ -172,7 +172,12 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
       child: Scaffold(
         drawer: AppNavigationDrawer(),
         appBar: AppBar(
-          title: Text(AppLocalizations.of(context)?.translationResult ?? 'Translation Result'),
+          title: const Text(
+            'Scan Result',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          titleSpacing: 0,
           leading: Builder(
             builder: (context) => IconButton(
               icon: const Icon(Icons.menu),
@@ -248,11 +253,15 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                                 },
                               ),
                             ),
-                            Positioned(
-                              top: 12,
-                              right: 12,
-                              child: ConfidenceBadge(confidence: scan.primaryConfidence),
-                            ),
+                            if (scan.primaryEra != 'No King Found' &&
+                                scan.primaryEra != 'No Brahmi Found' &&
+                                scan.primaryEra != 'Unknown' &&
+                                scan.primaryConfidence > 0)
+                              Positioned(
+                                top: 12,
+                                right: 12,
+                                child: ConfidenceBadge(confidence: scan.primaryConfidence),
+                              ),
                           ],
                         ),
                       ),

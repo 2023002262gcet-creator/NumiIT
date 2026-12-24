@@ -3,7 +3,17 @@ __pycache__/
 *.py[cod]
 *.pyo
 *.pyd
+# Large single-file PyTorch checkpoints (reassembled from tracked .part1/.part2 chunks)
 *.pth
+
+# IDE / Agent folders
+.qodo/
+
+# Training prediction & validation clutter (keep weights/best.pt)
+**/last.pt
+backend/runs_*/segment/predict/
+backend/runs_*/segment/val/
+backend/runs_*/segment/validation_results/
 
 # Virtual environments
 .venv/

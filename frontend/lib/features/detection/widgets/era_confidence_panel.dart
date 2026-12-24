@@ -126,16 +126,20 @@ class _EraConfidencePanelState extends State<EraConfidencePanel>
                 color: isDark ? Colors.white60 : Colors.black54,
               ),
               const SizedBox(width: 6),
-              Text(
-                'Ruler Analysis',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5,
-                  color: isDark ? Colors.white70 : Colors.black54,
+              Expanded(
+                child: Text(
+                  'Ruler Analysis',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                    color: isDark ? Colors.white70 : Colors.black54,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
@@ -144,7 +148,7 @@ class _EraConfidencePanelState extends State<EraConfidencePanel>
                   border: Border.all(color: primaryColor.withValues(alpha: 0.4)),
                 ),
                 child: Text(
-                  'NEGATIVE CALLING',
+                  'ALL CANDIDATES',
                   style: TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.w800,
@@ -257,7 +261,7 @@ class _EraConfidencePanelState extends State<EraConfidencePanel>
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                'Scores below 10% indicate the model rules out these eras.',
+                'Lower scores indicate weaker matches to known rulers.',
                 style: TextStyle(
                   fontSize: 10,
                   color: isDark ? Colors.white30 : Colors.black38,

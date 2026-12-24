@@ -10,7 +10,7 @@ UPLOADS_ROOT = BACKEND_DIR / "uploads"
 USERS_UPLOADS_DIR = UPLOADS_ROOT / "users"
 QUARANTINE_DIR = UPLOADS_ROOT / "legacy_quarantine"
 
-ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".heic", ".heif"}
 
 
 def init_storage() -> None:
@@ -29,25 +29,25 @@ def init_storage() -> None:
                 print(f"Quarantine note for {item.name}: {e}")
 
 
-def get_user_scan_dir(user_id: int, scan_id: str) -> Path:
+def get_user_scan_dir(user_id: int, scan_id: str, create: bool = True) -> Path:
     """
     Get the directory for a specific scan belonging to a user.
     Prevents path traversal and ensures isolation.
     """
-    # Sanitize user_id and scan_id
     safe_user_id = int(user_id)
     safe_scan_id = str(uuid.UUID(str(scan_id)))
 
-    user_dir = (USERS_UPLOADS_DIR / str(safe_user_id) / "scans" / safe_scan_id).resolve()
     base_check = USERS_UPLOADS_DIR.resolve()
+    user_dir = (base_check / str(safe_user_id) / "scans" / safe_scan_id).resolve()
 
-    if not str(user_dir).startswith(str(base_check)):
+    if not user_dir.is_relative_to(base_check):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid path parameters detected.",
         )
 
-    user_dir.mkdir(parents=True, exist_ok=True)
+    if create:
+        user_dir.mkdir(parents=True, exist_ok=True)
     return user_dir
 
 
@@ -102,12 +102,12 @@ def save_recognition_output(user_id: int, scan_id: str, output: dict[str, Any]) 
 def resolve_scan_file(user_id: int, scan_id: str, filename: str) -> Path:
     """
     Securely resolve a scan file inside the user's scan directory.
-    Protects against path traversal.
+    Protects against path traversal without creating empty folders on read.
     """
-    scan_dir = get_user_scan_dir(user_id, scan_id)
+    scan_dir = get_user_scan_dir(user_id, scan_id, create=False)
     resolved = (scan_dir / Path(filename).name).resolve()
 
-    if not str(resolved).startswith(str(scan_dir.resolve())):
+    if not resolved.is_relative_to(scan_dir.resolve()):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access denied to requested file.",
@@ -120,3 +120,31 @@ def resolve_scan_file(user_id: int, scan_id: str, filename: str) -> Path:
         )
 
     return resolved
+
+
+def delete_user_files(user_id: int) -> None:
+    """Remove all uploaded files for a deleted user."""
+    safe_user_id = int(user_id)
+    base_check = USERS_UPLOADS_DIR.resolve()
+    user_dir = (base_check / str(safe_user_id)).resolve()
+    if user_dir.is_relative_to(base_check) and user_dir.exists() and user_dir.is_dir():
+        shutil.rmtree(user_dir, ignore_errors=True)
+
+
+def delete_scan_files_by_url(user_id: int | None, image_path: str | None) -> None:
+    """Best-effort cleanup of a scan's isolated upload directory when a scan row is deleted."""
+    if not user_id or not image_path:
+        return
+    marker = f"/api/v1/scans/files/{user_id}/"
+    if marker not in image_path:
+        return
+    rest = image_path.split(marker, 1)[1]
+    scan_id = rest.split("/", 1)[0].split("?", 1)[0]
+    try:
+        safe_scan_id = str(uuid.UUID(scan_id))
+    except ValueError:
+        return
+    base_check = USERS_UPLOADS_DIR.resolve()
+    scan_dir = (base_check / str(int(user_id)) / "scans" / safe_scan_id).resolve()
+    if scan_dir.is_relative_to(base_check) and scan_dir.exists() and scan_dir.is_dir():
+        shutil.rmtree(scan_dir, ignore_errors=True)

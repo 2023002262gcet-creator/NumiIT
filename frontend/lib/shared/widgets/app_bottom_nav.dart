@@ -27,37 +27,82 @@ class AppBottomNav extends StatelessWidget {
       }
     }
 
-    return NavigationBar(
-      height: 65,
-      elevation: 8,
-      selectedIndex: currentIndex,
-      onDestinationSelected: go,
-      backgroundColor: AppColors.surfaceCard,
-      indicatorColor: AppColors.accent.withValues(alpha: 0.25),
-      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      destinations: [
-        _dest(Icons.home_outlined, Icons.home, 'Home', 0),
-        _dest(Icons.camera_alt_outlined, Icons.camera_alt, 'Scan', 1),
-        _dest(Icons.history_outlined, Icons.history, 'History', 2),
-        _dest(Icons.settings_outlined, Icons.settings, 'Settings', 3),
-      ],
-    );
-  }
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? AppColors.primaryMid : AppColors.surfaceCard;
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.08);
+    final inactiveColor = isDark ? Colors.white60 : const Color(0xFF6B7280);
+    final activeIndicator = isDark
+        ? AppColors.accent.withValues(alpha: 0.22)
+        : AppColors.accent.withValues(alpha: 0.18);
 
-  NavigationDestination _dest(
-    IconData icon,
-    IconData selected,
-    String label,
-    int index,
-  ) {
-    return NavigationDestination(
-      icon: _withDot(icon, index == currentIndex),
-      selectedIcon: _withDot(selected, true),
-      label: label,
+    return Container(
+      decoration: BoxDecoration(
+        color: bgColor,
+        border: Border(top: BorderSide(color: borderColor, width: 1)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, -2),
+          ),
+        ],
+      ),
+      child: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          height: 68,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          surfaceTintColor: Colors.transparent,
+          indicatorColor: activeIndicator,
+          indicatorShape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          labelTextStyle: WidgetStateProperty.resolveWith((states) {
+            final selected = states.contains(WidgetState.selected);
+            return TextStyle(
+              fontSize: 11,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? AppColors.accent : inactiveColor,
+            );
+          }),
+          iconTheme: WidgetStateProperty.resolveWith((states) {
+            final selected = states.contains(WidgetState.selected);
+            return IconThemeData(
+              size: 23,
+              color: selected ? AppColors.accent : inactiveColor,
+            );
+          }),
+        ),
+        child: NavigationBar(
+          selectedIndex: currentIndex,
+          onDestinationSelected: go,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Home',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.camera_alt_outlined),
+              selectedIcon: Icon(Icons.camera_alt_rounded),
+              label: 'Scan',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.history_outlined),
+              selectedIcon: Icon(Icons.history_rounded),
+              label: 'History',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.settings_outlined),
+              selectedIcon: Icon(Icons.settings_rounded),
+              label: 'Settings',
+            ),
+          ],
+        ),
+      ),
     );
-  }
-
-  Widget _withDot(IconData icon, bool active) {
-    return Icon(icon, size: 26, color: active ? AppColors.accent : AppColors.textSecondary);
   }
 }

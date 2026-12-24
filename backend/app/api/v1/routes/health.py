@@ -1,11 +1,49 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_admin_user
+from app.core.app_settings import (
+    MAX_THRESHOLD,
+    MIN_THRESHOLD,
+    get_confidence_thresholds,
+    set_confidence_thresholds,
+)
 from app.db.session import get_db
 from app.models.user import User
 
 router = APIRouter()
+
+
+class ThresholdUpdateRequest(BaseModel):
+    coin_threshold: float | None = Field(default=None, ge=MIN_THRESHOLD, le=MAX_THRESHOLD)
+    paired_threshold: float | None = Field(default=None, ge=MIN_THRESHOLD, le=MAX_THRESHOLD)
+
+
+@router.get("/settings/thresholds")
+def read_confidence_thresholds(db: Session = Depends(get_db)) -> dict[str, float]:
+    """Return active confidence thresholds stored in the database."""
+    return get_confidence_thresholds(db)
+
+
+@router.put("/admin/thresholds")
+def update_confidence_thresholds(
+    request: ThresholdUpdateRequest,
+    db: Session = Depends(get_db),
+    admin_user: User = Depends(get_current_admin_user),
+) -> dict:
+    """Admin-only endpoint to update live backend confidence thresholds persisted in the database."""
+    if request.coin_threshold is None and request.paired_threshold is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Provide at least one threshold to update (coin_threshold or paired_threshold).",
+        )
+    updated = set_confidence_thresholds(
+        db,
+        coin_threshold=request.coin_threshold,
+        paired_threshold=request.paired_threshold,
+    )
+    return {"status": "ok", "updated_by": admin_user.email, **updated}
 
 
 @router.get("/health")
@@ -107,6 +145,27 @@ def admin_health_diagnostics(
 
     from app.core.config import get_settings
     settings = get_settings()
+    thresholds = get_confidence_thresholds(db)
+
+    model_service = {
+        "coin_detector": "Not loaded",
+        "character_recognizer": "Not loaded",
+        "classifier": "Not loaded",
+        "models_loaded": False,
+    }
+    try:
+        from app.services.ml_inference import _holder
+        coin_loaded = getattr(_holder, "_coin_model", None) is not None
+        char_loaded = getattr(_holder, "_char_model", None) is not None
+        paired_loaded = getattr(_holder, "_paired_models", None) is not None
+        model_service = {
+            "coin_detector": "Loaded" if coin_loaded else "Standby (loads on demand)",
+            "character_recognizer": "Loaded" if char_loaded else "Standby (loads on demand)",
+            "classifier": "Loaded" if paired_loaded else "Standby (loads on demand)",
+            "models_loaded": bool(coin_loaded or char_loaded or paired_loaded),
+        }
+    except Exception as e:
+        model_service["error"] = str(e)
 
     return {
         "status": "ok",
@@ -115,12 +174,8 @@ def admin_health_diagnostics(
         "initial_admins_provisioned": [settings.admin_1_email, settings.admin_2_email],
         "total_users": user_count,
         "total_scans": scan_count,
+        "thresholds": thresholds,
         "storage": storage_info,
-        "model_service": {
-            "coin_detector": "Operational",
-            "character_recognizer": "Operational",
-            "classifier": "Operational",
-            "models_loaded": True,
-        },
+        "model_service": model_service,
         "diagnostics": diagnostics,
     }

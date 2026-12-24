@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_current_admin_user
+from app.core.storage import delete_user_files
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.user import UserRead
@@ -85,7 +86,9 @@ def delete_user(
                 detail="Cannot delete an administrator when only two admin accounts exist."
             )
 
+    target_user_id = user.id
     db.delete(user)
     db.commit()
-    return status.HTTP_204_NO_CONTENT
+    delete_user_files(target_user_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 

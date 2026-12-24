@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     google_client_secret: str = ""
     sso_redirect_uri: str = "http://localhost:8000/api/v1/auth/sso/google/callback"
 
-    # Initial provisioned admin accounts (configured via env or secure defaults)
+    # Initial provisioned admin accounts (set securely in backend/.env for production)
     admin_1_email: str = "admin1@numiit.org"
     admin_1_mobile: str = "+919000000001"
     admin_1_name: str = "Primary Admin"
@@ -33,10 +33,6 @@ class Settings(BaseSettings):
     admin_2_mobile: str = "+919000000002"
     admin_2_name: str = "Secondary Admin"
     admin_2_password: str = "AdminPass123!"
-
-    # Default seed user passwords (legacy compatibility)
-    admin_seed_password: str = "adminpassword"
-    user_seed_password: str = "userpassword"
 
     @field_validator("database_url", mode="before")
     @classmethod

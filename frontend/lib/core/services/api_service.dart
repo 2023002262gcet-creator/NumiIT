@@ -232,6 +232,30 @@ class ApiService {
 
     return response.data as Map<String, dynamic>;
   }
+
+  Future<Map<String, double>> getThresholds() async {
+    final response = await _client.dio.get('/settings/thresholds');
+    final data = response.data as Map<String, dynamic>;
+    return {
+      'coin_threshold': (data['coin_threshold'] as num?)?.toDouble() ?? 0.30,
+      'paired_threshold': (data['paired_threshold'] as num?)?.toDouble() ?? 0.30,
+    };
+  }
+
+  Future<Map<String, double>> updateThresholds({
+    double? coinThreshold,
+    double? pairedThreshold,
+  }) async {
+    final body = <String, dynamic>{};
+    if (coinThreshold != null) body['coin_threshold'] = coinThreshold;
+    if (pairedThreshold != null) body['paired_threshold'] = pairedThreshold;
+    final response = await _client.dio.put('/admin/thresholds', data: body);
+    final data = response.data as Map<String, dynamic>;
+    return {
+      'coin_threshold': (data['coin_threshold'] as num?)?.toDouble() ?? 0.30,
+      'paired_threshold': (data['paired_threshold'] as num?)?.toDouble() ?? 0.30,
+    };
+  }
 }
 
 final apiServiceProvider = Provider<ApiService>((ref) {
@@ -241,4 +265,8 @@ final apiServiceProvider = Provider<ApiService>((ref) {
 
 final backendHealthProvider = FutureProvider<BackendHealth>((ref) async {
   return ref.watch(apiServiceProvider).getHealth();
+});
+
+final thresholdsProvider = FutureProvider<Map<String, double>>((ref) async {
+  return ref.watch(apiServiceProvider).getThresholds();
 });

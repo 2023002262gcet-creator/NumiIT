@@ -77,13 +77,19 @@ class EncyclopediaScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(Icons.workspace_premium, color: AppColors.accent, size: 20),
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 1),
+                                  child: Icon(Icons.workspace_premium, color: AppColors.accent, size: 20),
+                                ),
                                 const SizedBox(width: 8),
-                                Text(
-                                  'Western Kshatrapa Reverse Legend Structure',
-                                  style: AppTypography.body(14, weight: FontWeight.bold)
-                                      .copyWith(color: isDark ? Colors.white : AppColors.primaryDark),
+                                Expanded(
+                                  child: Text(
+                                    'Western Kshatrapa Reverse Legend Structure',
+                                    style: AppTypography.body(14, weight: FontWeight.bold)
+                                        .copyWith(color: isDark ? Colors.white : AppColors.primaryDark),
+                                  ),
                                 ),
                               ],
                             ),
@@ -98,6 +104,9 @@ class EncyclopediaScreen extends StatelessWidget {
                           ],
                         ),
                       ),
+                      const SizedBox(height: 14),
+                      // Numismatic Identification Rules Card (moved from Two-Sided Result screen)
+                      _buildIdentificationRulesCard(isDark),
                     ],
                   ),
                 ),
@@ -131,15 +140,112 @@ class EncyclopediaScreen extends StatelessWidget {
                   ),
                 ),
 
-              const SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.only(top: 24),
-                  child: WebFooter(),
+              if (isWide)
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.only(top: 24),
+                    child: WebFooter(),
+                  ),
+                )
+              else
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: 24),
                 ),
-              ),
             ],
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildIdentificationRulesCard(bool isDark) {
+    const rules = <({String title, String detail})>[
+      (
+        title: 'Patronymic Identification',
+        detail: 'Every ruler is identified primarily by the father’s name ending in -putrasa, followed by the ruler’s title and name.',
+      ),
+      (
+        title: 'Royal Titles (Kṣatrapa vs. Mahākṣatrapa)',
+        detail: 'Kṣatrapa ("Satrap") denotes a junior or co-ruler; Mahākṣatrapa ("Great Satrap") denotes the senior sovereign.',
+      ),
+      (
+        title: 'Simhasena vs. Visvasena',
+        detail: 'On truncated reverse flans, obverse portrait cues separate Visvasena (Kṣatrapa, c. 300 CE) from Simhasena (Swami-Mahākṣatrapa, c. 382 CE).',
+      ),
+      (
+        title: 'Damasena vs. Damajadasri II',
+        detail: 'Uncle-versus-nephew legends share Damasena’s lineage; the patronymic formula distinguishes Damajadasri II (Kṣatrapa) from Damasena (Mahākṣatrapa).',
+      ),
+      (
+        title: 'Vijayasena vs. Yasodaman I',
+        detail: 'Both brothers carry Damasenaputrasa ("Son of Damasena"); portrait profile and title separate Yasodaman I (Kṣatrapa) from Vijayasena (Mahākṣatrapa).',
+      ),
+      (
+        title: 'Confidence Threshold',
+        detail: 'Two-sided attributions require at least 40% combined confidence to avoid guessing on heavily worn coins.',
+      ),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.primaryMid.withValues(alpha: 0.7) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.08),
+          width: 1.2,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.rule_folder_outlined, color: AppColors.accent, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Numismatic Identification Rules',
+                  style: AppTypography.body(14, weight: FontWeight.bold)
+                      .copyWith(color: isDark ? Colors.white : AppColors.primaryDark),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ...rules.map(
+            (r) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 4),
+                    child: Icon(Icons.circle, size: 6, color: AppColors.accent),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: RichText(
+                      text: TextSpan(
+                        style: AppTypography.body(12, color: isDark ? Colors.white70 : Colors.black87),
+                        children: [
+                          TextSpan(
+                            text: '${r.title}: ',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: isDark ? Colors.white : AppColors.primaryDark,
+                            ),
+                          ),
+                          TextSpan(text: r.detail),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -165,6 +271,7 @@ class EncyclopediaScreen extends StatelessWidget {
           children: [
             // Header Row: Script Name, Native Script, Direction Badge
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
                   width: 5,
@@ -176,30 +283,38 @@ class EncyclopediaScreen extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text(
-                        e.scriptName,
-                        style: AppTypography.display(18, weight: FontWeight.bold),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            e.scriptName,
+                            style: AppTypography.display(18, weight: FontWeight.bold),
+                          ),
+                          Text(
+                            e.nativeName,
+                            style: AppTypography.body(13, color: color, weight: FontWeight.w600),
+                          ),
+                        ],
                       ),
-                      Text(
-                        e.nativeName,
-                        style: AppTypography.body(13, color: color, weight: FontWeight.w600),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: color.withValues(alpha: 0.3)),
+                        ),
+                        child: Text(
+                          e.direction,
+                          style: AppTypography.body(10, color: color, weight: FontWeight.w700),
+                        ),
                       ),
                     ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: color.withValues(alpha: 0.3)),
-                  ),
-                  child: Text(
-                    e.direction,
-                    style: AppTypography.body(10, color: color, weight: FontWeight.w700),
                   ),
                 ),
               ],

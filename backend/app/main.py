@@ -105,19 +105,23 @@ def patch_scans_table_columns() -> None:
 
 def provision_initial_admins_and_users() -> None:
     """
-    Securely provision the two initial administrator accounts and default standard user.
-    Uses environment configuration and prevents unauthorized public promotion.
+    Provision initial administrator accounts only if they do not already exist.
+    Never resets existing admin passwords or creates demo user accounts on startup.
     """
-    from sqlalchemy.orm import Session
     from app.db.session import SessionLocal
     from app.models.user import User
-    from app.core.security import hash_password, verify_password
+    from app.core.security import hash_password
     from app.core.config import get_settings
 
     settings = get_settings()
+    if settings.secret_key == "REPLACE-ME-IN-ENV-FILE":
+        print("WARNING: Using default SECRET_KEY. Set a strong SECRET_KEY in backend/.env before production deployment.")
+    if settings.database_url.startswith("sqlite"):
+        print("INFO: Using local SQLite database. Configure PostgreSQL DATABASE_URL in backend/.env for production.")
+
     db = SessionLocal()
     try:
-        # 1. Provision Primary Admin (Admin 1)
+        # 1. Provision Primary Admin (Admin 1) only if missing
         admin1 = db.query(User).filter(User.email == settings.admin_1_email.lower()).first()
         if not admin1:
             admin1 = User(
@@ -129,15 +133,10 @@ def provision_initial_admins_and_users() -> None:
             )
             db.add(admin1)
             print(f"Provisioned Admin 1 ({settings.admin_1_email}).")
-        else:
-            if admin1.role != "admin":
-                admin1.role = "admin"
-            admin1.mobile_number = settings.admin_1_mobile
-            if not verify_password(settings.admin_1_password, admin1.hashed_password):
-                admin1.hashed_password = hash_password(settings.admin_1_password)
-                print(f"Synchronized Admin 1 password ({settings.admin_1_email}).")
+        elif admin1.role != "admin":
+            admin1.role = "admin"
 
-        # 2. Provision Secondary Admin (Admin 2)
+        # 2. Provision Secondary Admin (Admin 2) only if missing
         admin2 = db.query(User).filter(User.email == settings.admin_2_email.lower()).first()
         if not admin2:
             admin2 = User(
@@ -149,34 +148,8 @@ def provision_initial_admins_and_users() -> None:
             )
             db.add(admin2)
             print(f"Provisioned Admin 2 ({settings.admin_2_email}).")
-        else:
-            if admin2.role != "admin":
-                admin2.role = "admin"
-            admin2.mobile_number = settings.admin_2_mobile
-            if not verify_password(settings.admin_2_password, admin2.hashed_password):
-                admin2.hashed_password = hash_password(settings.admin_2_password)
-                print(f"Synchronized Admin 2 password ({settings.admin_2_email}).")
-
-        # 3. Provision/maintain default demo standard user
-        user_email = "user@gmail.com"
-        std_user = db.query(User).filter(User.email == user_email).first()
-        if not std_user:
-            std_user = User(
-                email=user_email,
-                mobile_number="+919123456789",
-                name="Standard User",
-                hashed_password=hash_password(settings.user_seed_password),
-                role="user",
-            )
-            db.add(std_user)
-            print("Seeded standard user.")
-        elif not std_user.mobile_number:
-            std_user.mobile_number = "+919123456789"
-
-        # 4. Also update legacy admin@gmail.com if present
-        legacy_admin = db.query(User).filter(User.email == "admin@gmail.com").first()
-        if legacy_admin and not legacy_admin.mobile_number:
-            legacy_admin.mobile_number = "+919999999999"
+        elif admin2.role != "admin":
+            admin2.role = "admin"
 
         db.commit()
     except Exception as e:
@@ -213,7 +186,7 @@ def create_app() -> FastAPI:
             print(f"Model warm-up note: {err}")
     threading.Thread(target=_warmup_models, daemon=True).start()
 
-    app = FastAPI(title="NumiIT API", version="0.1.0")
+    app = FastAPI(title="NumiIT API", version="1.0.0")
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -227,8 +200,8 @@ def create_app() -> FastAPI:
     def health_root() -> dict[str, str]:
         return {"status": "ok"}
 
-    # Serve uploads
-    app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
+    # Uploaded scan files are served exclusively through the authenticated
+    # owner-verified endpoint: /api/v1/scans/files/{user_id}/{scan_id}/{filename}
 
     if FRONTEND_WEB_BUILD.exists():
         app.mount("/", StaticFiles(directory=FRONTEND_WEB_BUILD, html=True), name="frontend")

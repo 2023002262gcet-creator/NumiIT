@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import '../../core/providers/settings_provider.dart';
 
 Widget buildScanImage(
   String path, {
@@ -17,8 +18,19 @@ Widget buildScanImage(
   }
 
   if (path.startsWith('http://') || path.startsWith('https://')) {
+    Map<String, String>? headers;
+    if (path.contains('/scans/files/')) {
+      try {
+        final token = sharedPrefs.getString('numiit_secure_token') ??
+            sharedPrefs.getString('auth_token');
+        if (token != null && token.isNotEmpty) {
+          headers = {'Authorization': 'Bearer $token'};
+        }
+      } catch (_) {}
+    }
     return Image.network(
       path,
+      headers: headers,
       width: width,
       height: height,
       fit: fit,

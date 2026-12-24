@@ -136,12 +136,13 @@ def register(request: RegisterRequest, db: Session = Depends(get_db)) -> Token:
             detail="A user with this email address already exists.",
         )
 
-    # Create new user
+    # Create new user with strict 'user' role
     hashed_pwd = hash_password(request.password)
     user = User(
         email=request.email.lower(),
-        name=request.name,
+        name=request.name.strip(),
         hashed_password=hashed_pwd,
+        role="user",
     )
     db.add(user)
     db.commit()
@@ -169,21 +170,31 @@ def login(request: LoginRequest, db: Session = Depends(get_db)) -> Token:
 import urllib.request
 import urllib.parse
 import json
-import os
+import secrets
 import uuid
-import hashlib
+from fastapi import Request
+from fastapi.responses import HTMLResponse, RedirectResponse
 from app.schemas.auth import SSOLoginRequest
 
 
 def verify_google_id_token(id_token: str) -> dict | None:
-    # Real Google API tokeninfo check
-    url = f"https://oauth2.googleapis.com/tokeninfo?id_token={id_token}"
+    if not id_token:
+        return None
+    settings = get_settings()
+    encoded_token = urllib.parse.quote(id_token, safe="")
+    url = f"https://oauth2.googleapis.com/tokeninfo?id_token={encoded_token}"
     try:
         req = urllib.request.Request(url, method="GET")
         with urllib.request.urlopen(req, timeout=5) as response:
             payload = json.loads(response.read().decode())
-            # Basic validation that this token belongs to a Google Auth flow
-            if "email" in payload and payload.get("iss") in ["accounts.google.com", "https://accounts.google.com"]:
+            if (
+                "email" in payload
+                and payload.get("iss") in ["accounts.google.com", "https://accounts.google.com"]
+                and str(payload.get("email_verified", "")).lower() == "true"
+            ):
+                # Enforce audience check whenever GOOGLE_CLIENT_ID is configured
+                if settings.google_client_id and payload.get("aud") != settings.google_client_id:
+                    return None
                 return {
                     "email": payload["email"],
                     "name": payload.get("name", payload["email"].split("@")[0]),
@@ -191,7 +202,7 @@ def verify_google_id_token(id_token: str) -> dict | None:
                 }
     except Exception as e:
         print(f"Google tokeninfo API validation error: {e}")
-        
+
     return None
 
 
@@ -199,9 +210,19 @@ def register_or_login_sso_user(db: Session, user_info: dict) -> User:
     email = user_info["email"].lower()
     name = user_info["name"]
     sso_id = user_info["sso_id"]
-    
+
     user = db.query(User).filter(User.email == email).first()
     if user:
+        if user.role == "admin" and user.sso_provider != "google":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Administrator accounts cannot be auto-linked via SSO. Please sign in with your password.",
+            )
+        if user.sso_provider and user.sso_provider == "google" and user.sso_id and user.sso_id != sso_id:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Google account mismatch.",
+            )
         if not user.sso_provider:
             user.sso_provider = "google"
             user.sso_id = sso_id
@@ -215,7 +236,7 @@ def register_or_login_sso_user(db: Session, user_info: dict) -> User:
             hashed_password=dummy_password,
             sso_provider="google",
             sso_id=sso_id,
-            role="user"
+            role="user",
         )
         db.add(user)
         db.commit()
@@ -231,7 +252,7 @@ def sso_google(request: SSOLoginRequest, db: Session = Depends(get_db)) -> Token
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid Google credentials or ID token.",
         )
-        
+
     user = register_or_login_sso_user(db, user_info)
     access_token = create_access_token(subject=user.email, user_id=user.id, role=user.role)
     return Token(access_token=access_token, token_type="bearer")
@@ -239,39 +260,51 @@ def sso_google(request: SSOLoginRequest, db: Session = Depends(get_db)) -> Token
 
 @router.get("/sso/google/login")
 def google_sso_login():
-    # Redirects the browser directly to Google's authentication page.
     settings = get_settings()
-    client_id = settings.google_client_id
-    redirect_uri = settings.sso_redirect_uri
-    
-    auth_url = (
-        "https://accounts.google.com/o/oauth2/v2/auth?"
-        f"client_id={client_id}&"
-        f"redirect_uri={redirect_uri}&"
-        "response_type=code&"
-        "scope=openid%20email%20profile&"
-        "state=passthrough"
+    if not settings.google_client_id:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Google SSO is not configured on this server.",
+        )
+    state = secrets.token_urlsafe(32)
+    params = urllib.parse.urlencode({
+        "client_id": settings.google_client_id,
+        "redirect_uri": settings.sso_redirect_uri,
+        "response_type": "code",
+        "scope": "openid email profile",
+        "state": state,
+    })
+    auth_url = f"https://accounts.google.com/o/oauth2/v2/auth?{params}"
+    response = RedirectResponse(auth_url)
+    response.set_cookie(
+        key="oauth_state",
+        value=state,
+        httponly=True,
+        samesite="lax",
+        max_age=300,
     )
-    from fastapi.responses import RedirectResponse
-    return RedirectResponse(auth_url)
+    return response
 
 
 @router.get("/sso/google/callback")
-def google_sso_callback(code: str, db: Session = Depends(get_db)):
+def google_sso_callback(request: Request, code: str, state: str = "", db: Session = Depends(get_db)):
+    expected_state = request.cookies.get("oauth_state")
+    if not expected_state or not secrets.compare_digest(state, expected_state):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid OAuth state parameter.",
+        )
+
     settings = get_settings()
-    client_id = settings.google_client_id
-    client_secret = settings.google_client_secret
-    redirect_uri = settings.sso_redirect_uri
-    
     token_url = "https://oauth2.googleapis.com/token"
     data = urllib.parse.urlencode({
         "code": code,
-        "client_id": client_id,
-        "client_secret": client_secret,
-        "redirect_uri": redirect_uri,
-        "grant_type": "authorization_code"
+        "client_id": settings.google_client_id,
+        "client_secret": settings.google_client_secret,
+        "redirect_uri": settings.sso_redirect_uri,
+        "grant_type": "authorization_code",
     }).encode("utf-8")
-    
+
     try:
         req = urllib.request.Request(token_url, data=data, method="POST")
         with urllib.request.urlopen(req, timeout=5) as response:
@@ -281,22 +314,26 @@ def google_sso_callback(code: str, db: Session = Depends(get_db)):
             if user_info:
                 user = register_or_login_sso_user(db, user_info)
                 access_token = create_access_token(subject=user.email, user_id=user.id, role=user.role)
-                from fastapi.responses import HTMLResponse
+                token_js = json.dumps(access_token)
                 html_content = f"""
                 <html>
                 <body>
                     <script>
-                        localStorage.setItem('auth_token', '{access_token}');
+                        localStorage.setItem('auth_token', {token_js});
                         window.location.href = '/home';
                     </script>
                     <p>Authentication successful! Redirecting...</p>
                 </body>
                 </html>
                 """
-                return HTMLResponse(content=html_content)
+                resp = HTMLResponse(content=html_content)
+                resp.delete_cookie("oauth_state")
+                return resp
+    except HTTPException:
+        raise
     except Exception as e:
         print(f"Error in SSO callback: {e}")
-        
+
     raise HTTPException(status_code=400, detail="SSO authentication failed")
 
 

@@ -152,10 +152,31 @@ class SettingsScreen extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.memory_outlined, color: Colors.amber),
               title: Text(AppLocalizations.of(context)?.mlModel ?? 'ML Models'),
-              subtitle: Text(
-                '${ref.watch(mlServiceProvider).modelName} v${ref.watch(mlServiceProvider).modelVersion}',
-              ),
+              subtitle: const Text('Hosted on backend server — view status in Admin Console'),
             ),
+            ref.watch(thresholdsProvider).when(
+                  data: (t) => ListTile(
+                    leading: const Icon(Icons.tune, color: Colors.amber),
+                    title: const Text('Confidence Thresholds'),
+                    subtitle: Text(
+                      'Coin: ${((t['coin_threshold'] ?? 0.30) * 100).round()}% · Two-Sided: ${((t['paired_threshold'] ?? 0.30) * 100).round()}%',
+                    ),
+                    trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                    onTap: () => context.push('/admin-dashboard'),
+                  ),
+                  loading: () => const ListTile(
+                    leading: Icon(Icons.tune, color: Colors.amber),
+                    title: Text('Confidence Thresholds'),
+                    subtitle: Text('Loading...'),
+                  ),
+                  error: (_, __) => ListTile(
+                    leading: const Icon(Icons.tune, color: Colors.amber),
+                    title: const Text('Confidence Thresholds'),
+                    subtitle: const Text('Unable to load — tap to manage in Admin Console'),
+                    trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                    onTap: () => context.push('/admin-dashboard'),
+                  ),
+                ),
             ListTile(
               leading: const Icon(Icons.table_chart_outlined, color: Colors.amber),
               title: Text(AppLocalizations.of(context)?.exportAsCsv ?? 'Export Scans as CSV'),
@@ -181,10 +202,6 @@ class SettingsScreen extends ConsumerWidget {
             title: Text(AppLocalizations.of(context)?.version ?? 'Application Version'),
             subtitle: const Text('v1.0.0 · NumiIT'),
           ),
-          const ListTile(
-            title: Text('Numismatics Epigraphical Corpus'),
-            subtitle: Text('v2.4 — Indic & Ancient Coin Taxonomy Database'),
-          ),
           ListTile(
             title: Text(AppLocalizations.of(context)?.credits ?? 'Credits & Research'),
             subtitle: Text(
@@ -193,13 +210,14 @@ class SettingsScreen extends ConsumerWidget {
               style: AppTypography.body(12, color: AppColors.textSecondary),
             ),
           ),
-          if (isWide) const WebFooter() else const SizedBox(height: 72),
+          if (isWide) const WebFooter() else const SizedBox(height: 24),
         ],
       ),
     );
   }
 
   Widget _profileCard(BuildContext context, WidgetRef ref, AuthState auth) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final displayName = auth.displayName ?? 'Researcher';
     final displayContact = auth.mobileNumber != null && auth.mobileNumber!.isNotEmpty
         ? _maskMobile(auth.mobileNumber!)
@@ -207,71 +225,89 @@ class SettingsScreen extends ConsumerWidget {
 
     return Card(
       margin: const EdgeInsets.all(16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      color: isDark ? AppColors.primaryMid : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.08),
+        ),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(16),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             CircleAvatar(
-              radius: 26,
+              radius: 24,
               backgroundColor: auth.isAdmin ? Colors.amber : AppColors.accent,
               foregroundColor: AppColors.primaryDark,
               child: Text(
                 displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U',
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
               ),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          displayName,
-                          style: AppTypography.body(16, weight: FontWeight.bold),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: auth.isAdmin
-                              ? Colors.amber.withValues(alpha: 0.2)
-                              : AppColors.accent.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: auth.isAdmin ? Colors.amber : AppColors.accent,
-                            width: 1,
-                          ),
-                        ),
-                        child: Text(
-                          auth.isAdmin ? 'Admin' : 'Researcher',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: auth.isAdmin ? Colors.amber : AppColors.accent,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 3),
                   Text(
-                    displayContact,
-                    style: AppTypography.body(12, color: AppColors.textSecondary),
+                    displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.body(
+                      16,
+                      color: isDark ? Colors.white : AppColors.textPrimary,
+                      weight: FontWeight.bold,
+                    ),
+                  ),
+                  if (displayContact.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      displayContact,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.body(
+                        12,
+                        color: isDark ? Colors.white60 : AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: auth.isAdmin
+                          ? Colors.amber.withValues(alpha: 0.16)
+                          : AppColors.accent.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: auth.isAdmin ? Colors.amber : AppColors.accent,
+                        width: 1,
+                      ),
+                    ),
+                    child: Text(
+                      auth.isAdmin ? 'Admin' : 'Researcher',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: auth.isAdmin ? Colors.amber : AppColors.accent,
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
+            const SizedBox(width: 12),
             OutlinedButton(
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.redAccent,
-                side: const BorderSide(color: Colors.redAccent),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                side: BorderSide(color: Colors.redAccent.withValues(alpha: 0.7)),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                minimumSize: const Size(0, 36),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
               onPressed: () async {
