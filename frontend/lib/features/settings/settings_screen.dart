@@ -159,7 +159,7 @@ class SettingsScreen extends ConsumerWidget {
                     leading: const Icon(Icons.tune, color: Colors.amber),
                     title: const Text('Confidence Thresholds'),
                     subtitle: Text(
-                      'Coin: ${((t['coin_threshold'] ?? 0.30) * 100).round()}% · Two-Sided: ${((t['paired_threshold'] ?? 0.30) * 100).round()}%',
+                      'Coin: ${((t['coin_threshold'] ?? 0.40) * 100).round()}% · Two-Sided: ${((t['paired_threshold'] ?? 0.40) * 100).round()}%',
                     ),
                     trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                     onTap: () => context.push('/admin-dashboard'),

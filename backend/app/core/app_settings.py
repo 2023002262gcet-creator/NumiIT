@@ -7,8 +7,8 @@ from app.models.app_setting import AppSetting
 COIN_THRESHOLD_KEY = "coin_confidence_threshold"
 PAIRED_THRESHOLD_KEY = "paired_confidence_threshold"
 
-DEFAULT_COIN_THRESHOLD = 0.30
-DEFAULT_PAIRED_THRESHOLD = 0.30
+DEFAULT_COIN_THRESHOLD = 0.40
+DEFAULT_PAIRED_THRESHOLD = 0.40
 
 MIN_THRESHOLD = 0.05
 MAX_THRESHOLD = 0.95
@@ -68,7 +68,7 @@ def set_confidence_thresholds(
     return get_confidence_thresholds(db)
 
 
-def get_threshold_live(key: str, default: float = 0.30) -> float:
+def get_threshold_live(key: str, default: float = 0.40) -> float:
     """Return cached threshold (zero per-scan DB overhead); lazily populated from DB once."""
     with _cache_lock:
         if key in _threshold_cache:

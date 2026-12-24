@@ -17,7 +17,9 @@ class ConfidenceBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        '${(confidence * 100).round()}%',
+        confidence >= 0.995 && confidence < 1.0
+            ? '${(confidence * 100).toStringAsFixed(1)}%'
+            : '${(confidence * 100).round()}%',
         style: AppTypography.body(
           11,
           color: ConfidenceUtils.badgeTextColor(confidence),

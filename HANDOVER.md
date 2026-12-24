@@ -28,7 +28,7 @@
 ## 5. ML Inference Workflow
 1. **Coin & Character Detection:** Ultralytics YOLO segmentation (`runs_coins_final/.../best.pt`, `runs_characters/.../best.pt`) with radial sorting and Levenshtein legend alignment.
 2. **Two-Sided Paired Classification (Method 1):** Dual-resolution (`224x224` & `288x288`) JointSiamese + specialist ArcFace models + cached k-NN exemplars + genealogical disambiguation (`backend/coins_classification/`).
-3. **Anti-Hallucination Thresholds:** Default confidence thresholds are **30% (`0.30`)** for coin and paired modes (configurable by admins between 5% and 95% in `app_settings`); scans below threshold return explicit `"No King Found"` / `"no_brahmi_found"` alerts.
+3. **Anti-Hallucination Thresholds:** Default confidence thresholds are **40% (`0.40`)** for coin and paired modes (configurable by admins between 5% and 95% in `app_settings`); scans below threshold return explicit `"No King Found"` / `"no_brahmi_found"` alerts.
 
 ## 6. Database Structure (`alembic/`)
 - `users`: User accounts, unique `email`, unique `mobile_number`, `hashed_password` (bcrypt), `role`.

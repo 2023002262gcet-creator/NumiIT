@@ -1157,10 +1157,15 @@ def _score_candidate_legend(candidate_strings: list[str], legend: str) -> float:
     full_sim = max(0.0, 1.0 - (best_dist / best_len)) if best_dist != float("inf") and best_len > 0 else 0.0
 
     # Unique ruler + father name similarity (prevents ties caused by shared titles)
+    # Require at least one unique ruler/father token to strongly match (>= 0.60) so
+    # unrelated scripts or random noise drop to 0.0 instead of favoring Rudrasena,
+    # while keeping competing kings' raw token scores intact for honest margin checks.
     tokens = _extract_unique_name_tokens(legend)
     if tokens:
-        token_sims = [_best_circular_substring_sim(candidate_strings, tok) for tok in tokens]
-        unique_sim = sum(token_sims) / len(token_sims)
+        raw_sims = [_best_circular_substring_sim(candidate_strings, tok) for tok in tokens]
+        if max(raw_sims) < 0.60:
+            return 0.0
+        unique_sim = sum(raw_sims) / len(raw_sims)
         return (0.45 * full_sim) + (0.55 * unique_sim)
     return full_sim
 
@@ -1212,36 +1217,25 @@ def _align_and_match_sequence(characters: list[dict], regions: list[dict]) -> tu
         elif abs(score - best_score) <= 1e-6 and key not in best_legend_keys:
             best_legend_keys.append(key)
 
-    if best_score < 0.45:
+    if best_score < 0.65:
         return characters, regions, None, None
 
-    # Require a clear margin over the closest DIFFERENT king so ambiguous coins return
-    # honest "No King Found" (with all real candidate probabilities still shown).
-    top_base_names = {KNOWN_LEGENDS[k]["king"].split(" I")[0].strip() for k in best_legend_keys}
+    # Require a clear margin over the closest DIFFERENT king (canonical name, so
+    # aliases like rudradaman/rudradaman_i match, while Rudrasena I/II/III/IV are
+    # kept distinct and not silently collapsed).
+    top_king_names = {KNOWN_LEGENDS[k]["king"].strip().lower() for k in best_legend_keys}
     for key, score in scored_keys:
-        base = KNOWN_LEGENDS[key]["king"].split(" I")[0].strip()
-        if base not in top_base_names and score > second_best_diff_king:
+        king_name = KNOWN_LEGENDS[key]["king"].strip().lower()
+        if king_name not in top_king_names and score > second_best_diff_king:
             second_best_diff_king = score
-    if second_best_diff_king >= 0.0 and (best_score - second_best_diff_king) < 0.05:
+    if second_best_diff_king >= 0.0 and (best_score - second_best_diff_king) < 0.06:
         return characters, regions, None, None
 
-    ambiguous_base_name = None
-    if len(best_legend_keys) > 1:
-        base_names = set()
-        for key in best_legend_keys:
-            king_name = KNOWN_LEGENDS[key]["king"]
-            base = king_name.split(" I")[0].strip()
-            base_names.add(base)
-        if len(base_names) == 1:
-            ambiguous_base_name = base_names.pop()
-        else:
-            return characters, regions, None, None
+    if len(top_king_names) > 1:
+        return characters, regions, None, None
 
     best_key = best_legend_keys[0]
     match_info = KNOWN_LEGENDS[best_key].copy()
-    if ambiguous_base_name:
-        match_info["king"] = ambiguous_base_name
-        match_info["father"] = "Unknown"
 
     return characters, regions, best_key, match_info
 
@@ -1314,8 +1308,7 @@ def _compute_real_era_scores(
         elif class_key == "brahmi_kshatrap":
             conf = avg_char_conf if is_primary else 0.0
         elif class_key in KNOWN_LEGENDS:
-            legend_score = _score_candidate_legend(candidate_strings, KNOWN_LEGENDS[class_key]["legend"])
-            conf = (0.75 * legend_score) + (0.25 * avg_char_conf) if legend_score > 0.0 else 0.0
+            conf = _score_candidate_legend(candidate_strings, KNOWN_LEGENDS[class_key]["legend"])
         else:
             conf = 0.0
 
@@ -1340,6 +1333,92 @@ def _compute_real_era_scores(
     return era_scores
 
 
+def _unrotate_xyxyn(
+    x1: float, y1: float, x2: float, y2: float, angle: int
+) -> tuple[float, float, float, float]:
+    """Map normalized (x1, y1, x2, y2) from a clockwise-rotated image back to 0° coords."""
+    if angle == 90:
+        return (y1, 1.0 - x2, y2, 1.0 - x1)
+    if angle == 180:
+        return (1.0 - x2, 1.0 - y2, 1.0 - x1, 1.0 - y1)
+    if angle == 270:
+        return (1.0 - y2, x1, 1.0 - y1, x2)
+    return (x1, y1, x2, y2)
+
+
+def _detect_coin_glyphs(model, all_names: dict[int, str], source, angle: int) -> tuple[list[dict], list[dict]]:
+    """Run YOLO coin glyph detection for one orientation without touching files on disk."""
+    results = model.predict(
+        source=source,
+        conf=0.25,
+        iou=0.42,
+        verbose=False,
+        save=False,
+    )
+
+    characters: list[dict] = []
+    regions: list[dict] = []
+    region_idx = 0
+
+    for result in results:
+        if result.boxes is None:
+            continue
+        boxes = result.boxes
+        for i in range(len(boxes)):
+            cls_id = int(boxes.cls[i].item())
+            conf = float(boxes.conf[i].item())
+            cls_name = all_names.get(cls_id, f"char_{cls_id}")
+            norm_name = _normalize_class_name(cls_name)
+
+            # Drop 'unknown' or dash bounding boxes instead of returning them
+            if "unknown" in norm_name or norm_name == "_" or cls_name in ("-", "—"):
+                continue
+
+            char_info = BRAHMI_CHAR_MAP.get(norm_name, {})
+
+            rx1, ry1, rx2, ry2 = boxes.xyxyn[i].tolist()
+            x1, y1, x2, y2 = _unrotate_xyxyn(rx1, ry1, rx2, ry2, angle)
+            x1 = max(0.0, min(1.0, x1))
+            y1 = max(0.0, min(1.0, y1))
+            x2 = max(x1, min(1.0, x2))
+            y2 = max(y1, min(1.0, y2))
+            bbox = {
+                "left": round(x1, 4),
+                "top": round(y1, 4),
+                "width": round(x2 - x1, 4),
+                "height": round(y2 - y1, 4),
+            }
+
+            unicode_char = char_info.get("unicode", cls_name)
+            iast = char_info.get("iast", cls_name)
+            meaning = char_info.get("meaning", f"Brahmi character '{cls_name}'")
+            font_char = char_info.get("fontChar", "")
+
+            characters.append({
+                "char": cls_name,
+                "unicode": unicode_char,
+                "iast": iast,
+                "confidence": round(conf, 4),
+                "boundingBox": bbox,
+            })
+
+            regions.append({
+                "regionIndex": region_idx,
+                "boundingBox": bbox,
+                "scriptName": "Brahmi",
+                "originalText": unicode_char,
+                "fontChar": font_char,
+                "transliteration": iast,
+                "translation": meaning,
+                "dynastyContext": "Brahmi Script – Handwritten / Distorted Character Recognition",
+                "confidence": round(conf, 4),
+                "glyphCount": 1,
+            })
+            region_idx += 1
+
+    return characters, regions
+
+
 def infer_coin(image_path: str) -> dict:
     """
     Run coin-era recognition on the given image.
@@ -1361,69 +1440,30 @@ def infer_coin(image_path: str) -> dict:
         model = _holder.coin_model
         all_names = _holder.coin_names
 
-        results = model.predict(
-            source=image_path,
-            conf=0.25,
-            iou=0.42,
-            verbose=False,
-            save=False,
-        )
+        # Run original 0° orientation first (fast path when coin is already upright)
+        best_angle = 0
+        characters, regions = _detect_coin_glyphs(model, all_names, image_path, 0)
+        best_score = sum(c["confidence"] for c in characters)
+        avg_0 = (best_score / len(characters)) if characters else 0.0
 
-        characters: list[dict] = []
-        regions: list[dict] = []
-        region_idx = 0
-
-        for result in results:
-            if result.boxes is None:
-                continue
-            boxes = result.boxes
-            for i in range(len(boxes)):
-                cls_id = int(boxes.cls[i].item())
-                conf = float(boxes.conf[i].item())
-                cls_name = all_names.get(cls_id, f"char_{cls_id}")
-                norm_name = _normalize_class_name(cls_name)
-                
-                # Drop 'unknown' or dash bounding boxes instead of returning them
-                if "unknown" in norm_name or norm_name == "_" or cls_name in ("-", "—"):
-                    continue
-
-                char_info = BRAHMI_CHAR_MAP.get(norm_name, {})
-
-                xyxyn = boxes.xyxyn[i].tolist()
-                x1, y1, x2, y2 = xyxyn
-                bbox = {
-                    "left": round(x1, 4),
-                    "top": round(y1, 4),
-                    "width": round(x2 - x1, 4),
-                    "height": round(y2 - y1, 4),
-                }
-
-                unicode_char = char_info.get("unicode", cls_name)
-                iast = char_info.get("iast", cls_name)
-                meaning = char_info.get("meaning", f"Brahmi character '{cls_name}'")
-                font_char = char_info.get("fontChar", "")
-
-                characters.append({
-                    "char": cls_name,
-                    "unicode": unicode_char,
-                    "iast": iast,
-                    "confidence": round(conf, 4),
-                    "boundingBox": bbox,
-                })
-
-                regions.append({
-                    "regionIndex": region_idx,
-                    "boundingBox": bbox,
-                    "scriptName": "Brahmi",
-                    "originalText": unicode_char,
-                    "fontChar": font_char,
-                    "transliteration": iast,
-                    "translation": meaning,
-                    "dynastyContext": "Brahmi Script – Handwritten / Distorted Character Recognition",
-                    "confidence": round(conf, 4),
-                    "glyphCount": 1,
-                })
-                region_idx += 1
+        # If coin looks upside-down/rotated or sparse, run 90°/180°/270° in memory
+        # and pick strictly by total raw Brahmi glyph confidence (no king/legend bias).
+        if len(characters) < 8 or avg_0 < 0.65:
+            img_0 = cv2.imread(str(image_path))
+            if img_0 is not None:
+                rot_specs = (
+                    (90, cv2.ROTATE_90_CLOCKWISE),
+                    (180, cv2.ROTATE_180),
+                    (270, cv2.ROTATE_90_COUNTERCLOCKWISE),
+                )
+                for angle, cv_code in rot_specs:
+                    rot_img = cv2.rotate(img_0, cv_code)
+                    r_chars, r_regs = _detect_coin_glyphs(model, all_names, rot_img, angle)
+                    r_score = sum(c["confidence"] for c in r_chars)
+                    if r_score > best_score:
+                        best_score = r_score
+                        best_angle = angle
+                        characters, regions = r_chars, r_regs
 
         from app.core.app_settings import (
             COIN_THRESHOLD_KEY,
@@ -1485,6 +1525,7 @@ def infer_coin(image_path: str) -> dict:
                 "transliteration": "".join(c.get("iast", "") for c in characters),
                 "translation": "Detected characters did not clearly confirm a single ruler. Showing candidate match probabilities.",
                 "regions": regions,
+                "selected_rotation": best_angle,
                 "alert": "no_king_found",
                 "father": "Unknown",
             }
@@ -1555,6 +1596,7 @@ def infer_coin(image_path: str) -> dict:
             "transliteration": ctx["transliteration"] if is_confident else "—",
             "translation": ctx["translation"] if is_confident else f"Confidence is below required threshold ({coin_threshold * 100:.0f}%). Ruler cannot be confirmed reliably.",
             "regions": regions,
+            "selected_rotation": best_angle,
             "alert": alert,
             "father": ctx.get("father", "Unknown") if is_confident else "Unknown",
         }
@@ -1892,15 +1934,23 @@ def infer_paired_coins(obverse_path: str, reverse_path: str, use_genealogy: bool
         is_confident = (confidence >= paired_threshold and predicted_king != "No King Found")
 
         if not is_confident:
+            ood_rejected = bool(res.get("ood_rejected", False))
+            note = (
+                res["disambiguation_note"]
+                if ood_rejected and res.get("disambiguation_note")
+                else f"Confidence ({confidence * 100:.1f}%) is below required threshold ({paired_threshold * 100:.0f}%)."
+            )
             return {
                 "scan_mode": "paired_classification",
                 "predicted_king": "No King Found",
-                "confidence": confidence,
+                "confidence": 0.0 if ood_rejected else confidence,
+                "embedding_similarity": res.get("embedding_similarity"),
+                "ood_rejected": ood_rejected,
                 "threshold": paired_threshold,
                 "is_confident": False,
                 "top_predictions": res["top_predictions"],
                 "disambiguation_applied": False,
-                "disambiguation_note": f"Confidence ({confidence * 100:.1f}%) is below required threshold ({paired_threshold * 100:.0f}%).",
+                "disambiguation_note": note,
                 "dynasty_context": "Unidentified",
                 "script": "Unknown",
                 "transliteration": "—",
@@ -1908,7 +1958,7 @@ def infer_paired_coins(obverse_path: str, reverse_path: str, use_genealogy: bool
                 "father": "Unknown",
                 "description": "",
                 "rules": [],
-                "alert": "low_confidence_no_king",
+                "alert": "out_of_distribution" if ood_rejected else "low_confidence_no_king",
             }
 
         ctx = _get_era_context(predicted_king)

@@ -29,8 +29,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
   String? _scansError;
   String? _diagnosticsError;
 
-  double _coinThreshold = 0.30;
-  double _pairedThreshold = 0.30;
+  double _coinThreshold = 0.40;
+  double _pairedThreshold = 0.40;
   bool _isSavingThresholds = false;
 
   @override
@@ -48,8 +48,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
       final t = await ref.read(apiServiceProvider).getThresholds();
       if (!mounted) return;
       setState(() {
-        _coinThreshold = t['coin_threshold'] ?? 0.30;
-        _pairedThreshold = t['paired_threshold'] ?? 0.30;
+        _coinThreshold = t['coin_threshold'] ?? 0.40;
+        _pairedThreshold = t['paired_threshold'] ?? 0.40;
       });
     } catch (_) {}
   }

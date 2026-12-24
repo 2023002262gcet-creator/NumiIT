@@ -327,7 +327,7 @@ def predict_paired_coins(
     train_cache: dict[str, Any] | None,
     device: torch.device,
     use_genealogy: bool = True,
-    confidence_threshold: float = 0.30,
+    confidence_threshold: float = 0.40,
 ) -> dict[str, Any]:
     """
     Executes Method 1 Two-Sided Classification Pipeline (Optimized for Production):
@@ -405,8 +405,8 @@ def predict_paired_coins(
         cos_leg  = F.linear(emb_leg, W_leg).cpu().float().numpy().squeeze(0)
         cos_face = F.linear(emb_face, W_face).cpu().float().numpy().squeeze(0)
 
-        # Calibrated Temperature Scaling
-        T = 3.0
+        # Calibrated Temperature Scaling (T=4.0 prevents 99.8%->100% overconfidence)
+        T = 4.0
         p_c224 = np.exp((cos_224 * 30.0) / T)
         p_c224 /= np.sum(p_c224)
         p_c288 = np.exp((cos_288 * 32.0) / T)
@@ -416,6 +416,13 @@ def predict_paired_coins(
         p_face = np.exp((cos_face * 30.0) / T)
         p_face /= np.sum(p_face)
 
+        # Raw embedding similarity metrics for Out-of-Distribution (OOD) gating
+        best_cos_224 = float(np.max(cos_224))
+        best_cos_288 = float(np.max(cos_288))
+        best_cos_leg = float(np.max(cos_leg))
+        avg_max_cos = (best_cos_224 + best_cos_288 + best_cos_leg) / 3.0
+        best_knn_sim: float | None = None
+
         # 4. Soft k-NN Exemplar Die Matching
         if train_cache is not None and "train_embs_fused" in train_cache:
             emb_fused = F.normalize(torch.cat([emb_224, emb_288, emb_leg], dim=1), p=2, dim=1)
@@ -423,6 +430,7 @@ def predict_paired_coins(
             if train_embs.device != device:
                 train_embs = train_embs.to(device, non_blocking=True)
             sims = (emb_fused @ train_embs.t()).cpu().float().numpy().squeeze(0)
+            best_knn_sim = float(np.max(sims))
             train_labels = train_cache["train_labels"]
 
             top_k = np.argsort(sims)[-7:]
@@ -474,7 +482,22 @@ def predict_paired_coins(
 
     final_pred_name = class_names[final_pred]
     best_conf = float(p_base[final_pred])
-    if best_conf < confidence_threshold:
+
+    # Out-of-Distribution (OOD) gate: reject non-coins / unrelated images even if
+    # relative softmax peaks high (e.g., random noise previously hit 86.5% softmax).
+    ood_rejected = (
+        best_cos_224 < 0.62
+        or avg_max_cos < 0.70
+        or (best_knn_sim is not None and best_knn_sim < 0.78)
+    )
+    if ood_rejected:
+        final_pred_name = "No King Found"
+        disamb_note = (
+            "Attribution rejected: Images do not closely resemble a known Western Kshatrapa coin "
+            f"(embedding similarity {avg_max_cos * 100:.1f}%)."
+        )
+        disamb_applied = False
+    elif best_conf < confidence_threshold:
         final_pred_name = "No King Found"
         disamb_note = f"Attribution rejected: Confidence below {confidence_threshold * 100:.0f}% identification threshold."
         disamb_applied = False
@@ -497,5 +520,7 @@ def predict_paired_coins(
         "top_predictions": top_predictions,
         "disambiguation_applied": bool(disamb_applied),
         "disambiguation_note": str(disamb_note),
+        "ood_rejected": bool(ood_rejected),
+        "embedding_similarity": round(avg_max_cos, 4),
     }
 
