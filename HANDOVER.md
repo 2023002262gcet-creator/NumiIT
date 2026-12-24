@@ -11,7 +11,7 @@
 - **Deployment:** Docker & Docker Compose (`backend/docker-compose.yml`).
 
 ## 3. Application Modules
-- **Frontend (`frontend/lib/features/`):** `auth`, `dashboard`, `scan`, `detection`, `history`, `encyclopedia`, `admin`, `settings`, `splash`.
+- **Frontend (`frontend/lib/features/`):** `auth`, `camera`, `detection`, `encyclopedia`, `history`, `home`, `profile`, `result`, `settings`, `splash`, `statistics`.
 - **Backend (`backend/app/api/v1/routes/`):**
   - `health.py`: `/health`, `/api/v1/health`, `/api/v1/admin/diagnostics`, `/api/v1/settings/thresholds`, `/api/v1/admin/thresholds`.
   - `auth.py`: `/api/v1/auth/register`, `/login`, `/login-mobile`, `/logout`, `/sso/google`, `/sso/google/login`, `/sso/google/callback`.
@@ -28,7 +28,7 @@
 ## 5. ML Inference Workflow
 1. **Coin & Character Detection:** Ultralytics YOLO segmentation (`runs_coins_final/.../best.pt`, `runs_characters/.../best.pt`) with radial sorting and Levenshtein legend alignment.
 2. **Two-Sided Paired Classification (Method 1):** Dual-resolution (`224x224` & `288x288`) JointSiamese + specialist ArcFace models + cached k-NN exemplars + genealogical disambiguation (`backend/coins_classification/`).
-3. **Anti-Hallucination Thresholds:** Confidence thresholds (40% / 45%, configurable by admins in `app_settings`) return explicit `"No King Found"` / `"no_brahmi_found"` alerts when below threshold.
+3. **Anti-Hallucination Thresholds:** Default confidence thresholds are **30% (`0.30`)** for coin and paired modes (configurable by admins between 5% and 95% in `app_settings`); scans below threshold return explicit `"No King Found"` / `"no_brahmi_found"` alerts.
 
 ## 6. Database Structure (`alembic/`)
 - `users`: User accounts, unique `email`, unique `mobile_number`, `hashed_password` (bcrypt), `role`.
@@ -44,7 +44,7 @@
 ## 8. Setup Instructions
 - **Backend (Local):** `cd backend && cp .env.example .env && alembic upgrade head && python -m app.cli.provision_admins && uvicorn app.main:app --reload`
 - **Frontend (Local):** `python run.py frontend chrome` (reads `NUMIIT_API_BASE_URL` from root `.env`).
-- **Tests:** `cd backend && pytest -v` and `cd frontend && flutter test`.
+- **Tests:** `cd backend && python -m pytest -v` (requires `pytest` installed in the active Python environment) and `cd frontend && flutter test`.
 
 ## 9. Known Limitations & Maintenance Notes
 1. **Single-View Classifier Weight Missing:** `backend/coins_classification/best_model.pth` is not in the repository; use Method 1 paired classification (`mode=paired`) or YOLO coin/character modes (`mode=coin`, `mode=character`).

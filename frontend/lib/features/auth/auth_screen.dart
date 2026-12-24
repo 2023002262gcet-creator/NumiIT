@@ -221,7 +221,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
           ],
         ),
         content: Text(
-          'For institutional security, password recovery is managed by your system administrator. Please contact your system administrator or create a new user account.',
+          'For institutional security, password recovery is managed by your system administrator. Please contact your administrator to reset your password.',
           style: AppTypography.body(13, color: isDark ? Colors.white70 : AppColors.textSecondary),
         ),
         actions: [
@@ -383,11 +383,22 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  icon: Image.network(
-                    'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Google_%22G%22_logo.svg/24px-Google_%22G%22_logo.svg.png',
+                  icon: Container(
                     height: 20,
                     width: 20,
-                    errorBuilder: (_, __, ___) => const Icon(Icons.g_mobiledata, color: Colors.blue),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF4285F4).withValues(alpha: 0.14),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Text(
+                      'G',
+                      style: TextStyle(
+                        color: Color(0xFF4285F4),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                   label: Text(
                     'Continue with Google',
@@ -424,7 +435,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
               'Mobile Number or Email',
               Icons.perm_identity_outlined,
             ).copyWith(
-              hintText: '+91 98765 43210 or admin1@numiit.org',
+              hintText: '+91 98765 43210 or name@example.com',
               hintStyle: TextStyle(
                 color: isDark ? Colors.white24 : Colors.black26,
                 fontSize: 12,

@@ -141,6 +141,46 @@ def test_production_config_validation():
         validate_production_settings(bad)
 
 
+def test_sso_blocks_admin_autolink_and_sso_id_mismatch(client):
+    import pytest
+    from fastapi import HTTPException
+    from app.api.v1.routes.auth import register_or_login_sso_user
+
+    db = SessionLocal()
+    try:
+        # Existing password-based admin must NOT be auto-linked via Google SSO
+        with pytest.raises(HTTPException) as exc_admin:
+            register_or_login_sso_user(
+                db,
+                {"email": "admin1@example.com", "name": "Admin", "sso_id": "google-sub-evil"},
+            )
+        assert exc_admin.value.status_code == 403
+
+        # Fresh Google SSO user succeeds, then mismatched sso_id must be rejected with 401
+        sso_email = f"sso_{uuid.uuid4().hex[:8]}@example.com"
+        created = register_or_login_sso_user(
+            db,
+            {"email": sso_email, "name": "SSO User", "sso_id": "google-sub-123"},
+        )
+        assert created.sso_provider == "google"
+        assert created.role == "user"
+
+        same = register_or_login_sso_user(
+            db,
+            {"email": sso_email, "name": "SSO User", "sso_id": "google-sub-123"},
+        )
+        assert same.id == created.id
+
+        with pytest.raises(HTTPException) as exc_mismatch:
+            register_or_login_sso_user(
+                db,
+                {"email": sso_email, "name": "SSO User", "sso_id": "google-sub-999"},
+            )
+        assert exc_mismatch.value.status_code == 401
+    finally:
+        db.close()
+
+
 # ── User Isolation & Upload Tests ────────────────────────────────────────────
 
 

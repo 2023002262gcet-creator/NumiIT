@@ -41,7 +41,7 @@ def _validate_image_upload(upload: UploadFile, data: bytes) -> None:
         )
     if len(data) > _MAX_UPLOAD_BYTES:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=413,
             detail="Image exceeds the 15 MB maximum upload size.",
         )
     content_type = (upload.content_type or "").lower()

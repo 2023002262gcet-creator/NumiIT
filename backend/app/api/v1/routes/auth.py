@@ -157,6 +157,16 @@ def register_or_login_sso_user(db: Session, user_info: dict) -> User:
 
     user = db.query(User).filter(User.email == email).first()
     if user:
+        if user.role == "admin" and user.sso_provider != "google":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Administrator accounts cannot be auto-linked via SSO. Please sign in with your password.",
+            )
+        if user.sso_provider == "google" and user.sso_id and user.sso_id != sso_id:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Google account mismatch.",
+            )
         if not user.sso_provider:
             user.sso_provider = "google"
             user.sso_id = sso_id
@@ -266,7 +276,10 @@ def google_sso_callback(
                 safe_redirect_json = json.dumps(f"{settings.frontend_app_url.rstrip('/')}/home")
                 html_content = (
                     "<html><body><script>"
-                    f"localStorage.setItem('auth_token', {safe_token_json});"
+                    f"const t = {safe_token_json};"
+                    "localStorage.setItem('auth_token', t);"
+                    "localStorage.setItem('flutter.auth_token', JSON.stringify(t));"
+                    "localStorage.setItem('flutter.numiit_secure_token', JSON.stringify(t));"
                     f"window.location.href = {safe_redirect_json};"
                     "</script><p>Authentication successful! Redirecting...</p></body></html>"
                 )
