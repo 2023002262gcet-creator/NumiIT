@@ -61,11 +61,11 @@ frontend/**/.flutter-plugins-dependencies
 frontend/**/build/
 frontend/**/node_modules/
 
+# Archives
+*.zip
+
 # Uploads runtime directories
 backend/uploads/users/
 backend/uploads/temp/
 backend/uploads/legacy_quarantine/
-
-# Test suites
-backend/tests/
 
