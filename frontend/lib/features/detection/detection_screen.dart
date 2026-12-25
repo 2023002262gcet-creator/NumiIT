@@ -35,6 +35,7 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
   String? _activePath;
   int _queueIndex = 0;
   bool _started = false;
+  bool _localImageFailed = false;
 
   List<String> get _paths {
     if (widget.imagePaths != null && widget.imagePaths!.isNotEmpty) {
@@ -78,7 +79,7 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
   void _translate() {
     final scan = ref.read(currentScanProvider);
     if (scan != null) {
-      context.pushReplacement('/result', extra: scan);
+      context.push('/result', extra: scan);
     }
   }
 
@@ -108,8 +109,16 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
                       style: AppTypography.body(12, color: AppColors.textSecondary),
                     ),
                   BoundingBoxOverlay(
-                    imagePath: _activePath!,
+                    imagePath: (_localImageFailed &&
+                            ref.watch(currentScanProvider)?.imageLocalPath.isNotEmpty == true)
+                        ? ref.watch(currentScanProvider)!.imageLocalPath
+                        : _activePath!,
                     regions: processing.regions,
+                    onImageError: () {
+                      if (mounted && !_localImageFailed) {
+                        setState(() => _localImageFailed = true);
+                      }
+                    },
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   ProcessingSteps(

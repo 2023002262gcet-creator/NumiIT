@@ -130,7 +130,7 @@ class AppNavigationDrawer extends ConsumerWidget {
                   label: AppLocalizations.of(context)?.scanHistory ?? 'Scan History',
                   onTap: () {
                     Navigator.pop(context);
-                    context.go('/history');
+                    context.push('/history');
                   },
                 ),
                 _drawerTile(
@@ -138,7 +138,7 @@ class AppNavigationDrawer extends ConsumerWidget {
                   label: AppLocalizations.of(context)?.encyclopedia ?? 'Encyclopedia',
                   onTap: () {
                     Navigator.pop(context);
-                    context.go('/encyclopedia');
+                    context.push('/encyclopedia');
                   },
                 ),
                 _drawerTile(
@@ -146,7 +146,7 @@ class AppNavigationDrawer extends ConsumerWidget {
                   label: AppLocalizations.of(context)?.statistics ?? 'Statistics',
                   onTap: () {
                     Navigator.pop(context);
-                    context.go('/statistics');
+                    context.push('/statistics');
                   },
                 ),
                 _drawerTile(
@@ -154,7 +154,7 @@ class AppNavigationDrawer extends ConsumerWidget {
                   label: AppLocalizations.of(context)?.settings ?? 'Settings',
                   onTap: () {
                     Navigator.pop(context);
-                    context.go('/settings');
+                    context.push('/settings');
                   },
                 ),
                 _drawerTile(
@@ -162,7 +162,7 @@ class AppNavigationDrawer extends ConsumerWidget {
                   label: AppLocalizations.of(context)?.profile ?? 'Profile',
                   onTap: () {
                     Navigator.pop(context);
-                    context.go('/profile');
+                    context.push('/profile');
                   },
                 ),
                 if (auth.isAdmin) ...[
@@ -173,7 +173,7 @@ class AppNavigationDrawer extends ConsumerWidget {
                     iconColor: Colors.amber,
                     onTap: () {
                       Navigator.pop(context);
-                      context.go('/admin-dashboard');
+                      context.push('/admin-dashboard');
                     },
                   ),
                 ],

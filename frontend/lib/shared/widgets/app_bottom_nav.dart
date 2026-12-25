@@ -15,15 +15,16 @@ class AppBottomNav extends StatelessWidget {
     }
 
     void go(int index) {
+      if (index == currentIndex && index != 1) return;
       switch (index) {
         case 0:
           context.go('/home');
         case 1:
           context.push('/camera');
         case 2:
-          context.go('/history');
+          currentIndex == 0 ? context.push('/history') : context.go('/history');
         case 3:
-          context.go('/settings');
+          currentIndex == 0 ? context.push('/settings') : context.go('/settings');
       }
     }
 

@@ -83,11 +83,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
 
       // 3. Authenticated Guard:
-      // Prevent authenticated users from lingering on /login screen
-      if (isLoggingIn) {
+      // Redirect authenticated users straight from / (splash) or /login to /home
+      if (isLoggingIn || isSplash) {
         final destination =
             _safeInternalRedirect(state.uri.queryParameters['redirect']);
-        return destination == '/login' ? '/home' : destination ?? '/home';
+        return destination == '/login' || destination == '/'
+            ? '/home'
+            : destination ?? '/home';
       }
 
       // 4. Role Guard:

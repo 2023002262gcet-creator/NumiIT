@@ -12,11 +12,13 @@ class BoundingBoxOverlay extends StatelessWidget {
     required this.imagePath,
     required this.regions,
     this.height = 300,
+    this.onImageError,
   });
 
   final String imagePath;
   final List<DetectedRegion> regions;
   final double height;
+  final VoidCallback? onImageError;
 
   @override
   Widget build(BuildContext context) {
@@ -29,10 +31,11 @@ class BoundingBoxOverlay extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             ScanImage(
-              path: imagePath, 
+              path: imagePath,
               fit: BoxFit.cover,
               width: double.infinity,
               height: height,
+              onImageError: onImageError,
             ),
             ...regions.asMap().entries.map((entry) {
               final i = entry.key;

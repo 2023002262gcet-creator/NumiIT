@@ -74,49 +74,41 @@ class AuthNotifier extends StateNotifier<AuthState> {
     try {
       final token = await _secureStorage.getAuthToken();
 
-      if (token != null && token.isNotEmpty) {
-        try {
-          final userProfile = await _api.getCurrentUser(token);
-          final id = userProfile['id'] as int?;
-          final email = userProfile['email'] as String? ?? '';
-          final mobile = userProfile['mobile_number'] as String?;
-          final name = userProfile['name'] as String? ?? (email.isNotEmpty ? email.split('@').first : 'User');
-          final role = userProfile['role'] as String? ?? 'user';
-          final sso = userProfile['sso_provider'] as String?;
-
-          if (id != null) {
-            await _secureStorage.saveSession(
-              token: token,
-              userId: id,
-              role: role,
-              email: email,
-              mobile: mobile,
-            );
-          }
-
-          state = AuthState(
-            isAuthenticated: true,
-            internalUserId: id,
-            mobileNumber: mobile,
-            email: email,
-            displayName: name,
-            photoUrl: null,
-            role: role,
-            ssoProvider: sso,
-            isLoading: false,
-          );
-          return;
-        } catch (e) {
-          if (kDebugMode) {
-            print('Load auth profile error: $e');
-          }
-          final errorString = e.toString().toLowerCase();
-          if (errorString.contains('401') || errorString.contains('403') || errorString.contains('unauthorized')) {
-            await logout();
-            return;
-          }
-        }
+      if (token == null || token.isEmpty) {
+        state = const AuthState(isLoading: false);
+        return;
       }
+
+      // 1. Restore cached session immediately from local storage (instant startup,
+      //    never logs the user out due to slow network or cold backend startup).
+      final cachedId = await _secureStorage.getUserId();
+      final cachedRole = await _secureStorage.getUserRole() ?? 'user';
+      final cachedEmail = await _secureStorage.getUserEmail() ?? '';
+      final cachedMobile = await _secureStorage.getUserMobile();
+      final cachedName = await _secureStorage.getUserName() ??
+          (cachedEmail.isNotEmpty ? cachedEmail.split('@').first : 'Researcher');
+      final cachedSso = await _secureStorage.getSsoProvider();
+
+      if (cachedId != null || cachedEmail.isNotEmpty || (cachedMobile != null && cachedMobile.isNotEmpty)) {
+        state = AuthState(
+          isAuthenticated: true,
+          internalUserId: cachedId,
+          mobileNumber: cachedMobile,
+          email: cachedEmail,
+          displayName: cachedName,
+          photoUrl: null,
+          role: cachedRole,
+          ssoProvider: cachedSso,
+          isLoading: false,
+        );
+        // Validate & refresh profile silently in background without blocking UI.
+        _refreshProfileInBackground(token);
+        return;
+      }
+
+      // Token exists with no cached profile yet — fetch profile once.
+      await _refreshProfileInBackground(token, clearOnFailureWithoutCache: true);
+      return;
     } catch (e) {
       if (kDebugMode) {
         print('SecureStorage read failure: $e');
@@ -124,6 +116,68 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
 
     state = const AuthState(isLoading: false);
+  }
+
+  Future<void> _refreshProfileInBackground(
+    String token, {
+    bool clearOnFailureWithoutCache = false,
+  }) async {
+    try {
+      final userProfile = await _api.getCurrentUser(token);
+      if (!mounted) return;
+      final id = userProfile['id'] as int?;
+      final email = userProfile['email'] as String? ?? '';
+      final mobile = userProfile['mobile_number'] as String?;
+      final name = userProfile['name'] as String? ??
+          (email.isNotEmpty ? email.split('@').first : 'User');
+      final role = userProfile['role'] as String? ?? 'user';
+      final sso = userProfile['sso_provider'] as String?;
+
+      if (id != null) {
+        await _secureStorage.saveSession(
+          token: token,
+          userId: id,
+          role: role,
+          email: email,
+          mobile: mobile,
+          name: name,
+          ssoProvider: sso,
+        );
+      }
+
+      if (!mounted) return;
+      state = AuthState(
+        isAuthenticated: true,
+        internalUserId: id,
+        mobileNumber: mobile,
+        email: email,
+        displayName: name,
+        photoUrl: null,
+        role: role,
+        ssoProvider: sso,
+        isLoading: false,
+      );
+    } catch (e) {
+      if (kDebugMode) {
+        print('Background auth profile refresh error: $e');
+      }
+      if (!mounted) return;
+      final isUnauthorized = (e is DioException &&
+              (e.response?.statusCode == 401 || e.response?.statusCode == 403)) ||
+          e.toString().toLowerCase().contains('401') ||
+          e.toString().toLowerCase().contains('unauthorized');
+
+      // Only log out when the server explicitly rejects the token (401/403).
+      // Transient timeouts / offline startup keep the local session intact.
+      if (isUnauthorized) {
+        await _secureStorage.clearSession();
+        if (mounted) {
+          state = const AuthState(isLoading: false);
+        }
+      } else if (clearOnFailureWithoutCache && !state.isAuthenticated) {
+        state = const AuthState(isLoading: false);
+      }
+    }
   }
 
   // -- Mobile Number Login --------------------------------------------------
@@ -147,6 +201,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         role: role,
         email: cleanEmail,
         mobile: mobile,
+        name: name,
       );
 
       state = AuthState(
@@ -191,6 +246,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
         role: role,
         email: cleanEmail,
         mobile: mobile,
+        name: name,
+        ssoProvider: sso,
       );
 
       state = AuthState(
@@ -249,6 +306,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         role: role,
         email: cleanEmail,
         mobile: mobile,
+        name: cleanName,
       );
 
       state = AuthState(
@@ -300,6 +358,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
         role: role,
         email: cleanGmail,
         mobile: mobile,
+        name: name,
+        ssoProvider: sso,
       );
 
       state = AuthState(

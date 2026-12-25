@@ -18,6 +18,8 @@ class SecureStorageService {
   static const _keyUserRole = 'numiit_secure_user_role';
   static const _keyUserMobile = 'numiit_secure_user_mobile';
   static const _keyUserEmail = 'numiit_secure_user_email';
+  static const _keyUserName = 'numiit_secure_user_name';
+  static const _keySsoProvider = 'numiit_secure_sso_provider';
 
   Future<void> saveToken(String token) async {
     try {
@@ -36,6 +38,8 @@ class SecureStorageService {
     required String role,
     String? email,
     String? mobile,
+    String? name,
+    String? ssoProvider,
   }) async {
     try {
       await _storage.write(key: _keyToken, value: token);
@@ -46,6 +50,12 @@ class SecureStorageService {
       }
       if (mobile != null) {
         await _storage.write(key: _keyUserMobile, value: mobile);
+      }
+      if (name != null) {
+        await _storage.write(key: _keyUserName, value: name);
+      }
+      if (ssoProvider != null) {
+        await _storage.write(key: _keySsoProvider, value: ssoProvider);
       }
     } catch (e) {
       if (kDebugMode) {
@@ -61,6 +71,8 @@ class SecureStorageService {
       await prefs.setString(_keyUserRole, role);
       if (email != null) await prefs.setString(_keyUserEmail, email);
       if (mobile != null) await prefs.setString(_keyUserMobile, mobile);
+      if (name != null) await prefs.setString(_keyUserName, name);
+      if (ssoProvider != null) await prefs.setString(_keySsoProvider, ssoProvider);
     } catch (_) {}
   }
 
@@ -114,6 +126,24 @@ class SecureStorageService {
     return prefs.getString(_keyUserEmail) ?? prefs.getString('auth_email');
   }
 
+  Future<String?> getUserName() async {
+    try {
+      final val = await _storage.read(key: _keyUserName);
+      if (val != null && val.isNotEmpty) return val;
+    } catch (_) {}
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_keyUserName) ?? prefs.getString('auth_name');
+  }
+
+  Future<String?> getSsoProvider() async {
+    try {
+      final val = await _storage.read(key: _keySsoProvider);
+      if (val != null && val.isNotEmpty) return val;
+    } catch (_) {}
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_keySsoProvider);
+  }
+
   Future<void> clearSession() async {
     try {
       await _storage.deleteAll();
@@ -129,6 +159,8 @@ class SecureStorageService {
     await prefs.remove(_keyUserRole);
     await prefs.remove(_keyUserMobile);
     await prefs.remove(_keyUserEmail);
+    await prefs.remove(_keyUserName);
+    await prefs.remove(_keySsoProvider);
     await prefs.remove('auth_token');
     await prefs.remove('auth_is_authenticated');
     await prefs.remove('auth_email');

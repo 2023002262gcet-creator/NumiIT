@@ -29,6 +29,8 @@ class PairedDetectionScreen extends ConsumerStatefulWidget {
 
 class _PairedDetectionScreenState extends ConsumerState<PairedDetectionScreen> {
   bool _started = false;
+  bool _obverseLocalFailed = false;
+  bool _reverseLocalFailed = false;
 
   @override
   void initState() {
@@ -51,12 +53,11 @@ class _PairedDetectionScreenState extends ConsumerState<PairedDetectionScreen> {
 
     if (scan != null) {
       HapticFeedback.mediumImpact();
-      // Auto-navigate to result screen
-      context.pushReplacement('/paired-result', extra: scan);
+      // Wait for the user to tap "View Ruler Result →" instead of auto-navigating.
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Could not reach backend. Please ensure the backend is running on your laptop.'),
+          content: Text('Could not reach the server. Please check your internet connection and try again.'),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -66,7 +67,7 @@ class _PairedDetectionScreenState extends ConsumerState<PairedDetectionScreen> {
   void _navigateToResult() {
     final scan = ref.read(currentPairedScanProvider);
     if (scan != null) {
-      context.pushReplacement('/paired-result', extra: scan);
+      context.push('/paired-result', extra: scan);
     }
   }
 
@@ -142,10 +143,19 @@ class _PairedDetectionScreenState extends ConsumerState<PairedDetectionScreen> {
                                 ),
                                 clipBehavior: Clip.antiAlias,
                                 child: ScanImage(
-                                  path: widget.obversePath,
+                                  path: (_obverseLocalFailed &&
+                                          state.obverseUrl != null &&
+                                          state.obverseUrl!.isNotEmpty)
+                                      ? state.obverseUrl!
+                                      : widget.obversePath,
                                   fit: BoxFit.cover,
                                   width: double.infinity,
                                   height: 140,
+                                  onImageError: () {
+                                    if (mounted && !_obverseLocalFailed) {
+                                      setState(() => _obverseLocalFailed = true);
+                                    }
+                                  },
                                 ),
                               ),
                               const SizedBox(height: 8),
@@ -180,10 +190,19 @@ class _PairedDetectionScreenState extends ConsumerState<PairedDetectionScreen> {
                                 ),
                                 clipBehavior: Clip.antiAlias,
                                 child: ScanImage(
-                                  path: widget.reversePath,
+                                  path: (_reverseLocalFailed &&
+                                          state.reverseUrl != null &&
+                                          state.reverseUrl!.isNotEmpty)
+                                      ? state.reverseUrl!
+                                      : widget.reversePath,
                                   fit: BoxFit.cover,
                                   width: double.infinity,
                                   height: 140,
+                                  onImageError: () {
+                                    if (mounted && !_reverseLocalFailed) {
+                                      setState(() => _reverseLocalFailed = true);
+                                    }
+                                  },
                                 ),
                               ),
                               const SizedBox(height: 8),

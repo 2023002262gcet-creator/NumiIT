@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -8,19 +9,84 @@ import 'web_nav_bar.dart';
 import 'app_drawer.dart';
 import 'app_header.dart';
 
-class AppLayoutShell extends ConsumerWidget {
+class AppLayoutShell extends ConsumerStatefulWidget {
   const AppLayoutShell({super.key, required this.child, required this.uri});
 
   final Widget child;
   final String uri;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AppLayoutShell> createState() => _AppLayoutShellState();
+}
+
+class _AppLayoutShellState extends ConsumerState<AppLayoutShell> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  DateTime? _lastBackPressedAt;
+
+  void _handleBackNavigation(BuildContext context, String uri) {
+    // 1. Close open drawer first instead of navigating away.
+    if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+      _scaffoldKey.currentState?.closeDrawer();
+      return;
+    }
+
+    // 2. If there is a previous page on the route stack, pop back to it (keeps state).
+    if (context.canPop()) {
+      context.pop();
+      return;
+    }
+
+    // 3. Sensible parent route fallbacks so Back never kills the app from inner screens.
+    if (uri.startsWith('/admin-dashboard')) {
+      context.go('/settings');
+      return;
+    }
+    if (uri.startsWith('/result') || uri.startsWith('/paired-result')) {
+      context.go('/history');
+      return;
+    }
+    if (uri.startsWith('/detection') || uri.startsWith('/paired-detection')) {
+      context.go('/camera');
+      return;
+    }
+    if (!uri.startsWith('/home')) {
+      context.go('/home');
+      return;
+    }
+
+    // 4. On /home: double-press Back within 2s to exit (never returns to /login or logs out).
+    final now = DateTime.now();
+    if (_lastBackPressedAt == null ||
+        now.difference(_lastBackPressedAt!) > const Duration(seconds: 2)) {
+      _lastBackPressedAt = now;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Press back again to exit'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      return;
+    }
+    SystemNavigator.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final uri = widget.uri;
+    final child = widget.child;
     final isWide = MediaQuery.sizeOf(context).width > 600;
 
     // If it's the camera screen on mobile, we render it full screen without headers/footers
     if (uri.startsWith('/camera') && !isWide) {
-      return child;
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _handleBackNavigation(context, uri);
+        },
+        child: child,
+      );
     }
 
     // Determine active tab name for WebNavBar
@@ -91,43 +157,50 @@ class AppLayoutShell extends ConsumerWidget {
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Scaffold(
-      backgroundColor: isDark ? AppColors.primaryDark : AppColors.surface,
-      drawer: const AppNavigationDrawer(),
-      appBar: isWide
-          ? PreferredSize(
-              preferredSize: const Size.fromHeight(72),
-              child: WebNavBar(activeTab: activeTab),
-            )
-          : (showCommonAppBar
-              ? AppHeader(
-                  title: appBarTitle,
-                  showAvatar: !uri.startsWith('/profile'),
-                  leading: uri.startsWith('/admin-dashboard')
-                      ? IconButton(
-                          icon: Icon(
-                            Icons.arrow_back,
-                            color: isDark ? Colors.white : AppColors.textPrimary,
-                          ),
-                          tooltip: 'Back to Settings',
-                          onPressed: () {
-                            if (context.canPop()) {
-                              context.pop();
-                            } else {
-                              context.go('/settings');
-                            }
-                          },
-                        )
-                      : null,
-                )
-              : null),
-      bottomNavigationBar: showBottomNav ? AppBottomNav(currentIndex: bottomNavIndex) : null,
-      body: Center(
-        child: Container(
-          constraints: BoxConstraints(
-            maxWidth: isWide ? 1100 : double.infinity,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleBackNavigation(context, uri);
+      },
+      child: Scaffold(
+        key: _scaffoldKey,
+        backgroundColor: isDark ? AppColors.primaryDark : AppColors.surface,
+        drawer: const AppNavigationDrawer(),
+        appBar: isWide
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(72),
+                child: WebNavBar(activeTab: activeTab),
+              )
+            : (showCommonAppBar
+                ? AppHeader(
+                    title: appBarTitle,
+                    showAvatar: !uri.startsWith('/profile'),
+                    leading: uri.startsWith('/admin-dashboard')
+                        ? IconButton(
+                            icon: Icon(
+                              Icons.arrow_back,
+                              color: isDark ? Colors.white : AppColors.textPrimary,
+                            ),
+                            tooltip: 'Back to Settings',
+                            onPressed: () {
+                              if (context.canPop()) {
+                                context.pop();
+                              } else {
+                                context.go('/settings');
+                              }
+                            },
+                          )
+                        : null,
+                  )
+                : null),
+        bottomNavigationBar: showBottomNav ? AppBottomNav(currentIndex: bottomNavIndex) : null,
+        body: Center(
+          child: Container(
+            constraints: BoxConstraints(
+              maxWidth: isWide ? 1100 : double.infinity,
+            ),
+            child: child,
           ),
-          child: child,
         ),
       ),
     );
