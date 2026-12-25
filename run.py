@@ -188,8 +188,12 @@ def cmd_frontend(args: list[str]):
             cmd += [f"--dart-define=NUMIIT_API_BASE_URL={env_api_url}"]
     else:
         # For physical Android / iOS phone or auto-detected USB/wireless device
-        ip = custom_ip or local_ip
-        api_url = f"http://{ip}:8000/api/v1"
+        if custom_ip:
+            api_url = f"http://{custom_ip}:8000/api/v1"
+        elif env_api_url:
+            api_url = env_api_url
+        else:
+            api_url = f"http://{local_ip}:8000/api/v1"
         if target and not target.startswith("-"):
             cmd += ["-d", target]
         cmd += [f"--dart-define=NUMIIT_API_BASE_URL={api_url}"]
