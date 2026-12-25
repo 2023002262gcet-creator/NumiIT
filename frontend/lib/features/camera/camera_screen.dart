@@ -34,6 +34,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
   List<CameraDescription> _cameras = [];
   bool _permissionDenied = false;
   bool _initializing = true;
+  bool _initInFlight = false;
   String? _errorMessage;
   Timer? _watchdogTimer;
   bool _capturing = false;
@@ -75,7 +76,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
     final CameraController? cameraController = _controller;
 
     if (cameraController == null || !cameraController.value.isInitialized) {
-      if (state == AppLifecycleState.resumed && !_permissionDenied) {
+      if (state == AppLifecycleState.resumed && !_permissionDenied && !_initInFlight) {
         _initCamera();
       }
       return;
@@ -108,6 +109,8 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
   }
 
   Future<void> _initCamera() async {
+    if (_initInFlight) return;
+    _initInFlight = true;
     _watchdogTimer?.cancel();
     if (mounted) {
       setState(() {
@@ -129,7 +132,10 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
 
     try {
       if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS)) {
-        final status = await Permission.camera.request();
+        var status = await Permission.camera.status;
+        if (!status.isGranted) {
+          status = await Permission.camera.request();
+        }
         if (!status.isGranted) {
           _watchdogTimer?.cancel();
           if (mounted) {
@@ -167,9 +173,12 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
       if (mounted) {
         setState(() {
           _initializing = false;
-          _errorMessage = 'Unable to access camera: $e';
+          _errorMessage =
+              'Could not open the camera right now. Please tap Retry or choose a coin photo from your gallery.';
         });
       }
+    } finally {
+      _initInFlight = false;
     }
   }
 

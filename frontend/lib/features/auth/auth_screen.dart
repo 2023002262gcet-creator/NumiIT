@@ -96,6 +96,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
   }
 
   void _navigateAfterAuth() {
+    FocusManager.instance.primaryFocus?.unfocus();
     if (widget.redirectTo != null && widget.redirectTo!.isNotEmpty) {
       context.go(widget.redirectTo!);
     } else {
@@ -243,6 +244,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       backgroundColor: isDark ? AppColors.primaryDark : AppColors.surface,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
@@ -260,10 +262,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
       ),
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          padding: EdgeInsets.fromLTRB(
+            24,
+            16,
+            24,
+            16 + MediaQuery.viewInsetsOf(context).bottom,
+          ),
           child: Container(
             constraints: const BoxConstraints(maxWidth: 440),
-            padding: const EdgeInsets.all(28),
+            padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: isDark ? AppColors.primaryMid.withValues(alpha: 0.85) : Colors.white,
               borderRadius: BorderRadius.circular(24),
@@ -346,9 +353,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
                   labelColor: AppColors.accent,
                   unselectedLabelColor: isDark ? Colors.white54 : AppColors.textSecondary,
                   indicatorWeight: 3,
+                  labelPadding: EdgeInsets.zero,
                   tabs: const [
-                    Tab(text: 'Sign In'),
-                    Tab(text: 'Create Account'),
+                    Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Sign In'))),
+                    Tab(child: FittedBox(fit: BoxFit.scaleDown, child: Text('Create Account'))),
                   ],
                 ),
                 const SizedBox(height: 24),

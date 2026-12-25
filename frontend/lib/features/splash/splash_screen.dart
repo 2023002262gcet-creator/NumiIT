@@ -64,6 +64,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     final locale = settings.locale.languageCode;
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(

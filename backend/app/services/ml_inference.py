@@ -1157,13 +1157,16 @@ def _score_candidate_legend(candidate_strings: list[str], legend: str) -> float:
     full_sim = max(0.0, 1.0 - (best_dist / best_len)) if best_dist != float("inf") and best_len > 0 else 0.0
 
     # Unique ruler + father name similarity (prevents ties caused by shared titles)
-    # Require at least one unique ruler/father token to strongly match (>= 0.60) so
-    # unrelated scripts or random noise drop to 0.0 instead of favoring Rudrasena,
-    # while keeping competing kings' raw token scores intact for honest margin checks.
+    # Strip shared royal titles from candidate strings too so names like "satyadama"
+    # cannot falsely score >= 0.60 against "ksatrapasa" inside non-Satyadaman coins.
     tokens = _extract_unique_name_tokens(legend)
     if tokens:
-        raw_sims = [_best_circular_substring_sim(candidate_strings, tok) for tok in tokens]
-        if max(raw_sims) < 0.60:
+        name_cands: list[str] = []
+        for cand in candidate_strings:
+            stripped_parts = _extract_unique_name_tokens(cand)
+            name_cands.extend(stripped_parts if stripped_parts else [cand])
+        raw_sims = [_best_circular_substring_sim(name_cands, tok) for tok in tokens]
+        if max(raw_sims) < 0.65:
             return 0.0
         unique_sim = sum(raw_sims) / len(raw_sims)
         return (0.45 * full_sim) + (0.55 * unique_sim)
