@@ -6,6 +6,7 @@ import 'secure_storage_service.dart';
 
 /// Default port the FastAPI backend runs on.
 const int _defaultPort = 8000;
+const String _defaultProductionBaseUrl = 'http://164.68.105.228:$_defaultPort/api/v1';
 
 String getEffectiveBaseUrl() {
   // Use the server URL configured in App Settings when available.
@@ -19,8 +20,11 @@ String getEffectiveBaseUrl() {
     }
   } catch (_) {}
 
-  // Compile-time --dart-define override.
-  const envUrl = String.fromEnvironment('NUMIIT_API_BASE_URL');
+  // Compile-time --dart-define override (defaults to production Contabo backend).
+  const envUrl = String.fromEnvironment(
+    'NUMIIT_API_BASE_URL',
+    defaultValue: _defaultProductionBaseUrl,
+  );
   if (envUrl.isNotEmpty &&
       (envUrl.startsWith('http://') || envUrl.startsWith('https://'))) {
     return envUrl.endsWith('/') ? envUrl.substring(0, envUrl.length - 1) : envUrl;
@@ -42,7 +46,7 @@ String getEffectiveBaseUrl() {
     return '$origin$apiPath';
   }
 
-  return 'http://localhost:$_defaultPort/api/v1';
+  return _defaultProductionBaseUrl;
 }
 
 class DioClient {
