@@ -28,8 +28,15 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authProvider);
     final backendStatus = ref.watch(backendStatusProvider);
+    final isChecking = backendStatus.isLoading && !backendStatus.hasValue;
     final isConnected = backendStatus.value ?? false;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final statusColor = isChecking
+        ? Colors.amber
+        : (isConnected ? Colors.green : Colors.redAccent);
+    final statusLabel = isChecking
+        ? 'Checking...'
+        : (isConnected ? 'Online' : 'Offline');
 
     return AppBar(
       backgroundColor: isDark ? AppColors.primaryDark : Colors.white,
@@ -78,42 +85,44 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
               ),
             ),
           ),
-          // Server status pill: strictly Admin-only
+          // Server status pill: strictly Admin-only (tap to recheck immediately)
           if (auth.isAdmin) ...[
             const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: isConnected
-                    ? Colors.green.withValues(alpha: 0.14)
-                    : Colors.red.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: isConnected ? Colors.green : Colors.redAccent,
-                  width: 1,
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => ref.invalidate(backendStatusProvider),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: statusColor,
+                    width: 1,
+                  ),
                 ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isConnected ? Colors.green : Colors.redAccent,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: statusColor,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    isConnected ? 'Online' : 'Offline',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: isConnected ? Colors.green : Colors.redAccent,
+                    const SizedBox(width: 4),
+                    Text(
+                      statusLabel,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: statusColor,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
