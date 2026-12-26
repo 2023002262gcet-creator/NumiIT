@@ -779,10 +779,12 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
   }
 
   Widget _buildCandidateRankingCard(ScanResult scan, bool isDark) {
-    final predictions = scan.eraScores;
+    final predictions = scan.eraScores
+        .where((p) => p.confidence > 0.0005 && p.className != 'unknown')
+        .toList();
     if (predictions.isEmpty) return const SizedBox.shrink();
     final isAdmin = ref.watch(authProvider).isAdmin;
-    final threshold = scan.threshold ?? 0.30;
+    final threshold = scan.threshold ?? 0.40;
     final thresholdPct = (threshold * 100).toStringAsFixed(0);
     final isUnconfirmed = scan.primaryEra == 'No King Found' ||
         scan.primaryEra == 'Unknown' ||

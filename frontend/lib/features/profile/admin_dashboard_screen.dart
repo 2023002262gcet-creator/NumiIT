@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/services/api_service.dart';
+import '../../core/utils/error_formatter.dart';
 import '../../shared/utils/scan_image.dart';
+import '../../shared/widgets/error_state_card.dart';
 import '../../shared/widgets/web_footer.dart';
 
 class AdminDashboardScreen extends ConsumerStatefulWidget {
@@ -25,9 +27,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
   bool _isLoadingScans = true;
   bool _isLoadingDiagnostics = true;
 
-  String? _usersError;
-  String? _scansError;
-  String? _diagnosticsError;
+  FormattedError? _usersError;
+  FormattedError? _scansError;
+  FormattedError? _diagnosticsError;
 
   double _coinThreshold = 0.40;
   double _pairedThreshold = 0.40;
@@ -79,7 +81,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
       if (!mounted) return;
       setState(() => _isSavingThresholds = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to save thresholds: $e')),
+        SnackBar(
+          content: Text(
+            AppErrorFormatter.snackBarMessage(e, isAdmin: true, action: 'save thresholds'),
+          ),
+        ),
       );
     }
   }
@@ -102,8 +108,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
         _isLoadingUsers = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _usersError = 'Failed to load users: $e';
+        _usersError = AppErrorFormatter.format(e, isAdmin: true, action: 'load users');
         _isLoadingUsers = false;
       });
     }
@@ -121,8 +128,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
         _isLoadingScans = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _scansError = 'Failed to load scans: $e';
+        _scansError = AppErrorFormatter.format(e, isAdmin: true, action: 'load scans');
         _isLoadingScans = false;
       });
     }
@@ -140,8 +148,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
         _isLoadingDiagnostics = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _diagnosticsError = 'Failed to load diagnostics: $e';
+        _diagnosticsError = AppErrorFormatter.format(e, isAdmin: true, action: 'load diagnostics');
         _isLoadingDiagnostics = false;
       });
     }
@@ -158,7 +167,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to update role: $e')),
+        SnackBar(
+          content: Text(
+            AppErrorFormatter.snackBarMessage(e, isAdmin: true, action: 'update role'),
+          ),
+        ),
       );
     }
   }
@@ -194,7 +207,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to delete user: $e')),
+          SnackBar(
+            content: Text(
+              AppErrorFormatter.snackBarMessage(e, isAdmin: true, action: 'delete user'),
+            ),
+          ),
         );
       }
     }
@@ -231,7 +248,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to delete scan: $e')),
+          SnackBar(
+            content: Text(
+              AppErrorFormatter.snackBarMessage(e, isAdmin: true, action: 'delete scan'),
+            ),
+          ),
         );
       }
     }
@@ -434,18 +455,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
       return const Center(child: CircularProgressIndicator());
     }
     if (_usersError != null) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(_usersError!, style: const TextStyle(color: Colors.red)),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _loadUsers,
-              child: const Text('Retry'),
-            )
-          ],
-        ),
+      return ErrorStateCard(
+        error: _usersError!,
+        onRetry: _loadUsers,
+        showCodeBadge: true,
       );
     }
     if (_users.isEmpty) {
@@ -608,18 +621,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
       return const Center(child: CircularProgressIndicator());
     }
     if (_scansError != null) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(_scansError!, style: const TextStyle(color: Colors.red)),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _loadScans,
-              child: const Text('Retry'),
-            )
-          ],
-        ),
+      return ErrorStateCard(
+        error: _scansError!,
+        onRetry: _loadScans,
+        showCodeBadge: true,
       );
     }
     if (_scans.isEmpty) {
@@ -738,18 +743,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
       return const Center(child: CircularProgressIndicator());
     }
     if (_diagnosticsError != null) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(_diagnosticsError!, style: const TextStyle(color: Colors.red)),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _loadDiagnostics,
-              child: const Text('Retry'),
-            )
-          ],
-        ),
+      return ErrorStateCard(
+        error: _diagnosticsError!,
+        onRetry: _loadDiagnostics,
+        showCodeBadge: true,
       );
     }
     if (_diagnostics == null) {

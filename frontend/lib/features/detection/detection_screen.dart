@@ -108,16 +108,23 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
                       'Batch ${ _queueIndex + 1} of ${paths.length}',
                       style: AppTypography.body(12, color: AppColors.textSecondary),
                     ),
-                  BoundingBoxOverlay(
-                    imagePath: (_localImageFailed &&
-                            ref.watch(currentScanProvider)?.imageLocalPath.isNotEmpty == true)
-                        ? ref.watch(currentScanProvider)!.imageLocalPath
-                        : _activePath!,
-                    regions: processing.regions,
-                    onImageError: () {
-                      if (mounted && !_localImageFailed) {
-                        setState(() => _localImageFailed = true);
-                      }
+                  Builder(
+                    builder: (_) {
+                      final remotePath = ref.watch(currentScanProvider)?.imageLocalPath ?? '';
+                      final hasRemote = remotePath.startsWith('http://') || remotePath.startsWith('https://');
+                      final displayPath = hasRemote
+                          ? remotePath
+                          : _activePath!;
+                      return BoundingBoxOverlay(
+                        key: ValueKey(displayPath),
+                        imagePath: displayPath,
+                        regions: processing.regions,
+                        onImageError: () {
+                          if (mounted && !_localImageFailed) {
+                            setState(() => _localImageFailed = true);
+                          }
+                        },
+                      );
                     },
                   ),
                   const SizedBox(height: AppSpacing.lg),

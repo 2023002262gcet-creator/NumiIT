@@ -14,6 +14,7 @@ import '../../core/constants/app_typography.dart';
 import '../../core/providers/history_provider.dart';
 import '../../core/providers/scan_provider.dart';
 import '../../core/providers/settings_provider.dart';
+import '../../core/utils/error_formatter.dart';
 import '../../shared/utils/scan_image.dart';
 import 'widgets/camera_controls.dart';
 import 'widgets/mode_selector.dart';
@@ -289,7 +290,11 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Capture failed: $e')),
+          SnackBar(
+            content: Text(
+              AppErrorFormatter.snackBarMessage(e, isAdmin: false, action: 'capture photo'),
+            ),
+          ),
         );
       }
     } finally {

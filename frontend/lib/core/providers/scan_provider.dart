@@ -135,6 +135,7 @@ class ScanNotifier extends Notifier<ScanProcessingState> {
   }
 
   void reset() {
+    ref.read(currentScanProvider.notifier).state = null;
     state = const ScanProcessingState();
   }
 }

@@ -4,6 +4,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:dio/dio.dart';
 import '../services/api_service.dart';
 import '../services/secure_storage_service.dart';
+import '../utils/error_formatter.dart';
 
 class AuthState {
   final bool isAuthenticated;
@@ -388,44 +389,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   String _extractErrorMessage(dynamic e) {
-    if (e is DioException) {
-      final responseData = e.response?.data;
-      if (responseData is Map) {
-        if (responseData['detail'] != null) {
-          final detail = responseData['detail'];
-          if (detail is List && detail.isNotEmpty && detail.first is Map) {
-            return detail.first['msg']?.toString() ?? 'Validation error. Please verify inputs.';
-          }
-          return detail.toString();
-        }
-        if (responseData['message'] != null) {
-          return responseData['message'].toString();
-        }
-      } else if (responseData is String && responseData.trim().isNotEmpty) {
-        return responseData.trim();
-      }
-
-      if (e.response?.statusCode == 401) {
-        return 'Incorrect credentials. Please verify and try again.';
-      }
-      if (e.response?.statusCode == 400) {
-        return 'Invalid request details. Please check your inputs.';
-      }
-      if (e.response?.statusCode == 429) {
-        return 'Too many attempts. Please wait before retrying.';
-      }
-    }
-    final str = e.toString();
-    if (str.contains('401')) {
+    if (e is DioException && e.response?.statusCode == 401) {
       return 'Incorrect credentials. Please verify and try again.';
     }
-    if (str.contains('400')) {
-      return 'Request failed. Please verify input details.';
+    if (e is DioException && e.response?.statusCode == 403) {
+      final data = e.response?.data;
+      if (data is Map && data['detail'] != null) {
+        final detail = data['detail'].toString().trim();
+        if (detail.isNotEmpty && detail.length <= 160) return detail;
+      }
+      return 'This account is not permitted to sign in here.';
     }
-    if (str.contains('429')) {
-      return 'Too many attempts. Please wait before retrying.';
-    }
-    return 'Network or server communication failure. Please check connection.';
+    return AppErrorFormatter.format(e is Object ? e : Exception('Unknown'), isAdmin: false).message;
   }
 }
 

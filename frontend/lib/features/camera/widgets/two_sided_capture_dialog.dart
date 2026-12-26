@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_typography.dart';
 import '../../../core/providers/history_provider.dart';
+import '../../../core/utils/error_formatter.dart';
 import '../../../shared/utils/scan_image.dart';
 import '../../../shared/widgets/gold_button.dart';
 
@@ -52,7 +53,11 @@ class _TwoSidedCaptureDialogState extends ConsumerState<TwoSidedCaptureDialog> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load image: $e')),
+          SnackBar(
+            content: Text(
+              AppErrorFormatter.snackBarMessage(e, isAdmin: false, action: 'load image'),
+            ),
+          ),
         );
       }
     }

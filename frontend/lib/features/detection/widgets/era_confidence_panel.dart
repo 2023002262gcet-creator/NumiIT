@@ -68,7 +68,9 @@ class _EraConfidencePanelState extends State<EraConfidencePanel>
   }
 
   List<EraScore> get _displayScores {
-    final scores = List<EraScore>.from(widget.eraScores);
+    final scores = widget.eraScores
+        .where((s) => s.confidence > 0.0005 && s.className != 'unknown')
+        .toList();
     if (widget.compact && scores.length > 5) {
       // In compact mode show top 4 + squeeze rest into "Others"
       final top = scores.take(4).toList();
@@ -148,7 +150,7 @@ class _EraConfidencePanelState extends State<EraConfidencePanel>
                   border: Border.all(color: primaryColor.withValues(alpha: 0.4)),
                 ),
                 child: Text(
-                  'ALL CANDIDATES',
+                  'MATCHING CANDIDATES',
                   style: TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.w800,

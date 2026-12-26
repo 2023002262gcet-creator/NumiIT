@@ -47,13 +47,56 @@ class EncyclopediaScreen extends StatelessWidget {
                                   style: AppTypography.display(22, weight: FontWeight.bold),
                                 ),
                                 Text(
-                                  'Historical reference guide to ancient Indian coin scripts & royal legend formulas.',
+                                  'Western Kshatrapa AI reference guide, plus other historical scripts for reading only.',
                                   style: AppTypography.body(13, color: AppColors.textSecondary),
                                 ),
                               ],
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 14),
+                      // Clear Scope Notice
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? Colors.amber.withValues(alpha: 0.12)
+                              : const Color(0xFFFFF8E1),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: AppColors.accent.withValues(alpha: 0.55),
+                            width: 1.2,
+                          ),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(top: 1),
+                              child: Icon(Icons.info_outline_rounded, color: AppColors.accent, size: 20),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Current App Scope: Western Kshatrapa Only',
+                                    style: AppTypography.body(13, weight: FontWeight.bold)
+                                        .copyWith(color: isDark ? Colors.amber.shade200 : const Color(0xFF7A5900)),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Right now, NumiIT’s AI scanner only identifies Western Kshatrapa coins (Brahmi inscriptions, c. 78–395 CE). Other scripts and dynasties listed below are historical reference material only and are not yet supported by the AI model.',
+                                    style: AppTypography.body(12, color: isDark ? Colors.white70 : Colors.black87)
+                                        .copyWith(height: 1.4),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 16),
                       // Western Kshatrapa Royal Legend Formula Card
