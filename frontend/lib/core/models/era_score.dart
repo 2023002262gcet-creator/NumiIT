@@ -36,7 +36,7 @@ class EraScore {
       translation: json['translation'] as String?,
       father: json['father'] as String?,
       legend: json['legend'] as String?,
-      rules: (json['rules'] as List<dynamic>?)?.map((e) => e as String).toList(),
+      rules: (json['rules'] as List<dynamic>?)?.map((e) => e.toString()).toList(),
     );
   }
 

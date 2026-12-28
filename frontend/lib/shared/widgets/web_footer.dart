@@ -116,16 +116,25 @@ class WebFooter extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 32),
-          const Divider(color: Colors.white10, height: 1),
+          Divider(
+            color: Theme.of(context).brightness == Brightness.dark
+                ? Colors.white12
+                : Colors.black12,
+            height: 1,
+          ),
           const SizedBox(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 16,
+            runSpacing: 8,
             children: [
               Text(
                 AppLocalizations.of(context)?.copyright ?? '© 2026 NumiIT Research Project. All rights reserved.',
                 style: AppTypography.body(11, color: AppColors.textSecondary),
               ),
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     AppLocalizations.of(context)?.heritagePreservation ?? 'Archaeological Heritage preservation',

@@ -196,7 +196,7 @@ class PairedScanNotifier extends Notifier<PairedScanState> {
 
       final predictedKing = response['predicted_king'] as String? ?? 'Unknown';
       final confidence = (response['confidence'] as num?)?.toDouble() ?? 0.0;
-      final threshold = (response['threshold'] as num?)?.toDouble() ?? 0.30;
+      final threshold = (response['threshold'] as num?)?.toDouble() ?? 0.40;
       final disambApplied = response['disambiguation_applied'] as bool? ?? false;
       final disambNote = response['disambiguation_note'] as String? ?? '';
       final dynasty = response['dynasty_context'] as String? ?? 'Unidentified';

@@ -36,6 +36,7 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
   int _queueIndex = 0;
   bool _started = false;
   bool _localImageFailed = false;
+  bool _remoteImageFailed = false;
 
   List<String> get _paths {
     if (widget.imagePaths != null && widget.imagePaths!.isNotEmpty) {
@@ -92,7 +93,7 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.pop(),
+          onPressed: () => context.canPop() ? context.pop() : context.go('/home'),
         ),
         title: Text(AppLocalizations.of(context)?.analyzingInscription ?? 'Analyzing Inscription'),
       ),
@@ -112,16 +113,22 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
                     builder: (_) {
                       final remotePath = ref.watch(currentScanProvider)?.imageLocalPath ?? '';
                       final hasRemote = remotePath.startsWith('http://') || remotePath.startsWith('https://');
-                      final displayPath = hasRemote
-                          ? remotePath
-                          : _activePath!;
+                      final showingRemote = _localImageFailed && hasRemote && !_remoteImageFailed;
+                      final displayPath = showingRemote ? remotePath : _activePath!;
                       return BoundingBoxOverlay(
                         key: ValueKey(displayPath),
                         imagePath: displayPath,
                         regions: processing.regions,
                         onImageError: () {
-                          if (mounted && !_localImageFailed) {
-                            setState(() => _localImageFailed = true);
+                          if (!mounted) return;
+                          if (showingRemote) {
+                            if (!_remoteImageFailed) {
+                              setState(() => _remoteImageFailed = true);
+                            }
+                          } else {
+                            if (!_localImageFailed) {
+                              setState(() => _localImageFailed = true);
+                            }
                           }
                         },
                       );

@@ -26,17 +26,17 @@ def get_current_user(
             detail="Not authenticated",
         )
 
-    if auth_state_service.is_token_revoked(token, db=db):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Session has been revoked. Please sign in again.",
-        )
-
     settings = get_settings()
     try:
         payload = jwt.decode(
             token, settings.secret_key, algorithms=[settings.algorithm]
         )
+        token_type = payload.get("type")
+        if token_type is not None and token_type != "access":
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Could not validate credentials",
+            )
         user_id = payload.get("user_id")
         email: str | None = payload.get("sub")
         if user_id is None and email is None:
@@ -48,6 +48,12 @@ def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Could not validate credentials",
+        )
+
+    if auth_state_service.is_token_revoked(token, db=db):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session has been revoked. Please sign in again.",
         )
 
     user = None
@@ -62,44 +68,9 @@ def get_current_user(
 
     if user is None:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found",
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate credentials",
         )
-    return user
-
-
-def get_current_user_optional(
-    token: str | None = Depends(reusable_oauth2),
-    db: Session = Depends(get_db),
-) -> User | None:
-    if not token:
-        return None
-
-    if auth_state_service.is_token_revoked(token, db=db):
-        return None
-
-    settings = get_settings()
-    try:
-        payload = jwt.decode(
-            token, settings.secret_key, algorithms=[settings.algorithm]
-        )
-        user_id = payload.get("user_id")
-        email: str | None = payload.get("sub")
-        if user_id is None and email is None:
-            return None
-    except JWTError:
-        return None
-
-    user = None
-    if user_id is not None:
-        try:
-            user = db.query(User).filter(User.id == int(user_id)).first()
-        except (ValueError, TypeError):
-            pass
-
-    if user is None and email:
-        user = db.query(User).filter(User.email == email.lower()).first()
-
     return user
 
 

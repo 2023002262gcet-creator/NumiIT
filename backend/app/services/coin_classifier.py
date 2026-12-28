@@ -8,7 +8,6 @@ Western Kshatrapa coin classification in the NumiIT backend.
 from __future__ import annotations
 
 import math
-from typing import Any
 import cv2
 import numpy as np
 import torch

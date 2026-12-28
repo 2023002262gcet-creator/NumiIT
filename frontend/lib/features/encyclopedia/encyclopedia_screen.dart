@@ -164,7 +164,7 @@ class EncyclopediaScreen extends StatelessWidget {
                       crossAxisCount: 2,
                       crossAxisSpacing: 16,
                       mainAxisSpacing: 16,
-                      childAspectRatio: 1.15,
+                      childAspectRatio: 0.95,
                     ),
                     delegate: SliverChildBuilderDelegate(
                       (context, i) => _buildCard(context, kEncyclopediaEntries[i], isDark),
@@ -224,8 +224,8 @@ class EncyclopediaScreen extends StatelessWidget {
         detail: 'Both brothers carry Damasenaputrasa ("Son of Damasena"); portrait profile and title separate Yasodaman I (Kṣatrapa) from Vijayasena (Mahākṣatrapa).',
       ),
       (
-        title: 'Confidence Threshold',
-        detail: 'Two-sided attributions require at least 40% combined confidence to avoid guessing on heavily worn coins.',
+        title: 'Confidence Verification',
+        detail: 'Two-sided attributions require a minimum combined confidence level to avoid guessing on heavily worn coins.',
       ),
     ];
 

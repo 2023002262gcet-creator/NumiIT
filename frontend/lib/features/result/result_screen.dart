@@ -32,6 +32,8 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
   int _regionIndex = 0;
   bool _saved = false;
   bool _imageError = false;
+  bool _loadFailed = false;
+  Size? _imageSize;
 
   @override
   void initState() {
@@ -44,12 +46,19 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
   }
 
   Future<void> _loadById(int id) async {
-    final loaded = await ref.read(scanRepositoryProvider).getScanById(id);
-    if (mounted && loaded != null) {
-      setState(() {
-        _scan = loaded;
-        _saved = loaded.isSaved;
-      });
+    try {
+      final loaded = await ref.read(scanRepositoryProvider).getScanById(id);
+      if (!mounted) return;
+      if (loaded != null) {
+        setState(() {
+          _scan = loaded;
+          _saved = loaded.isSaved;
+        });
+      } else {
+        setState(() => _loadFailed = true);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadFailed = true);
     }
   }
 
@@ -152,13 +161,33 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
           ],
         ),
       ),
-    );
+    ).whenComplete(controller.dispose);
   }
 
 
   @override
   Widget build(BuildContext context) {
     if (_scan == null) {
+      if (_loadFailed) {
+        return Scaffold(
+          appBar: AppBar(title: const Text('Scan Result')),
+          body: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.search_off, size: 48, color: AppColors.textSecondary),
+                const SizedBox(height: 12),
+                const Text('Scan could not be loaded.'),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () => context.canPop() ? context.pop() : context.go('/history'),
+                  child: const Text('Go Back'),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
@@ -237,13 +266,23 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
                           alignment: Alignment.center,
                           children: [
                             CustomPaint(
-                              foregroundPainter: _imageError ? null : BoundingBoxPainter(
-                                regions: scan.regions,
-                                selectedIndex: scan.regions.length > 1 ? _regionIndex : null,
-                              ),
+                              foregroundPainter: _imageError
+                                  ? null
+                                  : BoundingBoxPainter(
+                                      regions: scan.regions,
+                                      selectedIndex: scan.regions.length > 1 ? _regionIndex : null,
+                                      imageSize: _imageSize,
+                                    ),
                               child: ScanImage(
                                 path: scan.imageLocalPath,
+                                width: double.infinity,
                                 height: imageHeight,
+                                fit: BoxFit.contain,
+                                onImageSize: (size) {
+                                  if (mounted && _imageSize != size) {
+                                    setState(() => _imageSize = size);
+                                  }
+                                },
                                 onImageError: () {
                                   if (mounted && !_imageError) {
                                     setState(() {

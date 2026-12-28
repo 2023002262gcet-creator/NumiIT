@@ -166,7 +166,7 @@ class AppNavigationDrawer extends ConsumerWidget {
                   },
                 ),
                 if (auth.isAdmin) ...[
-                  const Divider(color: Colors.white10),
+                  Divider(color: isDark ? Colors.white12 : Colors.black12),
                   _drawerTile(
                     icon: Icons.admin_panel_settings_outlined,
                     label: 'Admin Console',
@@ -177,7 +177,7 @@ class AppNavigationDrawer extends ConsumerWidget {
                     },
                   ),
                 ],
-                const Divider(color: Colors.white10),
+                Divider(color: isDark ? Colors.white12 : Colors.black12),
                 _drawerTile(
                   icon: Icons.info_outline,
                   label: AppLocalizations.of(context)?.aboutNumiIT ?? 'About NumiIT',

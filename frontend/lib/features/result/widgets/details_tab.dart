@@ -25,7 +25,7 @@ class DetailsTab extends ConsumerWidget {
           : const EraScore(era: 'No King Found', className: 'unknown', confidence: 0.0, isPrimary: false),
     );
 
-    final threshold = scan.threshold ?? 0.30;
+    final threshold = scan.threshold ?? 0.40;
     final thresholdPct = (threshold * 100).round();
 
     final isUnidentified = scan.primaryEra == 'No King Found' ||
@@ -259,7 +259,7 @@ class DetailsTab extends ConsumerWidget {
                 ),
                 const SizedBox(height: 12),
                 SizedBox(
-                  height: 106,
+                  height: 118,
                   child: ListView.builder(
                     scrollDirection: Axis.horizontal,
                     itemCount: scan.regions.length,

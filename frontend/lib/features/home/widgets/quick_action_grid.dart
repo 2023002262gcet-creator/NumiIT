@@ -6,6 +6,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_typography.dart';
 import '../../../core/providers/history_provider.dart';
+import '../../../core/utils/error_formatter.dart';
 import '../../camera/widgets/two_sided_capture_dialog.dart';
 
 class QuickActionGrid extends ConsumerWidget {
@@ -41,7 +42,11 @@ class QuickActionGrid extends ConsumerWidget {
           } catch (e) {
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Failed to open gallery: Please check storage permissions. ($e)')),
+                SnackBar(
+                  content: Text(
+                    AppErrorFormatter.snackBarMessage(e, isAdmin: false, action: 'open gallery'),
+                  ),
+                ),
               );
             }
           }

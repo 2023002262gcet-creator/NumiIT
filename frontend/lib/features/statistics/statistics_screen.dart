@@ -111,7 +111,7 @@ class StatisticsScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                history.error ?? AppLocalizations.of(context)?.unknownError ?? 'Unknown error',
+                'Unable to load statistics right now. Please try again.',
                 style: AppTypography.body(13, color: AppColors.textSecondary),
                 textAlign: TextAlign.center,
               ),
@@ -294,6 +294,7 @@ class StatisticsScreen extends ConsumerWidget {
                           leftTitles: AxisTitles(
                             sideTitles: SideTitles(
                               showTitles: true,
+                              interval: 1,
                               reservedSize: 32,
                               getTitlesWidget: (v, _) {
                                 return Text(
@@ -422,6 +423,7 @@ class StatisticsScreen extends ConsumerWidget {
                     leftTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
+                        interval: 1,
                         reservedSize: 28,
                         getTitlesWidget: (v, _) {
                           return Text(
@@ -527,7 +529,10 @@ class StatisticsScreen extends ConsumerWidget {
               title,
               style: AppTypography.display(16, color: isDark ? Colors.white : AppColors.textPrimary, weight: FontWeight.bold),
             ),
-            const Divider(height: 20, color: Colors.white10),
+            Divider(
+              height: 20,
+              color: isDark ? Colors.white12 : Colors.black12,
+            ),
             expandChild ? Expanded(child: child) : child,
           ],
         ),

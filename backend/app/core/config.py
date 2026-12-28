@@ -8,8 +8,9 @@ ENV_PATH = Path(__file__).resolve().parents[2] / ".env"
 
 _INSECURE_SECRET_KEYS = {
     "",
-    "REPLACE-ME-IN-ENV-FILE",
+    "replace-me-in-env-file",
     "change-me-to-a-real-random-secret",
+    "dev-only-insecure-secret-key-change-in-production",
     "secret",
     "changeme",
 }
@@ -103,7 +104,7 @@ def validate_production_settings(settings: Settings) -> None:
 
     errors: list[str] = []
 
-    if settings.secret_key in _INSECURE_SECRET_KEYS or len(settings.secret_key) < 32:
+    if settings.secret_key.strip().lower() in _INSECURE_SECRET_KEYS or len(settings.secret_key.strip()) < 32:
         errors.append("SECRET_KEY must be set to a strong random value (at least 32 characters) in production.")
 
     if "postgresql" not in settings.database_url:

@@ -76,20 +76,35 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 ),
                 centerTitle: true,
                 actions: [
-                  if (_multiSelect)
+                  if (_multiSelect) ...[
                     IconButton(
-                      icon: const Icon(Icons.delete),
-                      onPressed: () async {
-                        for (final id in _selectedIds) {
-                          await ref.read(historyProvider.notifier).deleteScan(id);
-                        }
+                      icon: const Icon(Icons.close),
+                      tooltip: 'Cancel selection',
+                      onPressed: () {
                         setState(() {
                           _multiSelect = false;
                           _selectedIds.clear();
                         });
                       },
-                    )
-                  else ...[
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete),
+                      tooltip: 'Delete selected',
+                      onPressed: _selectedIds.isEmpty
+                          ? null
+                          : () async {
+                              for (final id in _selectedIds.toList()) {
+                                await ref.read(historyProvider.notifier).deleteScan(id);
+                              }
+                              if (mounted) {
+                                setState(() {
+                                  _multiSelect = false;
+                                  _selectedIds.clear();
+                                });
+                              }
+                            },
+                    ),
+                  ] else ...[
                     IconButton(
                       icon: CircleAvatar(
                         radius: 14,
@@ -162,6 +177,81 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               ),
             ),
             SliverToBoxAdapter(child: _sortRow(history)),
+            if (isWide && _multiSelect)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  child: Row(
+                    children: [
+                      Text(
+                        '${_selectedIds.length} selected',
+                        style: AppTypography.body(13, weight: FontWeight.w600),
+                      ),
+                      const Spacer(),
+                      TextButton.icon(
+                        onPressed: () {
+                          setState(() {
+                            _multiSelect = false;
+                            _selectedIds.clear();
+                          });
+                        },
+                        icon: const Icon(Icons.close, size: 18),
+                        label: const Text('Cancel'),
+                      ),
+                      const SizedBox(width: 8),
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.redAccent,
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: _selectedIds.isEmpty
+                            ? null
+                            : () async {
+                                for (final id in _selectedIds.toList()) {
+                                  await ref.read(historyProvider.notifier).deleteScan(id);
+                                }
+                                if (mounted) {
+                                  setState(() {
+                                    _multiSelect = false;
+                                    _selectedIds.clear();
+                                  });
+                                }
+                              },
+                        icon: const Icon(Icons.delete, size: 18),
+                        label: const Text('Delete'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (history.error != null)
+              SliverToBoxAdapter(
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.redAccent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.redAccent.withValues(alpha: 0.4)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.error_outline, color: Colors.redAccent, size: 18),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'Could not refresh scan history. Showing last loaded items.',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => ref.read(historyProvider.notifier).refresh(),
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             SliverToBoxAdapter(child: _statsSummary(history)),
             if (history.isLoading)
               SliverToBoxAdapter(child: _shimmer())
@@ -221,8 +311,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               hint: const Text('Confidence'),
               items: const [
                 DropdownMenuItem(child: Text('All'), value: null),
-                DropdownMenuItem(child: Text('High (>80%)'), value: 0.8),
-                DropdownMenuItem(child: Text('Medium (60-80%)'), value: 0.6),
+                DropdownMenuItem(child: Text('High (80%+)'), value: 0.8),
+                DropdownMenuItem(child: Text('60% and above'), value: 0.6),
               ],
               onChanged: (v) =>
                   ref.read(historyProvider.notifier).setConfidenceFilter(v),

@@ -70,11 +70,13 @@ class HistoryCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           ScriptTag(script: scan.primaryScript, small: true),
-                          if (scan.scanMode == 'paired' || scan.scanMode == 'paired_classification') ...[
-                            const SizedBox(width: 6),
+                          if (scan.scanMode == 'paired' || scan.scanMode == 'paired_classification')
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
@@ -87,11 +89,8 @@ class HistoryCard extends StatelessWidget {
                                 style: AppTypography.body(9, color: AppColors.accent, weight: FontWeight.w700),
                               ),
                             ),
-                          ],
-                          if (scan.isStarred) ...[
-                            const SizedBox(width: 6),
+                          if (scan.isStarred)
                             const Icon(Icons.star, size: 14, color: AppColors.accent),
-                          ],
                         ],
                       ),
                       const SizedBox(height: 4),

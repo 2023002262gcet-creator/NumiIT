@@ -49,6 +49,19 @@ String getEffectiveBaseUrl() {
   return _defaultProductionBaseUrl;
 }
 
+/// Returns true only when [url] targets the configured backend origin's
+/// `/scans/files/` endpoint, preventing JWT leakage to foreign URLs.
+bool isTrustedScanFileUrl(String url) {
+  final target = Uri.tryParse(url);
+  final base = Uri.tryParse(getEffectiveBaseUrl());
+  if (target == null || base == null) return false;
+  if (!target.hasScheme || !target.hasAuthority) return false;
+  return target.scheme.toLowerCase() == base.scheme.toLowerCase() &&
+      target.host.toLowerCase() == base.host.toLowerCase() &&
+      target.port == base.port &&
+      target.path.contains('/scans/files/');
+}
+
 class DioClient {
   DioClient({SecureStorageService? secureStorage})
       : _secureStorage = secureStorage ?? SecureStorageService() {

@@ -198,6 +198,12 @@ class _OnboardingSheetState extends State<_OnboardingSheet> {
   int _page = 0;
 
   @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     

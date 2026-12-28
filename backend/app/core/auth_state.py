@@ -2,7 +2,6 @@ import hashlib
 import re
 import secrets
 import time
-from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
 from jose import JWTError, jwt

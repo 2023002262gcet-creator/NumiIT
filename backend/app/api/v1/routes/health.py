@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -13,6 +15,7 @@ from app.db.session import get_db
 from app.models.user import User
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 class ThresholdUpdateRequest(BaseModel):
@@ -65,39 +68,35 @@ def admin_health_diagnostics(
     Admin-only comprehensive server health and ML diagnostics.
     Restricted strictly to authenticated administrators.
     """
-    import sys
-    diagnostics = {
-        "python_executable": sys.executable,
-        "python_prefix": sys.prefix,
-    }
+    diagnostics: dict[str, str] = {}
 
     # Diagnostics: cv2
     try:
         import cv2
         diagnostics["cv2"] = f"ok (version {cv2.__version__})"
     except Exception as e:
-        diagnostics["cv2"] = f"error: {e}"
+        diagnostics["cv2"] = f"error ({type(e).__name__})"
 
     # Diagnostics: torch
     try:
         import torch
         diagnostics["torch"] = f"ok (version {torch.__version__}, cuda available: {torch.cuda.is_available()})"
     except Exception as e:
-        diagnostics["torch"] = f"error: {e}"
+        diagnostics["torch"] = f"error ({type(e).__name__})"
 
     # Diagnostics: ultralytics
     try:
         from ultralytics import YOLO
         diagnostics["ultralytics"] = "ok"
     except Exception as e:
-        diagnostics["ultralytics"] = f"error: {e}"
+        diagnostics["ultralytics"] = f"error ({type(e).__name__})"
 
     # Diagnostics: Levenshtein
     try:
         import Levenshtein
         diagnostics["Levenshtein"] = "ok"
     except Exception as e:
-        diagnostics["Levenshtein"] = f"error: {e}"
+        diagnostics["Levenshtein"] = f"error ({type(e).__name__})"
 
     # Diagnostics: ML inference models
     try:
@@ -105,9 +104,9 @@ def admin_health_diagnostics(
         diagnostics["ml_inference"] = "ok"
         diagnostics["paired_inference"] = "ok"
     except Exception as e:
-        import traceback
-        diagnostics["ml_inference"] = f"error: {e}\n{traceback.format_exc()}"
-        diagnostics["paired_inference"] = f"error: {e}\n{traceback.format_exc()}"
+        logger.exception("Admin diagnostics ML import check failed")
+        diagnostics["ml_inference"] = f"error ({type(e).__name__})"
+        diagnostics["paired_inference"] = f"error ({type(e).__name__})"
 
     # Database metrics
     user_count = 0

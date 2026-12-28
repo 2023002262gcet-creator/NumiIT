@@ -87,7 +87,13 @@ class _RecentScanCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
       child: InkWell(
-        onTap: () => context.push('/result', extra: scan),
+        onTap: () {
+          if (scan.scanMode == 'paired' || scan.scanMode == 'paired_classification') {
+            context.push('/paired-result', extra: scan);
+          } else {
+            context.push('/result', extra: scan);
+          }
+        },
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.all(12),

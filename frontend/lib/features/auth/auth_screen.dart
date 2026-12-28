@@ -370,12 +370,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with SingleTickerProvid
                 const SizedBox(height: 20),
                 Row(
                   children: [
-                    const Expanded(child: Divider(color: Colors.white10)),
+                    Expanded(child: Divider(color: isDark ? Colors.white12 : Colors.black12)),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Text('OR', style: AppTypography.body(11, color: AppColors.textSecondary)),
                     ),
-                    const Expanded(child: Divider(color: Colors.white10)),
+                    Expanded(child: Divider(color: isDark ? Colors.white12 : Colors.black12)),
                   ],
                 ),
                 const SizedBox(height: 16),

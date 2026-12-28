@@ -1,14 +1,17 @@
+import logging
 from pathlib import Path
 import uuid
 from fastapi import APIRouter, File, Query, UploadFile, HTTPException, Depends, status
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import get_current_user
+from app.core.config import get_settings
 from app.models.user import User
 from app.core.storage import save_scan_file, save_recognition_output, save_scan_metadata
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
-_MAX_UPLOAD_BYTES = 15 * 1024 * 1024  # 15 MB
 _ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".heic", ".heif"}
 _ALLOWED_CONTENT_TYPES = {
     "image/jpeg",
@@ -24,12 +27,22 @@ _ALLOWED_CONTENT_TYPES = {
 def _has_image_magic_bytes(data: bytes) -> bool:
     if len(data) < 12:
         return False
-    # JPEG, PNG, BMP, WEBP
+    # JPEG, PNG, BMP, WEBP, HEIC/HEIF (ISO BMFF ftyp box)
+    is_heif = data[4:8] == b"ftyp" and data[8:12] in {
+        b"heic",
+        b"heix",
+        b"hevc",
+        b"hevx",
+        b"mif1",
+        b"msf1",
+        b"avif",
+    }
     return (
         data.startswith(b"\xff\xd8\xff")
         or data.startswith(b"\x89PNG\r\n\x1a\n")
         or data.startswith(b"BM")
         or (data.startswith(b"RIFF") and data[8:12] == b"WEBP")
+        or is_heif
     )
 
 
@@ -39,21 +52,18 @@ def _validate_image_upload(upload: UploadFile, data: bytes) -> None:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Uploaded file is empty.",
         )
-    if len(data) > _MAX_UPLOAD_BYTES:
+    max_bytes = get_settings().max_upload_size_bytes
+    if len(data) > max_bytes:
         raise HTTPException(
             status_code=413,
-            detail="Image exceeds the 15 MB maximum upload size.",
+            detail=f"Image exceeds the {get_settings().max_upload_size_mb} MB maximum upload size.",
         )
     content_type = (upload.content_type or "").lower()
     ext = Path(upload.filename or "").suffix.lower()
-    if (
-        content_type not in _ALLOWED_CONTENT_TYPES
-        and ext not in _ALLOWED_EXTENSIONS
-        and not _has_image_magic_bytes(data)
-    ):
+    if (content_type not in _ALLOWED_CONTENT_TYPES and ext not in _ALLOWED_EXTENSIONS) or not _has_image_magic_bytes(data):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Unsupported file type. Please upload a valid image (JPG, PNG, WEBP, BMP, or HEIC).",
+            detail="Unsupported or invalid image file. Please upload a valid image (JPG, PNG, WEBP, BMP, or HEIC).",
         )
 
 
@@ -62,6 +72,7 @@ async def upload_image(
     file: UploadFile = File(..., description="Primary image (or obverse face if running paired classification)"),
     reverse: UploadFile | None = File(None, description="Optional reverse legend image for two-sided classification"),
     mode: str = Query(default="coin", description="Scan mode: 'coin', 'character', 'classify', or 'paired'"),
+    use_genealogy: bool = Query(default=True, description="Enable domain-informed genealogical disambiguation for paired mode"),
     current_user: User = Depends(get_current_user),
 ) -> dict:
     """
@@ -102,11 +113,20 @@ async def upload_image(
 
         try:
             from app.services.ml_inference import infer_paired_coins
-            inference_result = infer_paired_coins(str(dest_path), str(rev_dest_path))
+            inference_result = await run_in_threadpool(
+                infer_paired_coins,
+                str(dest_path),
+                str(rev_dest_path),
+                use_genealogy=use_genealogy,
+            )
         except ImportError:
             inference_result = _unknown_result("paired_classification")
-        except Exception as e:
-            inference_result = _unknown_result("paired_classification", error=str(e))
+        except Exception:
+            logger.exception("Paired coin inference failed for scan %s", scan_id)
+            inference_result = _unknown_result(
+                "paired_classification",
+                error="Inference failed due to an internal error.",
+            )
 
         result_payload = {
             "scan_id": scan_id,
@@ -128,16 +148,24 @@ async def upload_image(
         from app.services.ml_inference import infer_coin, infer_character, infer_coin_classification
 
         if mode == "character":
-            inference_result = infer_character(str(dest_path))
+            inference_result = await run_in_threadpool(infer_character, str(dest_path))
         elif mode in ("classify", "classification"):
-            inference_result = infer_coin_classification(str(dest_path), use_tta=True)
+            inference_result = await run_in_threadpool(
+                infer_coin_classification,
+                str(dest_path),
+                use_tta=True,
+            )
         else:
-            inference_result = infer_coin(str(dest_path))
+            inference_result = await run_in_threadpool(infer_coin, str(dest_path))
 
     except ImportError:
         inference_result = _unknown_result(mode)
-    except Exception as e:
-        inference_result = _unknown_result(mode, error=str(e))
+    except Exception:
+        logger.exception("Single-side inference (%s) failed for scan %s", mode, scan_id)
+        inference_result = _unknown_result(
+            mode,
+            error="Inference failed due to an internal error.",
+        )
 
     result_payload = {
         "scan_id": scan_id,
@@ -191,11 +219,20 @@ async def upload_paired_coins(
 
     try:
         from app.services.ml_inference import infer_paired_coins
-        inference_result = infer_paired_coins(str(obv_dest), str(rev_dest), use_genealogy=use_genealogy)
+        inference_result = await run_in_threadpool(
+            infer_paired_coins,
+            str(obv_dest),
+            str(rev_dest),
+            use_genealogy=use_genealogy,
+        )
     except ImportError:
         inference_result = _unknown_result("paired_classification")
-    except Exception as e:
-        inference_result = _unknown_result("paired_classification", error=str(e))
+    except Exception:
+        logger.exception("Paired endpoint inference failed for scan %s", scan_id)
+        inference_result = _unknown_result(
+            "paired_classification",
+            error="Inference failed due to an internal error.",
+        )
 
     result_payload = {
         "scan_id": scan_id,

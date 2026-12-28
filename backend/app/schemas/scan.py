@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Any
 from pydantic import BaseModel, ConfigDict
 
 
@@ -14,6 +15,7 @@ class DetectedRegionSchema(BaseModel):
     boundingBox: BoundingBox
     scriptName: str
     originalText: str
+    fontChar: str = ""
     transliteration: str
     translation: str
     dynastyContext: str
@@ -32,6 +34,7 @@ class ScanBase(BaseModel):
     is_saved: bool = True
     is_starred: bool = False
     regions: list[DetectedRegionSchema]
+    recognition_output: dict[str, Any] | None = None
 
 
 class ScanCreate(ScanBase):
@@ -61,4 +64,6 @@ class ScanRead(BaseModel):
     is_saved: bool
     is_starred: bool
     regions: list[DetectedRegionSchema]
+    recognition_output: dict[str, Any] | None = None
     scanned_at: datetime
+    updated_at: datetime | None = None

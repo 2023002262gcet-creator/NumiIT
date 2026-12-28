@@ -32,6 +32,7 @@ class _ConfidenceBarState extends State<ConfidenceBar>
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final color = widget.confidence >= 0.8
         ? AppColors.successGreen
         : (widget.confidence >= 0.6 ? AppColors.warningOrange : Colors.red);
@@ -43,7 +44,7 @@ class _ConfidenceBarState extends State<ConfidenceBar>
         child: LinearProgressIndicator(
           value: widget.confidence * _controller.value,
           minHeight: 5,
-          backgroundColor: Colors.grey.shade200,
+          backgroundColor: isDark ? Colors.white12 : Colors.grey.shade200,
           color: color,
         ),
       ),

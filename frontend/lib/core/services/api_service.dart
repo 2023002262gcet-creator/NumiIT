@@ -205,8 +205,8 @@ class ApiService {
     final response = await _client.dio.get('/settings/thresholds');
     final data = response.data as Map<String, dynamic>;
     return {
-      'coin_threshold': (data['coin_threshold'] as num?)?.toDouble() ?? 0.30,
-      'paired_threshold': (data['paired_threshold'] as num?)?.toDouble() ?? 0.30,
+      'coin_threshold': (data['coin_threshold'] as num?)?.toDouble() ?? 0.40,
+      'paired_threshold': (data['paired_threshold'] as num?)?.toDouble() ?? 0.40,
     };
   }
 
@@ -220,8 +220,8 @@ class ApiService {
     final response = await _client.dio.put('/admin/thresholds', data: body);
     final data = response.data as Map<String, dynamic>;
     return {
-      'coin_threshold': (data['coin_threshold'] as num?)?.toDouble() ?? 0.30,
-      'paired_threshold': (data['paired_threshold'] as num?)?.toDouble() ?? 0.30,
+      'coin_threshold': (data['coin_threshold'] as num?)?.toDouble() ?? 0.40,
+      'paired_threshold': (data['paired_threshold'] as num?)?.toDouble() ?? 0.40,
     };
   }
 }

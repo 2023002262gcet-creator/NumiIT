@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:dio/dio.dart';
+import '../../shared/utils/scan_image.dart';
+import '../database/scan_repository.dart';
 import '../services/api_service.dart';
 import '../services/secure_storage_service.dart';
 import '../utils/error_formatter.dart';
@@ -66,14 +68,17 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   final Ref _ref;
+  int _sessionEpoch = 0;
 
   SecureStorageService get _secureStorage => _ref.read(secureStorageProvider);
   ApiService get _api => _ref.read(apiServiceProvider);
 
   Future<void> _loadAuth() async {
+    final epoch = _sessionEpoch;
     state = state.copyWith(isLoading: true, error: null);
     try {
       final token = await _secureStorage.getAuthToken();
+      if (!mounted || epoch != _sessionEpoch) return;
 
       if (token == null || token.isEmpty) {
         state = const AuthState(isLoading: false);
@@ -89,6 +94,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final cachedName = await _secureStorage.getUserName() ??
           (cachedEmail.isNotEmpty ? cachedEmail.split('@').first : 'Researcher');
       final cachedSso = await _secureStorage.getSsoProvider();
+      if (!mounted || epoch != _sessionEpoch) return;
 
       if (cachedId != null || cachedEmail.isNotEmpty || (cachedMobile != null && cachedMobile.isNotEmpty)) {
         state = AuthState(
@@ -103,12 +109,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
           isLoading: false,
         );
         // Validate & refresh profile silently in background without blocking UI.
-        _refreshProfileInBackground(token);
+        _refreshProfileInBackground(token, epoch);
         return;
       }
 
       // Token exists with no cached profile yet — fetch profile once.
-      await _refreshProfileInBackground(token, clearOnFailureWithoutCache: true);
+      await _refreshProfileInBackground(token, epoch, clearOnFailureWithoutCache: true);
       return;
     } catch (e) {
       if (kDebugMode) {
@@ -116,16 +122,19 @@ class AuthNotifier extends StateNotifier<AuthState> {
       }
     }
 
-    state = const AuthState(isLoading: false);
+    if (mounted && epoch == _sessionEpoch) {
+      state = const AuthState(isLoading: false);
+    }
   }
 
   Future<void> _refreshProfileInBackground(
-    String token, {
+    String token,
+    int epoch, {
     bool clearOnFailureWithoutCache = false,
   }) async {
     try {
       final userProfile = await _api.getCurrentUser(token);
-      if (!mounted) return;
+      if (!mounted || epoch != _sessionEpoch) return;
       final id = userProfile['id'] as int?;
       final email = userProfile['email'] as String? ?? '';
       final mobile = userProfile['mobile_number'] as String?;
@@ -146,7 +155,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         );
       }
 
-      if (!mounted) return;
+      if (!mounted || epoch != _sessionEpoch) return;
       state = AuthState(
         isAuthenticated: true,
         internalUserId: id,
@@ -162,16 +171,17 @@ class AuthNotifier extends StateNotifier<AuthState> {
       if (kDebugMode) {
         print('Background auth profile refresh error: $e');
       }
-      if (!mounted) return;
-      final isUnauthorized = (e is DioException &&
-              (e.response?.statusCode == 401 || e.response?.statusCode == 403)) ||
-          e.toString().toLowerCase().contains('401') ||
-          e.toString().toLowerCase().contains('unauthorized');
+      if (!mounted || epoch != _sessionEpoch) return;
+      final statusCode = e is DioException ? e.response?.statusCode : null;
+      final isUnauthorized = statusCode == 401 || statusCode == 403;
 
       // Only log out when the server explicitly rejects the token (401/403).
       // Transient timeouts / offline startup keep the local session intact.
       if (isUnauthorized) {
+        _sessionEpoch++;
         await _secureStorage.clearSession();
+        clearScanImageCache();
+        ScanRepository.clearInMemoryCache();
         if (mounted) {
           state = const AuthState(isLoading: false);
         }
@@ -184,12 +194,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
   // -- Mobile Number Login --------------------------------------------------
 
   Future<bool> loginWithMobile(String mobileNumber, String password) async {
+    final epoch = ++_sessionEpoch;
     state = state.copyWith(isLoading: true, error: null);
     try {
       final token = await _api.loginWithMobile(mobileNumber, password);
-      await _secureStorage.saveToken(token);
-
       final userProfile = await _api.getCurrentUser(token);
+      if (!mounted || epoch != _sessionEpoch) return false;
       final id = userProfile['id'] as int? ?? 0;
       final role = userProfile['role'] as String? ?? 'user';
       final cleanEmail = userProfile['email'] as String? ?? '';
@@ -204,6 +214,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         mobile: mobile,
         name: name,
       );
+      if (!mounted || epoch != _sessionEpoch) return false;
 
       state = AuthState(
         isAuthenticated: true,
@@ -217,6 +228,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
       return true;
     } catch (e) {
+      if (!mounted || epoch != _sessionEpoch) return false;
       final errorMsg = _extractErrorMessage(e);
       state = state.copyWith(isLoading: false, error: errorMsg);
       return false;
@@ -229,12 +241,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
     final cleanEmail = email.trim().toLowerCase();
     if (cleanEmail.isEmpty || password.length < 6) return false;
 
+    final epoch = ++_sessionEpoch;
     state = state.copyWith(isLoading: true, error: null);
     try {
       final token = await _api.login(cleanEmail, password);
-      await _secureStorage.saveToken(token);
-
       final userProfile = await _api.getCurrentUser(token);
+      if (!mounted || epoch != _sessionEpoch) return false;
       final id = userProfile['id'] as int? ?? 0;
       final name = userProfile['name'] as String? ?? cleanEmail.split('@').first;
       final role = userProfile['role'] as String? ?? 'user';
@@ -250,6 +262,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         name: name,
         ssoProvider: sso,
       );
+      if (!mounted || epoch != _sessionEpoch) return false;
 
       state = AuthState(
         isAuthenticated: true,
@@ -264,6 +277,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
       return true;
     } catch (e) {
+      if (!mounted || epoch != _sessionEpoch) return false;
       final errorMsg = _extractErrorMessage(e);
       state = state.copyWith(isLoading: false, error: errorMsg);
       return false;
@@ -286,6 +300,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       return false;
     }
 
+    final epoch = ++_sessionEpoch;
     state = state.copyWith(isLoading: true, error: null);
     try {
       final token = await _api.register(
@@ -294,9 +309,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
         password,
         mobileNumber: (cleanMobile != null && cleanMobile.isNotEmpty) ? cleanMobile : null,
       );
-      await _secureStorage.saveToken(token);
-
       final userProfile = await _api.getCurrentUser(token);
+      if (!mounted || epoch != _sessionEpoch) return false;
       final id = userProfile['id'] as int? ?? 0;
       final role = userProfile['role'] as String? ?? 'user';
       final mobile = userProfile['mobile_number'] as String?;
@@ -309,6 +323,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         mobile: mobile,
         name: cleanName,
       );
+      if (!mounted || epoch != _sessionEpoch) return false;
 
       state = AuthState(
         isAuthenticated: true,
@@ -322,6 +337,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
       return true;
     } catch (e) {
+      if (!mounted || epoch != _sessionEpoch) return false;
       final errorMsg = _extractErrorMessage(e);
       state = state.copyWith(isLoading: false, error: errorMsg);
       return false;
@@ -329,23 +345,23 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<bool> loginWithGoogle() async {
+    final epoch = ++_sessionEpoch;
     try {
       final googleSignIn = GoogleSignIn(
         clientId: const String.fromEnvironment('GOOGLE_CLIENT_ID', defaultValue: '347777432422-561d2jndftafgplavfeimck4j8v2ahmc.apps.googleusercontent.com'),
       );
       
       final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
-      if (googleUser == null) return false;
+      if (googleUser == null || !mounted || epoch != _sessionEpoch) return false;
 
       final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
       final idToken = googleAuth.idToken;
-      if (idToken == null) return false;
+      if (idToken == null || !mounted || epoch != _sessionEpoch) return false;
 
       state = state.copyWith(isLoading: true, error: null);
       final token = await _api.loginWithGoogleSSO(idToken);
-      await _secureStorage.saveToken(token);
-
       final userProfile = await _api.getCurrentUser(token);
+      if (!mounted || epoch != _sessionEpoch) return false;
       final id = userProfile['id'] as int? ?? 0;
       final cleanGmail = userProfile['email'] as String? ?? googleUser.email;
       final name = userProfile['name'] as String? ?? cleanGmail.split('@').first;
@@ -362,6 +378,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         name: name,
         ssoProvider: sso,
       );
+      if (!mounted || epoch != _sessionEpoch) return false;
 
       state = AuthState(
         isAuthenticated: true,
@@ -376,6 +393,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
       return true;
     } catch (e) {
+      if (!mounted || epoch != _sessionEpoch) return false;
       final errorMsg = _extractErrorMessage(e);
       state = state.copyWith(isLoading: false, error: errorMsg);
       return false;
@@ -383,9 +401,17 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> logout() async {
+    _sessionEpoch++;
     await _api.logout();
+    try {
+      await GoogleSignIn().signOut();
+    } catch (_) {}
     await _secureStorage.clearSession();
-    state = const AuthState();
+    clearScanImageCache();
+    ScanRepository.clearInMemoryCache();
+    if (mounted) {
+      state = const AuthState();
+    }
   }
 
   String _extractErrorMessage(dynamic e) {

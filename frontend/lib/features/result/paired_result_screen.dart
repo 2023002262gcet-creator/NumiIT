@@ -28,6 +28,7 @@ class PairedResultScreen extends ConsumerStatefulWidget {
 class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
   ScanResult? _scan;
   bool _saved = false;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -40,12 +41,19 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
   }
 
   Future<void> _loadById(int id) async {
-    final loaded = await ref.read(scanRepositoryProvider).getScanById(id);
-    if (mounted && loaded != null) {
-      setState(() {
-        _scan = loaded;
-        _saved = loaded.isSaved;
-      });
+    try {
+      final loaded = await ref.read(scanRepositoryProvider).getScanById(id);
+      if (!mounted) return;
+      if (loaded != null) {
+        setState(() {
+          _scan = loaded;
+          _saved = loaded.isSaved;
+        });
+      } else {
+        setState(() => _loadFailed = true);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadFailed = true);
     }
   }
 
@@ -146,12 +154,32 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
           ],
         ),
       ),
-    );
+    ).whenComplete(controller.dispose);
   }
 
   @override
   Widget build(BuildContext context) {
     if (_scan == null) {
+      if (_loadFailed) {
+        return Scaffold(
+          appBar: AppBar(title: const Text('Two-Sided')),
+          body: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.search_off, size: 48, color: AppColors.textSecondary),
+                const SizedBox(height: 12),
+                const Text('Scan could not be loaded.'),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () => context.canPop() ? context.pop() : context.go('/history'),
+                  child: const Text('Go Back'),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
@@ -445,7 +473,7 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
   Widget _buildRulerHeroCard(String rulerName, ScanResult scan, bool isDark) {
     final isAdmin = ref.watch(authProvider).isAdmin;
     final confPct = (scan.primaryConfidence * 100).toStringAsFixed(1);
-    final threshold = scan.threshold ?? 0.30;
+    final threshold = scan.threshold ?? 0.40;
     final thresholdPct = (threshold * 100).toStringAsFixed(0);
     final dynasty = (scan.dynastyContext != null && scan.dynastyContext!.isNotEmpty)
         ? scan.dynastyContext!
@@ -480,15 +508,22 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.warning_amber_rounded, color: Colors.amber.shade800, size: 16),
+                        Icon(
+                          Icons.warning_amber_rounded,
+                          color: isDark ? Colors.amber.shade300 : Colors.amber.shade800,
+                          size: 16,
+                        ),
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(
                             'ATTRIBUTION UNVERIFIED',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTypography.body(10, color: Colors.amber.shade800, weight: FontWeight.w800)
-                                .copyWith(letterSpacing: 1.0),
+                            style: AppTypography.body(
+                              10,
+                              color: isDark ? Colors.amber.shade300 : Colors.amber.shade800,
+                              weight: FontWeight.w800,
+                            ).copyWith(letterSpacing: 1.0),
                           ),
                         ),
                       ],
@@ -696,7 +731,7 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
   Widget _buildDisambiguationCard(ScanResult scan, bool isDark) {
     final applied = scan.disambiguationApplied ?? false;
     final rawNote = (scan.disambiguationNote ?? '').trim();
-    final threshold = scan.threshold ?? 0.30;
+    final threshold = scan.threshold ?? 0.40;
     final isUnidentified = scan.primaryEra == 'No King Found' ||
         scan.primaryEra == 'Unknown' ||
         scan.primaryConfidence < threshold;

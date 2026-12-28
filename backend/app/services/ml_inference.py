@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import math
+import threading
 from pathlib import Path
 from typing import Any
 import cv2
@@ -811,9 +812,10 @@ KNOWN_LEGENDS: dict[str, dict[str, str]] = {
 # ─────────────────────────────────────────────────────────────────────────────
 
 class _ModelHolder:
-    """Lazy-loaded singleton holding both YOLO models."""
+    """Thread-safe lazy-loaded singleton holding all ML models."""
 
     def __init__(self) -> None:
+        self._lock = threading.Lock()
         self._coin_model: Any | None = None
         self._char_model: Any | None = None
         self._classifier_model: Any | None = None
@@ -827,105 +829,113 @@ class _ModelHolder:
 
     def _load_coin_model(self) -> Any:
         if self._coin_model is None:
-            try:
-                from ultralytics import YOLO  # type: ignore[import-untyped]
-                logger.info("Loading coin recognition model from %s", COIN_MODEL_PATH)
-                self._coin_model = YOLO(str(COIN_MODEL_PATH))
-                self._coin_names = self._coin_model.names  # {0: 'class_name', ...}
-                logger.info("Coin model loaded. Classes: %s", self._coin_names)
-            except Exception as exc:
-                logger.error("Failed to load coin model: %s", exc)
-                raise
+            with self._lock:
+                if self._coin_model is None:
+                    try:
+                        from ultralytics import YOLO  # type: ignore[import-untyped]
+                        logger.info("Loading coin recognition model from %s", COIN_MODEL_PATH)
+                        self._coin_model = YOLO(str(COIN_MODEL_PATH))
+                        self._coin_names = self._coin_model.names  # {0: 'class_name', ...}
+                        logger.info("Coin model loaded. Classes: %s", self._coin_names)
+                    except Exception as exc:
+                        logger.error("Failed to load coin model: %s", exc)
+                        raise
         return self._coin_model
 
     def _load_char_model(self) -> Any:
         if self._char_model is None:
-            try:
-                from ultralytics import YOLO  # type: ignore[import-untyped]
-                logger.info("Loading character recognition model from %s", CHAR_MODEL_PATH)
-                self._char_model = YOLO(str(CHAR_MODEL_PATH))
-                self._char_names = self._char_model.names
-                logger.info("Character model loaded. Classes: %s", self._char_names)
-            except Exception as exc:
-                logger.error("Failed to load character model: %s", exc)
-                raise
+            with self._lock:
+                if self._char_model is None:
+                    try:
+                        from ultralytics import YOLO  # type: ignore[import-untyped]
+                        logger.info("Loading character recognition model from %s", CHAR_MODEL_PATH)
+                        self._char_model = YOLO(str(CHAR_MODEL_PATH))
+                        self._char_names = self._char_model.names
+                        logger.info("Character model loaded. Classes: %s", self._char_names)
+                    except Exception as exc:
+                        logger.error("Failed to load character model: %s", exc)
+                        raise
         return self._char_model
 
     def _load_classifier_model(self) -> Any:
         if self._classifier_model is None:
-            try:
-                import torch
-                from app.services.coin_classifier import ImprovCoinNet
-                logger.info("Loading ArcFace coin classifier from %s", COIN_CLASSIFIER_PATH)
-                if not COIN_CLASSIFIER_PATH.exists():
-                    raise FileNotFoundError(f"Classification model weights not found at: {COIN_CLASSIFIER_PATH}")
+            with self._lock:
+                if self._classifier_model is None:
+                    try:
+                        import torch
+                        from app.services.coin_classifier import ImprovCoinNet
+                        logger.info("Loading ArcFace coin classifier from %s", COIN_CLASSIFIER_PATH)
+                        if not COIN_CLASSIFIER_PATH.exists():
+                            raise FileNotFoundError(f"Classification model weights not found at: {COIN_CLASSIFIER_PATH}")
 
-                device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-                checkpoint = torch.load(COIN_CLASSIFIER_PATH, map_location=device, weights_only=False)
-                self._classifier_classes = checkpoint.get("class_names", [])
-                arch_cfg = checkpoint.get("arch_config", {})
+                        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+                        checkpoint = torch.load(COIN_CLASSIFIER_PATH, map_location=device, weights_only=False)
+                        self._classifier_classes = checkpoint.get("class_names", [])
+                        arch_cfg = checkpoint.get("arch_config", {})
 
-                model = ImprovCoinNet(
-                    num_classes=len(self._classifier_classes),
-                    backbone=arch_cfg.get("backbone", "resnet18"),
-                    embedding_dim=arch_cfg.get("embedding_dim", 512),
-                    s=arch_cfg.get("scale", 30.0),
-                    m=arch_cfg.get("margin", 0.50),
-                    pretrained=False,
-                ).to(device)
+                        model = ImprovCoinNet(
+                            num_classes=len(self._classifier_classes),
+                            backbone=arch_cfg.get("backbone", "resnet18"),
+                            embedding_dim=arch_cfg.get("embedding_dim", 512),
+                            s=arch_cfg.get("scale", 30.0),
+                            m=arch_cfg.get("margin", 0.50),
+                            pretrained=False,
+                        ).to(device)
 
-                model.load_state_dict(checkpoint["model_state_dict"])
-                model.eval()
-                self._classifier_model = model
-                self._classifier_device = device
-                logger.info("Coin classifier loaded. Total classes: %d (Device: %s)", len(self._classifier_classes), device)
-            except Exception as exc:
-                logger.error("Failed to load classifier model: %s", exc)
-                raise
+                        model.load_state_dict(checkpoint["model_state_dict"])
+                        model.eval()
+                        self._classifier_model = model
+                        self._classifier_device = device
+                        logger.info("Coin classifier loaded. Total classes: %d (Device: %s)", len(self._classifier_classes), device)
+                    except Exception as exc:
+                        logger.error("Failed to load classifier model: %s", exc)
+                        raise
         return self._classifier_model
 
     def _load_paired_models(self) -> Any:
         if self._paired_models is None:
-            try:
-                import json
-                import torch
-                from app.services.coin_classifier_paired import load_paired_models
-                logger.info("Loading Method 1 Paired models from %s", PAIRED_COIN_DIR)
+            with self._lock:
+                if self._paired_models is None:
+                    try:
+                        import json
+                        import torch
+                        from app.services.coin_classifier_paired import load_paired_models
+                        logger.info("Loading Method 1 Paired models from %s", PAIRED_COIN_DIR)
 
-                summary_file = PAIRED_COIN_DIR / "final_summary.json"
-                if not summary_file.exists():
-                    summary_file = PAIRED_COIN_DIR / "results" / "final_summary.json"
-                if not summary_file.exists():
-                    raise FileNotFoundError(f"final_summary.json not found in {PAIRED_COIN_DIR}")
+                        summary_file = PAIRED_COIN_DIR / "final_summary.json"
+                        if not summary_file.exists():
+                            summary_file = PAIRED_COIN_DIR / "results" / "final_summary.json"
+                        if not summary_file.exists():
+                            raise FileNotFoundError(f"final_summary.json not found in {PAIRED_COIN_DIR}")
 
-                with open(summary_file, "r", encoding="utf-8") as f:
-                    summary = json.load(f)
-                self._paired_classes = [x["king"] for x in summary.get("per_king_stats", [])]
+                        with open(summary_file, "r", encoding="utf-8") as f:
+                            summary = json.load(f)
+                        self._paired_classes = [x["king"] for x in summary.get("per_king_stats", [])]
 
-                device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-                if (PAIRED_COIN_DIR / "joint_siamese_224.pth").exists() or (PAIRED_COIN_DIR / "joint_siamese_224.pth.part1").exists() or (PAIRED_COIN_DIR / "legend_model.pth").exists():
-                    ckpt_dir = PAIRED_COIN_DIR
-                else:
-                    ckpt_dir = PAIRED_COIN_DIR / "checkpoints"
-                self._paired_models = load_paired_models(ckpt_dir, len(self._paired_classes), device)
+                        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+                        if (PAIRED_COIN_DIR / "joint_siamese_224.pth").exists() or (PAIRED_COIN_DIR / "joint_siamese_224.pth.part1").exists() or (PAIRED_COIN_DIR / "legend_model.pth").exists():
+                            ckpt_dir = PAIRED_COIN_DIR
+                        else:
+                            ckpt_dir = PAIRED_COIN_DIR / "checkpoints"
+                        self._paired_models = load_paired_models(ckpt_dir, len(self._paired_classes), device)
 
-                cache_file = PAIRED_COIN_DIR / "cached_embeddings.pt"
-                if not cache_file.exists():
-                    cache_file = PAIRED_COIN_DIR / "results" / "cached_embeddings.pt"
+                        cache_file = PAIRED_COIN_DIR / "cached_embeddings.pt"
+                        if not cache_file.exists():
+                            cache_file = PAIRED_COIN_DIR / "results" / "cached_embeddings.pt"
 
-                if cache_file.exists():
-                    loaded_cache = torch.load(cache_file, map_location="cpu", weights_only=False)
-                    if "train_embs_fused" in loaded_cache and isinstance(loaded_cache["train_embs_fused"], torch.Tensor):
-                        loaded_cache["train_embs_fused"] = loaded_cache["train_embs_fused"].to(device)
-                    self._paired_cache = loaded_cache
-                else:
-                    self._paired_cache = None
+                        if cache_file.exists():
+                            loaded_cache = torch.load(cache_file, map_location="cpu", weights_only=False)
+                            if "train_embs_fused" in loaded_cache and isinstance(loaded_cache["train_embs_fused"], torch.Tensor):
+                                loaded_cache["train_embs_fused"] = loaded_cache["train_embs_fused"].to(device)
+                            self._paired_cache = loaded_cache
+                        else:
+                            self._paired_cache = None
 
-                self._paired_device = device
-                logger.info("Method 1 Paired models loaded successfully. Total classes: %d (Device: %s)", len(self._paired_classes), device)
-            except Exception as exc:
-                logger.error("Failed to load Method 1 paired models: %s", exc)
-                raise
+                        self._paired_device = device
+                        logger.info("Method 1 Paired models loaded successfully. Total classes: %d (Device: %s)", len(self._paired_classes), device)
+                    except Exception as exc:
+                        logger.error("Failed to load Method 1 paired models: %s", exc)
+                        raise
         return self._paired_models
 
     @property
@@ -1251,39 +1261,6 @@ def _get_era_context(class_name: str) -> dict[str, str]:
     """Return era context dict; falls back to unknown if key not found."""
     key = _normalize_class_name(class_name)
     return ERA_CONTEXT.get(key, ERA_CONTEXT["unknown"])
-
-
-def _build_era_scores_from_predictions(
-    raw_class_confs: dict[int, float],
-    all_class_names: dict[int, str],
-) -> list[dict]:
-    """
-    Build the full era_scores list including classes with 0% confidence.
-
-    raw_class_confs: {class_id: max_confidence_seen}  (only detected classes)
-    all_class_names: {class_id: class_name}  (all model classes)
-
-    Returns list sorted by confidence descending.
-    """
-    scores: list[dict] = []
-    for class_id, class_name in all_class_names.items():
-        conf = raw_class_confs.get(class_id, 0.0)
-        ctx = _get_era_context(class_name)
-        scores.append({
-            "era": ctx["era"],
-            "class_name": class_name,
-            "confidence": round(conf, 4),
-            "is_primary": False,  # set after sorting
-        })
-
-    # Sort descending by confidence
-    scores.sort(key=lambda x: x["confidence"], reverse=True)
-
-    # Mark highest-confidence as primary (only if > 0)
-    if scores and scores[0]["confidence"] > 0:
-        scores[0]["is_primary"] = True
-
-    return scores
 
 
 # ─────────────────────────────────────────────────────────────────────────────

@@ -640,6 +640,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
           final scan = _scans[index];
           final scanId = scan['id'] as int;
           final userEmail = scan['user_email'] as String? ?? 'guest';
+          final scanMode = scan['scan_mode'] as String? ?? 'coin';
           final primaryScript = scan['primary_script'] as String? ?? 'Unknown';
           final confidence = (scan['primary_confidence'] as num? ?? 0.0) * 100;
           final scannedAtStr = scan['scanned_at'] as String? ?? '';
@@ -722,7 +723,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
                       color: isDark ? Colors.white60 : AppColors.textSecondary,
                     ),
                     onPressed: () {
-                      context.push('/result/$scanId');
+                      if (scanMode == 'paired' || scanMode == 'paired_classification') {
+                        context.push('/paired-result/$scanId');
+                      } else {
+                        context.push('/result/$scanId');
+                      }
                     },
                   ),
                   IconButton(

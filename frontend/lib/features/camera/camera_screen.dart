@@ -85,6 +85,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
 
     if (state == AppLifecycleState.inactive) {
       cameraController.dispose();
+      _controller = null;
     } else if (state == AppLifecycleState.resumed) {
       _setupController(cameraController.description);
     }
@@ -535,18 +536,27 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
           GestureDetector(
             onTapDown: (d) {
               final point = d.localPosition;
-              _controller!.setFocusPoint(
-                Offset(
-                  point.dx / MediaQuery.sizeOf(context).width,
-                  point.dy / MediaQuery.sizeOf(context).height,
-                ),
-              );
+              try {
+                _controller?.setFocusPoint(
+                  Offset(
+                    (point.dx / MediaQuery.sizeOf(context).width).clamp(0.0, 1.0),
+                    (point.dy / MediaQuery.sizeOf(context).height).clamp(0.0, 1.0),
+                  ),
+                );
+              } catch (_) {}
             },
-            onScaleUpdate: (d) {
-              setState(() {
-                _zoom = (_zoom * d.scale).clamp(0.5, 3.0);
-              });
-              _controller!.setZoomLevel(_zoom);
+            onScaleUpdate: (d) async {
+              final ctrl = _controller;
+              if (ctrl == null || !ctrl.value.isInitialized) return;
+              try {
+                final minZoom = await ctrl.getMinZoomLevel();
+                final maxZoom = await ctrl.getMaxZoomLevel();
+                final nextZoom = (d.scale == 1.0 ? _zoom : _zoom * d.scale.clamp(0.85, 1.15))
+                    .clamp(minZoom, maxZoom);
+                if (!mounted) return;
+                setState(() => _zoom = nextZoom);
+                await ctrl.setZoomLevel(nextZoom);
+              } catch (_) {}
             },
             child: CameraPreview(_controller!),
           ),
@@ -671,7 +681,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
               ),
               const SizedBox(height: 12),
               TextButton(
-                onPressed: () => context.pop(),
+                onPressed: () => context.canPop() ? context.pop() : context.go('/home'),
                 child: const Text('Go Back', style: TextStyle(color: Colors.white54)),
               ),
             ],

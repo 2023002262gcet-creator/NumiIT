@@ -117,13 +117,16 @@ class WebNavBar extends ConsumerWidget implements PreferredSizeWidget {
               ),
             ),
           ),
-          const SizedBox(width: 48),
+          const SizedBox(width: 16),
 
           // Navigation Tabs
           Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: tabs.map((tab) => _buildTab(context, tab)).toList(),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: tabs.map((tab) => _buildTab(context, tab)).toList(),
+              ),
             ),
           ),
 

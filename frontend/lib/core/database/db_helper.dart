@@ -19,7 +19,7 @@ class DbHelper {
     final path = join(await getDatabasesPath(), 'numiit.db');
     return openDatabase(
       path,
-      version: 4,
+      version: 5,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
@@ -40,7 +40,8 @@ class DbHelper {
         is_starred INTEGER DEFAULT 0,
         user_email TEXT DEFAULT 'guest',
         scan_mode TEXT DEFAULT 'coin',
-        reverse_image_path TEXT
+        reverse_image_path TEXT,
+        recognition_output_json TEXT
       )
     ''');
   }
@@ -62,6 +63,11 @@ class DbHelper {
       );
       await db.execute(
         "ALTER TABLE scans ADD COLUMN reverse_image_path TEXT",
+      );
+    }
+    if (oldVersion < 5) {
+      await db.execute(
+        "ALTER TABLE scans ADD COLUMN recognition_output_json TEXT",
       );
     }
   }

@@ -55,35 +55,6 @@ class ModeSelector extends StatelessWidget {
                 ),
               ),
             ),
-            // Batch Scan tab (Disabled / Coming soon)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Batch Scan',
-                    style: AppTypography.body(
-                      12,
-                      color: isDark ? Colors.white30 : Colors.black38,
-                      weight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.06),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      'Soon',
-                      style: AppTypography.body(8, color: isDark ? Colors.white54 : Colors.black45, weight: FontWeight.bold),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ],
         ),
       ),

@@ -7,6 +7,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/providers/paired_scan_provider.dart';
+import '../../core/utils/error_formatter.dart';
 import '../../shared/utils/scan_image.dart';
 import '../../shared/widgets/gold_button.dart';
 import '../../shared/widgets/ghost_button.dart';
@@ -55,9 +56,13 @@ class _PairedDetectionScreenState extends ConsumerState<PairedDetectionScreen> {
       HapticFeedback.mediumImpact();
       // Wait for the user to tap "View Ruler Result →" instead of auto-navigating.
     } else {
+      final err = ref.read(pairedScanProcessingProvider).error;
+      final msg = err != null
+          ? AppErrorFormatter.snackBarMessage(err, isAdmin: false, action: 'analyze coin')
+          : 'Unable to analyze this coin right now. Please try again.';
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not reach the server. Please check your internet connection and try again.'),
+        SnackBar(
+          content: Text(msg),
           backgroundColor: Colors.redAccent,
         ),
       );

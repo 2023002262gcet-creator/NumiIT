@@ -187,7 +187,10 @@ class ProfileScreen extends ConsumerWidget {
                           style: AppTypography.display(16,
                               color: isDark ? Colors.white : AppColors.textPrimary),
                         ),
-                        const Divider(height: 24, color: Colors.white10),
+                        Divider(
+                          height: 24,
+                          color: isDark ? Colors.white12 : Colors.black12,
+                        ),
                         _statRow(context, 'Account Role', auth.isAdmin ? 'Administrator' : 'Researcher'),
                         _statRow(context, 'Scans Recorded', '${history.totalScans}'),
                         if (email.isNotEmpty) _statRow(context, 'Email', email),

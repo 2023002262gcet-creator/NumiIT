@@ -428,6 +428,6 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ],
       ),
-    );
+    ).whenComplete(controller.dispose);
   }
 }

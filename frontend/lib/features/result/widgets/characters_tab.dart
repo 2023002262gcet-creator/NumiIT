@@ -19,16 +19,22 @@ class CharactersTab extends StatefulWidget {
 class _CharactersTabState extends State<CharactersTab> with SingleTickerProviderStateMixin {
   TabController? _tabController;
 
+  void _attachTabListener() {
+    _tabController?.addListener(() {
+      final ctrl = _tabController;
+      if (ctrl == null) return;
+      if (ctrl.indexIsChanging || ctrl.index < widget.scan.regions.length) {
+        widget.onRegionSelected(ctrl.index);
+      }
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     if (widget.scan.regions.isNotEmpty) {
       _tabController = TabController(length: widget.scan.regions.length, vsync: this);
-      _tabController!.addListener(() {
-        if (_tabController!.indexIsChanging || _tabController!.index < widget.scan.regions.length) {
-          widget.onRegionSelected(_tabController!.index);
-        }
-      });
+      _attachTabListener();
     }
   }
 
@@ -39,6 +45,7 @@ class _CharactersTabState extends State<CharactersTab> with SingleTickerProvider
       _tabController?.dispose();
       if (widget.scan.regions.isNotEmpty) {
         _tabController = TabController(length: widget.scan.regions.length, vsync: this);
+        _attachTabListener();
       } else {
         _tabController = null;
       }

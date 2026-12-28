@@ -1,4 +1,5 @@
 import threading
+import time
 
 from sqlalchemy.orm import Session
 
@@ -13,8 +14,9 @@ DEFAULT_PAIRED_THRESHOLD = 0.40
 MIN_THRESHOLD = 0.05
 MAX_THRESHOLD = 0.95
 
+_CACHE_TTL_SECONDS = 15.0
 _cache_lock = threading.Lock()
-_threshold_cache: dict[str, float] = {}
+_threshold_cache: dict[str, tuple[float, float]] = {}
 
 
 def _clamp_threshold(value: float) -> float:
@@ -34,9 +36,10 @@ def get_threshold(db: Session, key: str, default: float) -> float:
 def get_confidence_thresholds(db: Session) -> dict[str, float]:
     coin = get_threshold(db, COIN_THRESHOLD_KEY, DEFAULT_COIN_THRESHOLD)
     paired = get_threshold(db, PAIRED_THRESHOLD_KEY, DEFAULT_PAIRED_THRESHOLD)
+    now = time.monotonic()
     with _cache_lock:
-        _threshold_cache[COIN_THRESHOLD_KEY] = coin
-        _threshold_cache[PAIRED_THRESHOLD_KEY] = paired
+        _threshold_cache[COIN_THRESHOLD_KEY] = (coin, now)
+        _threshold_cache[PAIRED_THRESHOLD_KEY] = (paired, now)
     return {
         "coin_threshold": coin,
         "paired_threshold": paired,
@@ -69,10 +72,12 @@ def set_confidence_thresholds(
 
 
 def get_threshold_live(key: str, default: float = 0.40) -> float:
-    """Return cached threshold (zero per-scan DB overhead); lazily populated from DB once."""
+    """Return TTL-cached threshold so multi-worker deployments converge quickly."""
+    now = time.monotonic()
     with _cache_lock:
-        if key in _threshold_cache:
-            return _threshold_cache[key]
+        cached = _threshold_cache.get(key)
+        if cached is not None and (now - cached[1]) < _CACHE_TTL_SECONDS:
+            return cached[0]
 
     from app.db.session import SessionLocal
 
@@ -80,10 +85,11 @@ def get_threshold_live(key: str, default: float = 0.40) -> float:
     try:
         val = get_threshold(db, key, default)
     except Exception:
-        val = default
+        # Do not cache fallback defaults permanently on transient DB errors.
+        return default
     finally:
         db.close()
 
     with _cache_lock:
-        _threshold_cache[key] = val
+        _threshold_cache[key] = (val, time.monotonic())
     return val

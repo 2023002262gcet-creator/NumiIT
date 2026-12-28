@@ -3,8 +3,11 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../../core/providers/settings_provider.dart';
+import '../../core/services/dio_client.dart';
 
 final Map<String, Uint8List> _webImageCache = {};
+
+void clearScanImageCache() => _webImageCache.clear();
 
 Widget buildScanImage(
   String path, {
@@ -12,6 +15,7 @@ Widget buildScanImage(
   double? height,
   BoxFit fit = BoxFit.cover,
   VoidCallback? onError,
+  ValueChanged<Size>? onImageSize,
 }) {
   Widget errorBuilder(BuildContext context, Object error, StackTrace? stackTrace) {
     if (onError != null) {
@@ -20,13 +24,14 @@ Widget buildScanImage(
     return _placeholder(width, height);
   }
 
-  if (path.contains('/scans/files/')) {
+  if (isTrustedScanFileUrl(path)) {
     return _AuthenticatedWebImage(
       url: path,
       width: width,
       height: height,
       fit: fit,
       onError: onError,
+      onImageSize: onImageSize,
     );
   }
 
@@ -46,6 +51,7 @@ class _AuthenticatedWebImage extends StatefulWidget {
     this.height,
     this.fit = BoxFit.cover,
     this.onError,
+    this.onImageSize,
   });
 
   final String url;
@@ -53,6 +59,7 @@ class _AuthenticatedWebImage extends StatefulWidget {
   final double? height;
   final BoxFit fit;
   final VoidCallback? onError;
+  final ValueChanged<Size>? onImageSize;
 
   @override
   State<_AuthenticatedWebImage> createState() => _AuthenticatedWebImageState();
@@ -82,6 +89,7 @@ class _AuthenticatedWebImageState extends State<_AuthenticatedWebImage> {
     final cached = _webImageCache[widget.url];
     if (cached != null) {
       setState(() => _bytes = cached);
+      _reportSize(MemoryImage(cached));
       return;
     }
 
@@ -112,6 +120,7 @@ class _AuthenticatedWebImageState extends State<_AuthenticatedWebImage> {
       _webImageCache[widget.url] = bytes;
       if (mounted) {
         setState(() => _bytes = bytes);
+        _reportSize(MemoryImage(bytes));
       }
     } catch (_) {
       if (widget.onError != null) {
@@ -121,6 +130,29 @@ class _AuthenticatedWebImageState extends State<_AuthenticatedWebImage> {
         setState(() => _failed = true);
       }
     }
+  }
+
+  void _reportSize(ImageProvider provider) {
+    final callback = widget.onImageSize;
+    if (callback == null) return;
+    final stream = provider.resolve(ImageConfiguration.empty);
+    late ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (ImageInfo info, bool _) {
+        final size = Size(
+          info.image.width.toDouble(),
+          info.image.height.toDouble(),
+        );
+        stream.removeListener(listener);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) callback(size);
+        });
+      },
+      onError: (_, __) {
+        stream.removeListener(listener);
+      },
+    );
+    stream.addListener(listener);
   }
 
   @override

@@ -76,9 +76,17 @@ class HistoryState {
 class HistoryNotifier extends Notifier<HistoryState> {
   @override
   HistoryState build() {
-    // Watch auth state changes, so we automatically reload history when a user logs in/out!
+    // Reload when identity changes, and clear active scan on logout.
     ref.listen(authProvider, (previous, next) {
-      load();
+      if (previous?.isAuthenticated == true && !next.isAuthenticated) {
+        ref.read(currentScanProvider.notifier).state = null;
+      }
+      if (previous?.isAuthenticated != next.isAuthenticated ||
+          previous?.internalUserId != next.internalUserId ||
+          previous?.email != next.email ||
+          previous?.role != next.role) {
+        load();
+      }
     });
     Future.microtask(load);
     return const HistoryState();

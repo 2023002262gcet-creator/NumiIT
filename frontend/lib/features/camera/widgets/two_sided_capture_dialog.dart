@@ -112,9 +112,10 @@ class _TwoSidedCaptureDialogState extends ConsumerState<TwoSidedCaptureDialog> {
         top: 14,
         bottom: MediaQuery.of(context).viewInsets.bottom + 28,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Drag handle
           Center(
@@ -237,6 +238,7 @@ class _TwoSidedCaptureDialogState extends ConsumerState<TwoSidedCaptureDialog> {
             ),
           ),
         ],
+        ),
       ),
     );
   }

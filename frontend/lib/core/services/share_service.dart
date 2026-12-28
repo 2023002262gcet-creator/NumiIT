@@ -119,9 +119,22 @@ class ShareService {
         subject: 'NumiIT Export JSON',
       );
     } catch (e) {
-      debugPrint('Error exporting JSON: $e');
+      if (kDebugMode) {
+        debugPrint('Error exporting JSON: $e');
+      }
     }
   }
 
-  String _escape(String v) => '"${v.replaceAll('"', '""')}"';
+  String _escape(String v) {
+    final safe = (v.isNotEmpty &&
+            (v.startsWith('=') ||
+                v.startsWith('+') ||
+                v.startsWith('-') ||
+                v.startsWith('@') ||
+                v.startsWith('\t') ||
+                v.startsWith('\r')))
+        ? "'$v"
+        : v;
+    return '"${safe.replaceAll('"', '""')}"';
+  }
 }

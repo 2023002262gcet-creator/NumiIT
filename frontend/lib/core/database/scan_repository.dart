@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import '../models/detected_region.dart';
+import '../models/era_score.dart';
 import '../models/scan_result.dart';
 import '../services/dio_client.dart';
 import 'db_helper.dart';
@@ -17,6 +20,8 @@ class ScanRepository {
   // In-memory fallback database for Web
   static final List<ScanResult> _inMemoryScans = [];
 
+  static void clearInMemoryCache() => _inMemoryScans.clear();
+
   Future<int> insertScan(ScanResult scan) async {
     final email = scan.userEmail ?? 'guest';
     if (email != 'guest') {
@@ -26,12 +31,15 @@ class ScanRepository {
           data: {
             'image_path': scan.imageLocalPath,
             'thumbnail_path': scan.imageThumbnailPath,
+            'reverse_image_path': scan.reverseImagePath,
+            'scan_mode': scan.scanMode,
             'primary_script': scan.primaryScript,
             'primary_confidence': scan.primaryConfidence,
             'notes': scan.notes,
             'is_saved': scan.isSaved,
             'is_starred': scan.isStarred,
             'regions': scan.regions.map((r) => r.toJson()).toList(),
+            'recognition_output': _encodeRecognitionOutput(scan),
           },
         );
         final data = response.data as Map<String, dynamic>;
@@ -208,8 +216,9 @@ class ScanRepository {
 
     if (scripts != null && scripts.isNotEmpty) {
       where.add(
-        '(' + scripts.map((s) => "primary_script LIKE '%$s%'").join(' OR ') + ')',
+        '(${scripts.map((_) => 'primary_script LIKE ?').join(' OR ')})',
       );
+      args.addAll(scripts.map((s) => '%$s%'));
     }
     if (minConfidence != null) {
       where.add('primary_confidence >= ?');
@@ -318,6 +327,46 @@ class ScanRepository {
     await db.delete('scans', where: 'user_email = ?', whereArgs: [email]);
   }
 
+  Map<String, dynamic> _encodeRecognitionOutput(ScanResult scan) => {
+        'era_scores': scan.eraScores.map((e) => e.toJson()).toList(),
+        if (scan.threshold != null) 'threshold': scan.threshold,
+        if (scan.father != null) 'father': scan.father,
+        if (scan.disambiguationApplied != null)
+          'disambiguation_applied': scan.disambiguationApplied,
+        if (scan.disambiguationNote != null)
+          'disambiguation_note': scan.disambiguationNote,
+        if (scan.description != null) 'description': scan.description,
+        if (scan.rules.isNotEmpty) 'rules': scan.rules,
+        if (scan.transliteration != null) 'transliteration': scan.transliteration,
+        if (scan.translation != null) 'translation': scan.translation,
+        if (scan.dynastyContext != null) 'dynasty_context': scan.dynastyContext,
+      };
+
+  ScanResult _applyRecognitionOutput(ScanResult scan, Map<String, dynamic>? output) {
+    if (output == null || output.isEmpty) return scan;
+    final rawScores = output['era_scores'] as List<dynamic>? ?? const [];
+    final eraScores = rawScores
+        .whereType<Map<String, dynamic>>()
+        .map(EraScore.fromJson)
+        .toList();
+    final rawRules = output['rules'] as List<dynamic>? ?? const [];
+    final rules = rawRules.map((e) => e.toString()).toList();
+    return scan.copyWith(
+      eraScores: eraScores.isNotEmpty ? eraScores : scan.eraScores,
+      threshold: (output['threshold'] as num?)?.toDouble() ?? scan.threshold,
+      father: output['father'] as String? ?? scan.father,
+      disambiguationApplied:
+          output['disambiguation_applied'] as bool? ?? scan.disambiguationApplied,
+      disambiguationNote:
+          output['disambiguation_note'] as String? ?? scan.disambiguationNote,
+      description: output['description'] as String? ?? scan.description,
+      rules: rules.isNotEmpty ? rules : scan.rules,
+      transliteration: output['transliteration'] as String? ?? scan.transliteration,
+      translation: output['translation'] as String? ?? scan.translation,
+      dynastyContext: output['dynasty_context'] as String? ?? scan.dynastyContext,
+    );
+  }
+
   Map<String, dynamic> _toMap(ScanResult scan) => {
         if (scan.id != null) 'id': scan.id,
         'image_path': scan.imageLocalPath,
@@ -332,23 +381,37 @@ class ScanRepository {
         'user_email': scan.userEmail ?? 'guest',
         'scan_mode': scan.scanMode,
         'reverse_image_path': scan.reverseImagePath,
+        'recognition_output_json': jsonEncode(_encodeRecognitionOutput(scan)),
       };
 
-  ScanResult _fromMap(Map<String, dynamic> row) => ScanResult(
-        id: row['id'] as int?,
-        imageLocalPath: row['image_path'] as String,
-        imageThumbnailPath: row['thumbnail_path'] as String,
-        scannedAt: DateTime.parse(row['scanned_at'] as String),
-        regions: DetectedRegion.decodeList(row['regions_json'] as String? ?? '[]'),
-        primaryScript: row['primary_script'] as String? ?? 'Unknown',
-        primaryConfidence: (row['primary_confidence'] as num?)?.toDouble() ?? 0,
-        notes: row['notes'] as String?,
-        isSaved: (row['is_saved'] as int? ?? 0) == 1,
-        isStarred: (row['is_starred'] as int? ?? 0) == 1,
-        userEmail: row['user_email'] as String? ?? 'guest',
-        scanMode: row['scan_mode'] as String? ?? 'coin',
-        reverseImagePath: row['reverse_image_path'] as String?,
-      );
+  ScanResult _fromMap(Map<String, dynamic> row) {
+    final base = ScanResult(
+      id: row['id'] as int?,
+      imageLocalPath: row['image_path'] as String,
+      imageThumbnailPath: row['thumbnail_path'] as String,
+      scannedAt: DateTime.parse(row['scanned_at'] as String),
+      regions: DetectedRegion.decodeList(row['regions_json'] as String? ?? '[]'),
+      primaryScript: row['primary_script'] as String? ?? 'Unknown',
+      primaryConfidence: (row['primary_confidence'] as num?)?.toDouble() ?? 0,
+      notes: row['notes'] as String?,
+      isSaved: (row['is_saved'] as int? ?? 0) == 1,
+      isStarred: (row['is_starred'] as int? ?? 0) == 1,
+      userEmail: row['user_email'] as String? ?? 'guest',
+      scanMode: row['scan_mode'] as String? ?? 'coin',
+      reverseImagePath: row['reverse_image_path'] as String?,
+    );
+    Map<String, dynamic>? output;
+    final rawOutput = row['recognition_output_json'] as String?;
+    if (rawOutput != null && rawOutput.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawOutput);
+        if (decoded is Map<String, dynamic>) {
+          output = decoded;
+        }
+      } catch (_) {}
+    }
+    return _applyRecognitionOutput(base, output);
+  }
 
   ScanResult _fromApiResponse(Map<String, dynamic> json) {
     final regionsRaw = json['regions'] as List<dynamic>? ?? [];
@@ -356,7 +419,7 @@ class ScanRepository {
         .map((e) => DetectedRegion.fromJson(e as Map<String, dynamic>))
         .toList();
 
-    return ScanResult(
+    final base = ScanResult(
       id: json['id'] as int?,
       imageLocalPath: json['image_path'] as String? ?? '',
       imageThumbnailPath: json['thumbnail_path'] as String? ?? '',
@@ -371,5 +434,8 @@ class ScanRepository {
       scanMode: json['scan_mode'] as String? ?? 'coin',
       reverseImagePath: json['reverse_image_path'] as String?,
     );
+    final rawOutput = json['recognition_output'];
+    final output = rawOutput is Map<String, dynamic> ? rawOutput : null;
+    return _applyRecognitionOutput(base, output);
   }
 }

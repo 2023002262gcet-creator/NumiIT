@@ -1,5 +1,4 @@
 import json
-from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
@@ -19,19 +18,32 @@ def map_scan_to_schema(scan: Scan) -> ScanRead:
         regions = json.loads(scan.regions_json)
     except Exception:
         regions = []
+    recognition_output = None
+    if scan.recognition_output_json:
+        try:
+            parsed = json.loads(scan.recognition_output_json)
+            if isinstance(parsed, dict):
+                recognition_output = parsed
+        except Exception:
+            recognition_output = None
     return ScanRead(
         id=scan.id,
+        scan_uuid=scan.scan_uuid,
         user_id=scan.user_id,
         user_email=scan.user_email,
         image_path=scan.image_path,
         thumbnail_path=scan.thumbnail_path,
+        reverse_image_path=scan.reverse_image_path,
+        scan_mode=scan.scan_mode or "coin",
         primary_script=scan.primary_script,
         primary_confidence=scan.primary_confidence,
         notes=scan.notes,
         is_saved=scan.is_saved,
         is_starred=scan.is_starred,
         regions=regions,
+        recognition_output=recognition_output,
         scanned_at=scan.scanned_at,
+        updated_at=scan.updated_at,
     )
 
 
@@ -44,21 +56,29 @@ def create_scan(
     user_id = current_user.id
     email = current_user.email.lower()
 
-    # Serialize regions list to JSON string
+    # Serialize regions list and optional rich recognition metadata to JSON strings
     regions_list = [r.model_dump() for r in request.regions]
     regions_str = json.dumps(regions_list)
+    recognition_str = (
+        json.dumps(request.recognition_output)
+        if request.recognition_output is not None
+        else None
+    )
 
     scan = Scan(
         user_id=user_id,
         user_email=email,
         image_path=request.image_path,
         thumbnail_path=request.thumbnail_path,
+        reverse_image_path=request.reverse_image_path,
+        scan_mode=request.scan_mode or "coin",
         primary_script=request.primary_script,
         primary_confidence=request.primary_confidence,
         notes=request.notes,
         is_saved=request.is_saved,
         is_starred=request.is_starred,
         regions_json=regions_str,
+        recognition_output_json=recognition_str,
     )
     db.add(scan)
     db.commit()
@@ -143,7 +163,7 @@ def get_scan_file(
         )
 
     resolved_path = resolve_scan_file(user_id, scan_id, filename)
-    return FileResponse(resolved_path)
+    return FileResponse(resolved_path, headers={"X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/{id}", response_model=ScanRead)

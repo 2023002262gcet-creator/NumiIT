@@ -49,9 +49,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
-  assets:
-    - assets/html/coinrecexpage1.html
-    - assets/html/coinrecexpage2.html
   fonts:
     - family: KshatrapaBrahmi
       fonts:
