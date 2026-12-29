@@ -30,6 +30,10 @@ class HistoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final region = scan.primaryRegion;
+    final displayScript = (scan.primaryScript.trim().isNotEmpty &&
+            scan.primaryScript.trim().toLowerCase() != 'unknown')
+        ? scan.primaryScript
+        : (region?.scriptName.isNotEmpty == true ? region!.scriptName : scan.primaryScript);
     return Dismissible(
       key: ValueKey(scan.id ?? scan.scannedAt.millisecondsSinceEpoch),
       direction: DismissDirection.endToStart,
@@ -75,7 +79,7 @@ class HistoryCard extends StatelessWidget {
                         runSpacing: 4,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          ScriptTag(script: scan.primaryScript, small: true),
+                          ScriptTag(script: displayScript, small: true),
                           if (scan.scanMode == 'paired' || scan.scanMode == 'paired_classification')
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

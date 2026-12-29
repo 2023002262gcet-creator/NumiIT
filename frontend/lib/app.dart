@@ -227,11 +227,35 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 });
 
-class NumiITApp extends ConsumerWidget {
+class NumiITApp extends ConsumerStatefulWidget {
   const NumiITApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NumiITApp> createState() => _NumiITAppState();
+}
+
+class _NumiITAppState extends ConsumerState<NumiITApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(authProvider.notifier).recordActivityAndCheckTimeout();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final router = ref.watch(routerProvider);
 

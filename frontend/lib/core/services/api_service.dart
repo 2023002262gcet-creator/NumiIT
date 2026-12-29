@@ -61,6 +61,15 @@ class ApiService {
     return data['access_token'] as String;
   }
 
+  Future<String> refreshToken([String? token]) async {
+    final options = (token != null && token.isNotEmpty)
+        ? Options(headers: {'Authorization': 'Bearer $token'})
+        : null;
+    final response = await _client.dio.post('/auth/refresh', options: options);
+    final data = response.data as Map<String, dynamic>;
+    return data['access_token'] as String;
+  }
+
   Future<void> logout() async {
     try {
       await _client.dio.post('/auth/logout');

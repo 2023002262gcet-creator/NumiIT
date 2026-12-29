@@ -1492,6 +1492,11 @@ def infer_coin(image_path: str) -> dict:
                 avg_char_conf=avg_char_conf,
             )
             best_candidate_conf = candidate_scores[0]["confidence"] if candidate_scores else 0.0
+            detected_script = (
+                max(regions, key=lambda r: float(r.get("confidence", 0.0))).get("scriptName")
+                if regions
+                else None
+            ) or "Unknown"
             return {
                 "scan_mode": "coin",
                 "era_scores": candidate_scores,
@@ -1501,7 +1506,7 @@ def infer_coin(image_path: str) -> dict:
                 "threshold": coin_threshold,
                 "is_confident": False,
                 "dynasty_context": "Unidentified",
-                "script": "Unknown",
+                "script": detected_script,
                 "transliteration": "".join(c.get("iast", "") for c in characters),
                 "translation": "Detected characters did not clearly confirm a single ruler. Showing candidate match probabilities.",
                 "regions": regions,

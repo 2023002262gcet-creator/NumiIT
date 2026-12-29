@@ -34,10 +34,10 @@ class Settings(BaseSettings):
     db_pool_recycle: int = 1800
     db_pool_timeout: int = 30
 
-    # JWT Auth
+    # JWT Auth (5-day sliding inactivity window)
     secret_key: str = "dev-only-insecure-secret-key-change-in-production"
     algorithm: str = "HS256"
-    access_token_expire_minutes: int = 60
+    access_token_expire_minutes: int = 60 * 24 * 5  # 5 days (7200 min)
 
     # CORS (comma-separated origins)
     cors_origins: str = "http://localhost:3000,http://localhost:5000,http://127.0.0.1:5000"

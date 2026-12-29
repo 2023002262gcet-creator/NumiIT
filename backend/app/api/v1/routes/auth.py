@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
-from app.api.deps import reusable_oauth2
+from app.api.deps import get_current_user, reusable_oauth2
 from app.core.auth_state import auth_state_service, normalize_mobile
 from app.core.config import get_settings
 from app.core.security import (
@@ -50,6 +50,19 @@ def login_mobile(request: MobileLoginRequest, db: Session = Depends(get_db)) -> 
         db.commit()
 
     access_token = create_access_token(subject=user.email, user_id=user.id, role=user.role)
+    return Token(access_token=access_token, token_type="bearer")
+
+
+@router.post("/refresh", response_model=Token)
+def refresh_access_token(
+    current_user: User = Depends(get_current_user),
+) -> Token:
+    """Issue a fresh access token for an active, non-revoked session (sliding 5-day window)."""
+    access_token = create_access_token(
+        subject=current_user.email,
+        user_id=current_user.id,
+        role=current_user.role,
+    )
     return Token(access_token=access_token, token_type="bearer")
 
 

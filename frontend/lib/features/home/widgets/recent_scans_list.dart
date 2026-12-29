@@ -84,6 +84,10 @@ class _RecentScanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final region = scan.primaryRegion;
+    final displayScript = (scan.primaryScript.trim().isNotEmpty &&
+            scan.primaryScript.trim().toLowerCase() != 'unknown')
+        ? scan.primaryScript
+        : (region?.scriptName.isNotEmpty == true ? region!.scriptName : scan.primaryScript);
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
       child: InkWell(
@@ -110,7 +114,7 @@ class _RecentScanCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ScriptTag(script: scan.primaryScript, small: true),
+                    ScriptTag(script: displayScript, small: true),
                     const SizedBox(height: 4),
                     Text(
                       region?.transliteration ?? '—',

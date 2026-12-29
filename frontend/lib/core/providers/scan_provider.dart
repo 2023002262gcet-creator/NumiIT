@@ -107,6 +107,11 @@ class ScanNotifier extends Notifier<ScanProcessingState> {
               ),
             ];
 
+      final rawScript = (result.primaryScript ?? '').trim();
+      final effectiveScript = (rawScript.isNotEmpty && rawScript.toLowerCase() != 'unknown')
+          ? rawScript
+          : (primary?.scriptName ?? (rawScript.isNotEmpty ? rawScript : 'Unknown'));
+
       final scan = ScanResult(
         imageLocalPath: remoteImagePath,
         imageThumbnailPath: remoteThumbPath,
@@ -114,7 +119,7 @@ class ScanNotifier extends Notifier<ScanProcessingState> {
         regions: regions,
         eraScores: effectiveEraScores,
         scanMode: mode.name,
-        primaryScript: result.primaryScript ?? primary?.scriptName ?? 'Unknown',
+        primaryScript: effectiveScript,
         primaryConfidence: result.primaryConfidence,
         threshold: result.threshold,
       );

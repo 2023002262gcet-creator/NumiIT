@@ -20,6 +20,7 @@ class SecureStorageService {
   static const _keyUserEmail = 'numiit_secure_user_email';
   static const _keyUserName = 'numiit_secure_user_name';
   static const _keySsoProvider = 'numiit_secure_sso_provider';
+  static const _keyLastActiveAt = 'numiit_last_active_at_ms';
 
   Future<void> saveToken(String token) async {
     try {
@@ -73,7 +74,25 @@ class SecureStorageService {
       if (mobile != null) await prefs.setString(_keyUserMobile, mobile);
       if (name != null) await prefs.setString(_keyUserName, name);
       if (ssoProvider != null) await prefs.setString(_keySsoProvider, ssoProvider);
+      await prefs.setInt(_keyLastActiveAt, DateTime.now().millisecondsSinceEpoch);
     } catch (_) {}
+  }
+
+  Future<void> saveLastActiveNow() async {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_keyLastActiveAt, nowMs);
+    } catch (_) {}
+  }
+
+  Future<DateTime?> getLastActiveAt() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final ms = prefs.getInt(_keyLastActiveAt);
+      if (ms != null) return DateTime.fromMillisecondsSinceEpoch(ms);
+    } catch (_) {}
+    return null;
   }
 
   Future<String?> getAuthToken() async {
@@ -161,6 +180,7 @@ class SecureStorageService {
     await prefs.remove(_keyUserEmail);
     await prefs.remove(_keyUserName);
     await prefs.remove(_keySsoProvider);
+    await prefs.remove(_keyLastActiveAt);
     await prefs.remove('auth_token');
     await prefs.remove('auth_is_authenticated');
     await prefs.remove('auth_email');

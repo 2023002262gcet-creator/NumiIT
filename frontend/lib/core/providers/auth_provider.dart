@@ -67,8 +67,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
     _loadAuth();
   }
 
+  static const Duration _inactivityTimeout = Duration(days: 5);
+  static const Duration _refreshInterval = Duration(hours: 1);
+
   final Ref _ref;
   int _sessionEpoch = 0;
+  DateTime? _lastRefreshAt;
 
   SecureStorageService get _secureStorage => _ref.read(secureStorageProvider);
   ApiService get _api => _ref.read(apiServiceProvider);
@@ -84,6 +88,17 @@ class AuthNotifier extends StateNotifier<AuthState> {
         state = const AuthState(isLoading: false);
         return;
       }
+
+      // Enforce 5-day inactivity timeout (only logs out if app was unused for >= 5 days).
+      final lastActive = await _secureStorage.getLastActiveAt();
+      if (!mounted || epoch != _sessionEpoch) return;
+      if (lastActive != null &&
+          DateTime.now().difference(lastActive) >= _inactivityTimeout) {
+        await logout();
+        return;
+      }
+      await _secureStorage.saveLastActiveNow();
+      if (!mounted || epoch != _sessionEpoch) return;
 
       // 1. Restore cached session immediately from local storage (instant startup,
       //    never logs the user out due to slow network or cold backend startup).
@@ -135,6 +150,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
     try {
       final userProfile = await _api.getCurrentUser(token);
       if (!mounted || epoch != _sessionEpoch) return;
+
+      // Extend JWT via sliding-window refresh if supported by backend.
+      String activeToken = token;
+      try {
+        final refreshed = await _api.refreshToken(token);
+        if (refreshed.isNotEmpty) {
+          activeToken = refreshed;
+          _lastRefreshAt = DateTime.now();
+        }
+      } catch (_) {}
+      if (!mounted || epoch != _sessionEpoch) return;
+
       final id = userProfile['id'] as int?;
       final email = userProfile['email'] as String? ?? '';
       final mobile = userProfile['mobile_number'] as String?;
@@ -145,7 +172,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       if (id != null) {
         await _secureStorage.saveSession(
-          token: token,
+          token: activeToken,
           userId: id,
           role: role,
           email: email,
@@ -400,8 +427,29 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  Future<void> recordActivityAndCheckTimeout() async {
+    if (!state.isAuthenticated) return;
+    final lastActive = await _secureStorage.getLastActiveAt();
+    if (!mounted || !state.isAuthenticated) return;
+    if (lastActive != null &&
+        DateTime.now().difference(lastActive) >= _inactivityTimeout) {
+      await logout();
+      return;
+    }
+    await _secureStorage.saveLastActiveNow();
+    final needsRefresh = _lastRefreshAt == null ||
+        DateTime.now().difference(_lastRefreshAt!) >= _refreshInterval;
+    if (needsRefresh) {
+      final token = await _secureStorage.getAuthToken();
+      if (token != null && token.isNotEmpty && mounted && state.isAuthenticated) {
+        _refreshProfileInBackground(token, _sessionEpoch);
+      }
+    }
+  }
+
   Future<void> logout() async {
     _sessionEpoch++;
+    _lastRefreshAt = null;
     await _api.logout();
     try {
       await GoogleSignIn().signOut();
