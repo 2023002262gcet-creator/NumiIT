@@ -1,9 +1,12 @@
 import json
+import logging
 import shutil
 import uuid
 from pathlib import Path
 from typing import Any
 from fastapi import HTTPException, status
+
+logger = logging.getLogger(__name__)
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 UPLOADS_ROOT = BACKEND_DIR / "uploads"
@@ -26,7 +29,7 @@ def init_storage() -> None:
             try:
                 shutil.move(str(item), str(dest))
             except Exception as e:
-                print(f"Quarantine note for {item.name}: {e}")
+                logger.warning("Quarantine note for %s: %s", item.name, e)
 
 
 def get_user_scan_dir(user_id: int, scan_id: str, create: bool = True) -> Path:

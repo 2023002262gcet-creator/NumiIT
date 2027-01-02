@@ -62,16 +62,15 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
     if (s == null) return;
     s.isSaved = true;
     final id = await ref.read(historyProvider.notifier).saveScan(s);
+    if (!mounted) return;
     setState(() {
       _saved = true;
       _scan = s.copyWith(id: id, isSaved: true);
     });
     HapticFeedback.lightImpact();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('✅ Saved attribution to history')),
-      );
-    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('✅ Saved attribution to history')),
+    );
   }
 
   void _copyAll() {
@@ -223,6 +222,7 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
             tooltip: 'Star Scan',
             onPressed: () async {
               await ref.read(historyProvider.notifier).toggleStar(scan);
+              if (!mounted) return;
               setState(() {
                 _scan = scan.copyWith(isStarred: !scan.isStarred);
               });
@@ -530,8 +530,10 @@ class _PairedResultScreenState extends ConsumerState<PairedResultScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                ConfidenceBadge(confidence: scan.primaryConfidence),
+                if (scan.primaryConfidence > 0) ...[
+                  const SizedBox(width: 8),
+                  ConfidenceBadge(confidence: scan.primaryConfidence),
+                ],
               ],
             ),
             const SizedBox(height: 14),

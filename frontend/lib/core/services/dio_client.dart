@@ -73,6 +73,7 @@ class DioClient {
             : baseUrl,
         connectTimeout: const Duration(seconds: 90),
         receiveTimeout: const Duration(seconds: 90),
+        sendTimeout: const Duration(seconds: 90),
       ),
     );
 

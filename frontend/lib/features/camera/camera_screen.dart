@@ -42,6 +42,7 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
   String _flashMode = 'off';
   CameraMode _mode = CameraMode.single;
   double _zoom = 1.0;
+  double _baseZoom = 1.0;
   late AnimationController _scanLineController;
   String? _lastThumbPath;
   bool _showInstructions = false;
@@ -171,7 +172,9 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
       }
     } catch (e) {
       _watchdogTimer?.cancel();
-      debugPrint('Error initializing camera: $e');
+      if (kDebugMode) {
+        debugPrint('Error initializing camera: $e');
+      }
       if (mounted) {
         setState(() {
           _initializing = false;
@@ -212,7 +215,9 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
         }
         return;
       } catch (e) {
-        debugPrint('Camera preset $preset failed: $e');
+        if (kDebugMode) {
+          debugPrint('Camera preset $preset failed: $e');
+        }
       }
     }
 
@@ -254,7 +259,9 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
           _flashMode = nextMode;
         });
       } catch (e) {
-        debugPrint('Flash mode toggle failed: $e');
+        if (kDebugMode) {
+          debugPrint('Flash mode toggle failed: $e');
+        }
         setState(() {
           _flashMode = nextMode;
         });
@@ -545,14 +552,14 @@ class _CameraScreenState extends ConsumerState<CameraScreen>
                 );
               } catch (_) {}
             },
+            onScaleStart: (_) => _baseZoom = _zoom,
             onScaleUpdate: (d) async {
               final ctrl = _controller;
               if (ctrl == null || !ctrl.value.isInitialized) return;
               try {
                 final minZoom = await ctrl.getMinZoomLevel();
                 final maxZoom = await ctrl.getMaxZoomLevel();
-                final nextZoom = (d.scale == 1.0 ? _zoom : _zoom * d.scale.clamp(0.85, 1.15))
-                    .clamp(minZoom, maxZoom);
+                final nextZoom = (_baseZoom * d.scale).clamp(minZoom, maxZoom);
                 if (!mounted) return;
                 setState(() => _zoom = nextZoom);
                 await ctrl.setZoomLevel(nextZoom);

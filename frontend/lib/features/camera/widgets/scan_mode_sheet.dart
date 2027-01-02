@@ -158,7 +158,7 @@ class _ModeCardState extends State<_ModeCard> {
   Widget build(BuildContext context) {
     final borderColor = widget.isPrimary
         ? const Color(0xFFD4AF37).withValues(alpha: 0.6)
-        : const Color(0xFF4A90D9).withValues(alpha: 0.5);
+        : widget.badgeColor.withValues(alpha: 0.55);
 
     return GestureDetector(
       onTapDown: (_) => setState(() => _pressed = true),

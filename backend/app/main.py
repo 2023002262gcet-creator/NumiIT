@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 import logging
 from pathlib import Path
+import re
 import threading
 import time
 import uuid
@@ -92,7 +93,12 @@ def create_app() -> FastAPI:
 
     @app.middleware("http")
     async def request_context_middleware(request: Request, call_next):
-        request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+        raw_request_id = request.headers.get("X-Request-ID") or ""
+        safe_request_id = raw_request_id.strip()
+        if not safe_request_id or len(safe_request_id) > 64 or not re.fullmatch(r"[A-Za-z0-9._-]+", safe_request_id):
+            request_id = str(uuid.uuid4())
+        else:
+            request_id = safe_request_id
         request.state.request_id = request_id
         start = time.perf_counter()
         response = await call_next(request)

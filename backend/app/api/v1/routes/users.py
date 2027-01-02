@@ -15,6 +15,7 @@ def read_current_user(current_user: User = Depends(get_current_user)) -> UserRea
 
 
 @router.get("", response_model=list[UserRead])
+@router.get("/", response_model=list[UserRead], include_in_schema=False)
 def list_users(
     db: Session = Depends(get_db),
     admin_user: User = Depends(get_current_admin_user),

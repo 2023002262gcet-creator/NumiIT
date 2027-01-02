@@ -68,16 +68,15 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
     if (s == null) return;
     s.isSaved = true;
     final id = await ref.read(historyProvider.notifier).saveScan(s);
+    if (!mounted) return;
     setState(() {
       _saved = true;
       _scan = s.copyWith(id: id, isSaved: true);
     });
     HapticFeedback.lightImpact();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('✅ Saved to history')),
-      );
-    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('✅ Saved to history')),
+    );
   }
 
   void _copyAll() {
@@ -231,6 +230,7 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
               ),
               onPressed: () async {
                 await ref.read(historyProvider.notifier).toggleStar(scan);
+                if (!mounted) return;
                 setState(() {
                   _scan = scan.copyWith(isStarred: !scan.isStarred);
                 });

@@ -323,7 +323,8 @@ class AppNavigationDrawer extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$step ', style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.bold)),
+          if (step.isNotEmpty)
+            Text('$step ', style: const TextStyle(color: AppColors.accent, fontWeight: FontWeight.bold)),
           Expanded(child: Text(text, style: AppTypography.body(13))),
         ],
       ),

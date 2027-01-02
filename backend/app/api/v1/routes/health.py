@@ -24,8 +24,11 @@ class ThresholdUpdateRequest(BaseModel):
 
 
 @router.get("/settings/thresholds")
-def read_confidence_thresholds(db: Session = Depends(get_db)) -> dict[str, float]:
-    """Return active confidence thresholds stored in the database."""
+def read_confidence_thresholds(
+    db: Session = Depends(get_db),
+    _admin_user: User = Depends(get_current_admin_user),
+) -> dict[str, float]:
+    """Admin-only: return active confidence thresholds stored in the database."""
     return get_confidence_thresholds(db)
 
 
@@ -117,7 +120,8 @@ def admin_health_diagnostics(
         scan_count = db.query(Scan).count()
         diagnostics["database"] = f"ok ({user_count} registered users, {scan_count} scans)"
     except Exception as e:
-        diagnostics["database"] = f"error: {e}"
+        logger.exception("Admin diagnostics DB check failed")
+        diagnostics["database"] = f"error ({type(e).__name__})"
 
     # Storage and Quarantine metrics
     storage_info = {
@@ -140,7 +144,8 @@ def admin_health_diagnostics(
             q_size = sum(f.stat().st_size for f in q_files)
             storage_info["legacy_quarantine_size_bytes"] = q_size
     except Exception as e:
-        diagnostics["storage_error"] = str(e)
+        logger.exception("Admin diagnostics storage check failed")
+        diagnostics["storage_error"] = type(e).__name__
 
     from app.core.config import get_settings
     settings = get_settings()
@@ -164,7 +169,8 @@ def admin_health_diagnostics(
             "models_loaded": bool(coin_loaded or char_loaded or paired_loaded),
         }
     except Exception as e:
-        model_service["error"] = str(e)
+        logger.exception("Admin diagnostics model status check failed")
+        model_service["error"] = type(e).__name__
 
     return {
         "status": "ok",

@@ -51,10 +51,9 @@ class AuthStateService:
         return normalize_mobile(mobile)
 
     def revoke_token(self, token: str, db: Session | None = None) -> None:
-        """Persist a revoked JWT in the database across all workers."""
+        """Persist a verified revoked JWT in the database across all workers."""
         settings = get_settings()
         now = time.time()
-        jti = None
         try:
             payload = jwt.decode(
                 token,
@@ -65,7 +64,11 @@ class AuthStateService:
             exp = float(payload.get("exp", now + 3600))
             jti = payload.get("jti")
         except JWTError:
-            exp = now + 3600
+            # Never store arbitrary unverified Bearer strings in revoked_tokens.
+            return
+
+        if exp <= now:
+            return
 
         token_hash = _hash_token(token)
         own_session = db is None
@@ -110,6 +113,12 @@ class AuthStateService:
         session = db or SessionLocal()
         try:
             session.query(OAuthState).filter(OAuthState.expires_at <= now).delete()
+            active_count = session.query(OAuthState).count()
+            if active_count >= 1000:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail="Too many pending sign-in requests. Please try again shortly.",
+                )
             session.add(OAuthState(state=state, expires_at=now + ttl_seconds))
             session.commit()
             return state
@@ -121,20 +130,20 @@ class AuthStateService:
                 session.close()
 
     def consume_oauth_state(self, state: str, db: Session | None = None) -> bool:
-        """Validate and consume a one-time OAuth state token."""
+        """Atomically validate and consume a one-time OAuth state token."""
         if not state:
             return False
         now = time.time()
         own_session = db is None
         session = db or SessionLocal()
         try:
-            row = session.query(OAuthState).filter(OAuthState.state == state).first()
-            if not row:
-                return False
-            valid = now <= row.expires_at
-            session.delete(row)
+            deleted = (
+                session.query(OAuthState)
+                .filter(OAuthState.state == state, OAuthState.expires_at >= now)
+                .delete(synchronize_session=False)
+            )
             session.commit()
-            return valid
+            return deleted == 1
         except Exception:
             session.rollback()
             return False

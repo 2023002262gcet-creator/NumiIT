@@ -83,6 +83,25 @@ async def upload_image(
     user_id = current_user.id
     scan_id = str(uuid.uuid4())
 
+    # Validate paired request and mode BEFORE saving files to disk.
+    is_paired = reverse is not None or mode in ("paired", "paired_classification", "final", "method1")
+    allowed_single_modes = {"coin", "character", "classify", "classification"}
+    if not is_paired and mode not in allowed_single_modes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid scan mode. Use 'coin', 'character', 'classify', or 'paired'.",
+        )
+    if is_paired and reverse is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Two-sided classification mode requires both 'file' (obverse) and 'reverse' (legend) images.",
+        )
+
+    rev_bytes: bytes | None = None
+    if is_paired and reverse is not None:
+        rev_bytes = await reverse.read()
+        _validate_image_upload(reverse, rev_bytes)
+
     file_bytes = await file.read()
     _validate_image_upload(file, file_bytes)
     dest_path, image_url = save_scan_file(
@@ -94,15 +113,7 @@ async def upload_image(
     )
 
     # Check if paired two-sided mode requested
-    if reverse is not None or mode in ("paired", "paired_classification", "final", "method1"):
-        if reverse is None:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Two-sided classification mode requires both 'file' (obverse) and 'reverse' (legend) images.",
-            )
-
-        rev_bytes = await reverse.read()
-        _validate_image_upload(reverse, rev_bytes)
+    if is_paired and rev_bytes is not None and reverse is not None:
         rev_dest_path, rev_url = save_scan_file(
             user_id=user_id,
             scan_id=scan_id,
@@ -271,7 +282,7 @@ def _unknown_result(mode: str, error: str | None = None) -> dict:
             "scan_mode": "character",
             "characters": [],
             "regions": [],
-            "alert": "no_brahmi_found",
+            "alert": "service_unavailable",
             "message": "Character inference unavailable: " + reason,
             "error": reason,
         }
@@ -322,6 +333,6 @@ def _unknown_result(mode: str, error: str | None = None) -> dict:
             "transliteration": "—",
             "translation": "Coin identification unavailable: " + reason,
             "regions": [],
-            "alert": "no_brahmi_found",
+            "alert": "service_unavailable",
             "error": reason,
         }

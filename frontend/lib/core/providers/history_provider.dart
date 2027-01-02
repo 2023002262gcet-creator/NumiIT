@@ -95,7 +95,10 @@ class HistoryNotifier extends Notifier<HistoryState> {
   ScanRepository get _repo => ref.read(scanRepositoryProvider);
   String get _userEmail => ref.read(authProvider).email ?? 'guest';
 
+  int _loadSeq = 0;
+
   Future<void> load() async {
+    final seq = ++_loadSeq;
     state = state.copyWith(isLoading: true, error: null);
     try {
       final scans = await _repo.getAllScans(
@@ -105,8 +108,10 @@ class HistoryNotifier extends Notifier<HistoryState> {
         minConfidence: state.minConfidenceFilter,
         query: state.searchQuery.isEmpty ? null : state.searchQuery,
       );
+      if (seq != _loadSeq) return;
       state = state.copyWith(scans: scans, isLoading: false);
     } catch (e) {
+      if (seq != _loadSeq) return;
       state = state.copyWith(isLoading: false, error: e.toString());
     }
   }

@@ -458,6 +458,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         setState(() {
                           if (_selectedIds.contains(id)) {
                             _selectedIds.remove(id);
+                            if (_selectedIds.isEmpty) _multiSelect = false;
                           } else {
                             _selectedIds.add(id);
                           }

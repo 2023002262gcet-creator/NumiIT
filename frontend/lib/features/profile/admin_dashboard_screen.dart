@@ -53,7 +53,16 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
         _coinThreshold = t['coin_threshold'] ?? 0.40;
         _pairedThreshold = t['paired_threshold'] ?? 0.40;
       });
-    } catch (_) {}
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppErrorFormatter.snackBarMessage(e, isAdmin: true, action: 'load thresholds'),
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _saveThresholds() async {
@@ -103,6 +112,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     });
     try {
       final users = await ref.read(apiServiceProvider).getAllUsers();
+      if (!mounted) return;
       setState(() {
         _users = users;
         _isLoadingUsers = false;
@@ -123,6 +133,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     });
     try {
       final scans = await ref.read(apiServiceProvider).getAllScansAdmin();
+      if (!mounted) return;
       setState(() {
         _scans = scans;
         _isLoadingScans = false;
@@ -143,6 +154,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
     });
     try {
       final diag = await ref.read(apiServiceProvider).getAdminDiagnostics();
+      if (!mounted) return;
       setState(() {
         _diagnostics = diag;
         _isLoadingDiagnostics = false;
@@ -356,6 +368,41 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.amber.withValues(alpha: 0.12)
+                          : Colors.amber.shade50,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isDark
+                            ? Colors.amber.withValues(alpha: 0.35)
+                            : Colors.amber.shade300,
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          color: isDark ? Colors.amber.shade300 : Colors.amber.shade800,
+                          size: 16,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Model scope: Single-side coin scanning works properly only on Rudrasena coins. Two-sided scanning covers other Western Kshatrapa rulers, but many still lack enough sample coins and may produce errors or unconfirmed results.',
+                            style: AppTypography.body(
+                              11,
+                              color: isDark ? Colors.white70 : Colors.black87,
+                            ).copyWith(height: 1.35),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -652,12 +699,13 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
           } catch (_) {}
 
           final timeText = scannedAt != null
-              ? '${scannedAt.day}/${scannedAt.month}/${scannedAt.year} ${scannedAt.hour}:${scannedAt.minute.toString().padLeft(2, '0')}'
+              ? '${scannedAt.toLocal().day}/${scannedAt.toLocal().month}/${scannedAt.toLocal().year} ${scannedAt.toLocal().hour.toString().padLeft(2, '0')}:${scannedAt.toLocal().minute.toString().padLeft(2, '0')}'
               : scannedAtStr;
 
           final settings = ref.read(apiServiceProvider);
           final backendUrl = settings.baseUrl.replaceAll('/api/v1', '');
-          final thumbnailUrl = thumbnail.startsWith('http') ? thumbnail : '$backendUrl/$thumbnail';
+          final cleanThumb = thumbnail.startsWith('/') ? thumbnail.substring(1) : thumbnail;
+          final thumbnailUrl = thumbnail.startsWith('http') ? thumbnail : '$backendUrl/$cleanThumb';
 
           return Card(
             margin: const EdgeInsets.only(bottom: 12),

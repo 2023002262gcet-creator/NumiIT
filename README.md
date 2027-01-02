@@ -1,243 +1,242 @@
-# NumiIT
+# NumiIT — User, Admin & Developer Manual
 
-**AI‑powered ancient Indian coin inscription recognition**
+AI-powered ancient Indian coin inscription recognition (**Western Kshatrapas, Brahmi script**) for **Android, iOS, Web, and Desktop**.
 
-NumiIT lets you scan ancient Indian coins, detects the script (Brahmi, Kharoshthi, Persian, etc.), transliterates the inscription, and provides an English translation, identifying the dynasty and era. The app works natively on Android, iOS, Windows, and the Web.
-
----
-
-## 📦 Tech Stack
-
-| Layer    | Technology                                      |
-| -------- | ----------------------------------------------- |
-| Frontend | Flutter (Dart) — Android, iOS, Web, Desktop     |
-| Backend  | FastAPI (Python 3.11) — REST API                 |
-| Database | PostgreSQL + SQLAlchemy 2 + Alembic              |
-| Auth     | JWT (python-jose) + bcrypt password hashing      |
-| State    | Riverpod (Flutter) + Dio HTTP client             |
+> **Important Scope Notice (Read First)**
+> - **Single-side coin scanner:** works properly **only on Rudrasena coins** (Western Kshatrapas, Brahmi inscriptions).
+> - **Two-sided scanner:** covers other Western Kshatrapa rulers, but several rulers still lack enough sample coins — results for other eras or rulers may be inaccurate or unconfirmed.
+> - **Encyclopedia:** other scripts/dynasties are shown for historical reference only.
 
 ---
 
-## 🛠 Prerequisites
-
-Before running the app, you need to set up the development environment.
-
-| Platform | Requirement |
-|----------|-------------|
-| **Windows** | 1. Administrator rights<br>2. PowerShell or CMD<br>3. Stable internet connection |
-| **macOS** (for iOS) | 1. macOS 12+<br>2. Xcode 15+ (App Store)<br>3. Ruby (for CocoaPods) |
-
-### 1. Install Base Requirements
-* **Python 3.11+**: Required for the FastAPI backend and AI model.
-* **Flutter SDK**: Required for building and running the mobile/web frontend.
-  - Download the stable Flutter SDK: [Windows](https://flutter.dev/docs/get-started/install/windows) / [macOS](https://flutter.dev/docs/get-started/install/macos).
-  - Extract and add `flutter/bin` to your **PATH**.
-  - Verify your installation by running `flutter doctor` in a new terminal and resolving any issues.
-  - Accept Android licenses: `flutter doctor --android-licenses`
-* **PostgreSQL**: Required for the backend database.
-
-### 2. Database Setup (PostgreSQL)
-Ensure the PostgreSQL service is running on `localhost:5432` with a database named `numiit`.
-* **On Windows**: Start it via Services (`services.msc`) or command line: `net start postgresql-x64-15` (version number may vary).
-* **Create the database**:
-  ```bash
-  psql -U postgres -c "CREATE DATABASE numiit;"
-  ```
+## Quick Links
+- [1. User Manual](#1-user-manual) — how to scan coins and read results
+- [2. Administrative Manual](#2-administrative-manual) — Admin Console, Contabo deployment & troubleshooting
+- [3. Developer / Coder Manual](#3-developer--coder-manual) — start locally, ML pipeline, API & APK builds
 
 ---
 
-## ⚙️ Project Setup
+## 1. User Manual
 
-### 1. One-Time Installation
-Run the included python setup script to automatically create the Python virtual environment and install base dependencies, or run the standard Flutter setup commands.
+### Getting Started
+1. Install the app (**Android APK**) or open the web build.
+2. Create an account with **Email + Password** (optional mobile number) or sign in with **Google**.
+3. You stay signed in automatically — the app logs out only if **unused for 5 full days** (or when you tap **Log Out**).
 
-**The Automated Way:**
-```bash
-python run.py setup
-```
-**The Manual Way:**
-```bash
-# Install Dart/Flutter dependencies
-flutter pub get
-# Generate localisation files (the project uses flutter_gen for l10n)
-flutter gen-l10n
-```
+### How to Scan a Coin
+1. Tap **Scan** (camera) or **Gallery Import**.
+2. Choose a mode:
+   - **Coin Recognition (Single-Side):** best for **Rudrasena** reverse legends (clear Brahmi text around the edge).
+   - **Brahmi Character Recognition:** detects individual Brahmi letters/glyphs on inscriptions.
+   - **Two-Sided Attribution:** upload both **Obverse (portrait)** and **Reverse (legend)** for ruler identification.
+3. Wait for the **Analysis** screen to finish (`Preprocess → Classify → OCR`), then tap **View Result / Translate**.
 
-### 2. Machine Learning Dependencies
-The ML dependencies (PyTorch, Ultralytics) are large and must be installed manually into the backend's virtual environment for the AI models to work properly.
-```bash
-cd backend
-.\.venv\Scripts\activate  # (or source .venv/bin/activate on Mac/Linux)
-pip install ultralytics torch torchvision
-cd ..
-```
+### Tips for Clearer Results
+- Place the coin on a **plain dark background**.
+- Use **even lighting** with no sharp glare.
+- Fill the frame and keep the camera steady/focused on the edge inscription.
+
+### How to Read Results
+| Result Shown | What It Means |
+|---|---|
+| **Verified Ruler Attribution** | Both similarity checks and minimum confidence passed. Check father's name, dynasty, legend, and translation. |
+| **No Matching Ruler Confirmed / Unverified** | The image did not pass certainty checks. NumiIT avoids guessing a wrong king. |
+| **Candidate Ruler List** | Relative model scores for reference only — **not** a confirmed ruler when marked unverified. *(0% matches are hidden.)* |
+| **Detected Script (`Brahmi`)** | Visible script glyphs found on the coin even if a specific king could not be confirmed. |
+| **History & Notes** | All scans save automatically. Reopen from **History**, star favorites, add researcher notes, or export CSV/JSON. |
 
 ---
 
-## 🚀 Step-by-Step: How to Run the App (Backend + Android)
+## 2. Administrative Manual
 
-To successfully run the mobile app and connect it to the AI backend, you must run both the backend server and the frontend app at the same time. 
+### In-App Admin Console
+Sign in as an **admin**, then go to **Settings → System Administration → Admin Console**.
 
-### Step 1: Start the Backend Server
-You must start the FastAPI backend service first so the mobile app has an AI to talk to.
-Open a terminal in the root folder of the project and run:
-```bash
-python run.py backend
-```
-*(Leave this terminal window open! The backend must stay running.)*
+| Control | Purpose |
+|---|---|
+| **Users tab** | View all accounts, change roles (`user` ↔ `admin`), or delete users (+ their stored files). |
+| **Scans tab** | View/delete scans across all users (automatically opens paired scans in Two-Sided view). |
+| **Diagnostics tab** | Inspect ML library status (`cv2`, `torch`, `ultralytics`, `Levenshtein`), DB counts, storage size, and loaded models. |
+| **Confidence Thresholds** | Set live minimum confidence for **Coin** and **Two-Sided** matching (`5%–95%`, recommended default: **`40%`**). Admin-only. |
+| **Backend Server Address** | Change the API URL in **Settings** (admin-only) without rebuilding the APK. |
 
-### Step 2: Prepare Your Android Phone
-1. Connect your Android phone to your computer with a **USB cable**.
-2. On your phone, go to **Settings → About phone** and tap **Build number** 7 times to enable Developer Options.
-3. Go back to **Settings → System → Developer options** and turn on **USB debugging**.
-4. When prompted on your phone screen, tap **Allow** to trust your computer.
-5. Verify your computer sees your phone by opening a *new* terminal and running:
+### Production Deployment (Contabo / Docker)
+**First-time setup:**
+1. Clone the repo:
    ```bash
-   adb devices
+   git clone https://github.com/2023002262gcet-creator/NumiIT.git
+   cd NumiIT/backend
    ```
-   *(You should see a device ID listed next to the word `device`).*
+2. Create `.env` from the template:
+   ```bash
+   cp .env.example .env
+   ```
+   Required values in `backend/.env`:
+   ```env
+   ENVIRONMENT=production
+   SECRET_KEY=<strong-random-32+-char-secret>
+   DATABASE_URL=postgresql+psycopg://USER:PASS@HOST:5432/numiit
+   CORS_ORIGINS=https://your-frontend-domain
+   ACCESS_TOKEN_EXPIRE_MINUTES=7200
+   ```
+3. Run migrations and start containers:
+   ```bash
+   alembic upgrade head
+   docker compose up -d --build
+   ```
+4. Provision admin accounts once (reads `ADMIN_1_*` / `ADMIN_2_*` from `.env`):
+   ```bash
+   docker compose exec api python -m app.cli.provision_admins
+   ```
+5. Verify uptime:
+   ```bash
+   curl http://<SERVER>:8000/api/v1/health
+   # Expected: {"status":"ok"}
+   ```
 
-### Step 3: Run the Frontend (Mobile App)
-With your backend running (Step 1) and your phone connected via USB (Step 2), you can now build and launch the app directly onto your phone.
-
-In a **new terminal window**, run:
+**Updating an existing Contabo server:**
 ```bash
-flutter run
+git pull origin main
+cd backend
+docker compose up -d --build
+alembic upgrade head
 ```
-*(If you have multiple devices connected, it might ask you to choose one. Press the number corresponding to your physical Android phone).*
+*(Always use `--build`, not just `restart`, so updated code is loaded.)*
 
-**⚠️ Important Note on Connecting the Backend:** 
-When running on a physical Android phone, the app automatically knows to connect to your computer's backend over the USB connection. If you decide to run the app over Wi-Fi (Wireless Debugging) instead of USB, you must tell the app your computer's IP address by running: `python run.py frontend android --ip <YOUR_PC_WIFI_IP>`.
+### Pre-Launch Security Checklist
+- [ ] Enable **HTTPS** (Caddy/Nginx + Let's Encrypt) in front of port `8000` and rebuild APK with `https://...`.
+- [ ] Set a strong random `SECRET_KEY` (32+ chars) and `ACCESS_TOKEN_EXPIRE_MINUTES=7200` (5 days).
+- [ ] Confirm **Admin Console** thresholds match your target (default `40%`).
+- [ ] Keep `backend/.env` and `backend/uploads/` out of Git (already gitignored).
+- [ ] Back up PostgreSQL before running migrations.
+
+### Quick Troubleshooting
+| Problem | Fix |
+|---|---|
+| Users logged out after ~1 hour | Set `ACCESS_TOKEN_EXPIRE_MINUTES=7200` in `backend/.env` and run `docker compose up -d --build`. |
+| Saved Two-Sided scans open wrong view | Redeploy backend (`git pull` + `docker compose up -d --build`) so `recognition_output` is served. |
+| Status pill shows **Offline** | Check `/api/v1/health`, port `8000` firewall, and Settings → Backend Server Address. |
+| Server won't start (`SECRET_KEY`) | Replace the default `SECRET_KEY` in `backend/.env` with a random 32+ char value. |
+| `adb` not found / device offline | Add Android `platform-tools` to `PATH`, re-enable USB debugging, run `adb kill-server && adb start-server`. |
 
 ---
 
-## 📦 Step-by-Step: How to Build & Install the Android APK
+## 3. Developer / Coder Manual
 
-If you want to build a standalone APK file that you can share with others or install permanently on your phone without needing a computer, follow these steps:
+### Tech Stack
+- **Frontend:** Flutter (Dart), Riverpod, Dio, GoRouter, SQLite (`sqflite` / `sqflite_common_ffi` on Desktop)
+- **Backend:** FastAPI (Python 3.11), SQLAlchemy 2, Alembic, PostgreSQL (prod) / SQLite (dev)
+- **ML:** PyTorch, torchvision (ResNet-18 + ArcFace), Ultralytics YOLO11, OpenCV, Levenshtein
+- **Auth:** JWT (`python-jose`, HS256, 5-day sliding refresh) + `bcrypt` + Google SSO
 
-### Step 1: Build the Release APK
-Open a terminal in the root folder and run:
+### Start Project Locally
+1. **Prerequisites:** Python 3.11+, Flutter SDK, Git (and PostgreSQL for prod parity).
+2. **One-time setup:**
+   ```bash
+   python run.py setup
+   cd backend && .\.venv\Scripts\activate  # Mac/Linux: source .venv/bin/activate
+   pip install ultralytics torch torchvision
+   ```
+3. **Start backend (Terminal 1):**
+   ```bash
+   python run.py backend
+   ```
+   *(API runs at `http://localhost:8000/api/v1`, docs at `http://localhost:8000/docs`.)*
+4. **Start frontend (Terminal 2):**
+   ```bash
+   cd frontend
+   flutter pub get
+   flutter run                   # Android / connected device
+   # OR: python run.py frontend chrome   (Web, gallery upload only)
+   # OR: python run.py frontend windows  (Windows Desktop)
+   ```
+
+### Run Tests & Checks
 ```bash
-flutter build apk --release
+# Backend
+cd backend && python -m pytest -v
+
+# Frontend
+cd frontend && flutter analyze && flutter test
 ```
-*(This process may take a few minutes as it compiles the entire app).*
 
-### Step 2: Locate the APK File
-Once the build is complete, you can find the generated APK file at this exact location:
-`build/app/outputs/flutter-apk/app-release.apk`
-
-### Step 3: Install the APK on Your Phone
-You can either email this file to yourself, upload it to Google Drive, or transfer it directly via USB to your phone.
-To install it directly via USB using your terminal, run:
+### Build Release APK
 ```bash
-adb install build/app/outputs/flutter-apk/app-release.apk
+cd frontend
+flutter build apk --release --dart-define=NUMIIT_API_BASE_URL=https://<YOUR_DOMAIN_OR_IP>:8000/api/v1
 ```
-*(Make sure your phone is connected and USB debugging is enabled).*
+Output: `frontend/build/app/outputs/flutter-apk/app-release.apk`  
+USB install: `adb install build/app/outputs/flutter-apk/app-release.apk`
 
----
+### ML Pipeline Summary (3 Models)
+| Mode | Model & Weights | How It Works |
+|---|---|---|
+| **Coin (`mode=coin`)** | `runs_coins_final/.../weights/best.pt` (YOLO11m-seg) | 4-angle TTA (`0/90/180/270°`), cross-class NMS, circular clockwise sorting, title-stripped legend matching against `KNOWN_LEGENDS`, returns real candidate scores + detected `script`. |
+| **Character (`mode=character`)** | `runs_characters/.../weights/best.pt` (YOLO11s-seg) | Detects individual Brahmi glyphs, maps Unicode/IAST/font glyph, returns bounding boxes & confidence. |
+| **Two-Sided (`mode=paired`)** | `coins_classification/` (dual-stream ArcFace + ResNet-18: `joint_siamese_224/288`, `legend_model`, `face_model` + `cached_embeddings.pt`) | CLAHE + ring crop, ensemble probabilities (`T=4.0`), cosine/k-NN OOD rejection gate, optional genealogical disambiguation (`use_genealogy`). |
 
-## 🌐 Running on Other Platforms
+> **Do NOT delete `backend/coins_classification/*.part1` or `*.part2`.** Large `.pth` files are gitignored; fresh clones and Docker builds reassemble `joint_siamese_224.pth` and `joint_siamese_288.pth` from those parts.
 
-**A. Locally on Windows / Web**
-- **Web**: `python run.py frontend chrome` 
-  *(Note: The camera is not available in the browser; the UI falls back to Pick from Gallery).*
-- **Windows Desktop**: `python run.py frontend windows`
+### API Endpoints
+| Method | Endpoint | Auth | Purpose |
+|---|---|---|---|
+| `GET` | `/api/v1/health` | Public | Lightweight uptime ping |
+| `POST` | `/api/v1/auth/register` | Public | Create `user` account |
+| `POST` | `/api/v1/auth/login` | Public | Email/password login → JWT |
+| `POST` | `/api/v1/auth/login-mobile` | Public | Mobile/password login → JWT |
+| `POST` | `/api/v1/auth/sso/google` | Public | Google ID-token login → JWT |
+| `POST` | `/api/v1/auth/refresh` | Bearer | Issue fresh 5-day JWT |
+| `POST` | `/api/v1/auth/logout` | Optional Bearer | Revoke valid JWT |
+| `GET` | `/api/v1/users/me` | Bearer | Current user profile |
+| `POST` | `/api/v1/uploads` | Bearer | Upload & run ML (`mode=coin\|character\|paired`, `use_genealogy`) |
+| `POST` | `/api/v1/analyze-character` | Bearer | Dedicated Brahmi character endpoint |
+| `GET/POST` | `/api/v1/scans` | Bearer | List / save owned scans (incl. `recognition_output`) |
+| `GET/PUT/DELETE` | `/api/v1/scans/{id}` | Bearer | Read / update / delete owned scan |
+| `GET` | `/api/v1/scans/files/{uid}/{sid}/{file}` | Bearer | Owner/admin-only image stream (`nosniff`) |
+| `GET` | `/api/v1/users` | **Admin** | List all users |
+| `PUT` | `/api/v1/users/{id}/role` | **Admin** | Update user role |
+| `DELETE` | `/api/v1/users/{id}` | **Admin** | Delete user + files |
+| `GET` | `/api/v1/scans/all` | **Admin** | List all scans |
+| `GET` | `/api/v1/settings/thresholds` | **Admin** | Read live confidence thresholds |
+| `PUT` | `/api/v1/admin/thresholds` | **Admin** | Update live confidence thresholds |
+| `GET` | `/api/v1/admin/diagnostics` | **Admin** | Server, DB, storage & model status |
 
-**B. iPhone / iOS Device (Native via macOS)**
-Ensure your iPhone is connected via USB or Network.
-```bash
-flutter run -d <ios-device-id>
-```
-
-**C. GitHub Codespaces**
-1. Build Web Frontend: `python run.py build-web`
-2. Start Backend: `python run.py backend`
-3. The FastAPI server automatically serves the Flutter web build on port 8000.
-
----
-
-## 🛠 Common Troubleshooting
-
-- **`adb: command not found`** – make sure the Android SDK platform‑tools are in your PATH (`<android‑sdk>/platform-tools`).
-- **Device shows as `offline`** – toggle *USB debugging* off/on, or restart adb:
-  ```bash
-  adb kill-server && adb start-server
-  ```
-- **Wireless connection fails** – ensure both PC and phone are on the **same Wi‑Fi network** and that no VPN/firewall blocks port **5555**.
-- **Flutter doctor shows missing Xcode** – install Xcode and run `sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer`.
-- **Dependency version conflicts** – run `flutter pub outdated` and update the packages with `flutter pub upgrade`.
-- **Cross-Origin (CORS) issues (Web)** – ensure your backend is running at the correct IP/Port defined in your environment configs.
-
----
-
-## 📂 Project Structure
-
-```
+### Folder Structure
+```text
 NumiIT/
-├── backend/          # FastAPI service
-│   ├── src/numiit_backend/
-│   │   ├── api/v1/routes/   # health, auth, users, uploads, scans
-│   │   ├── core/            # config, security
-│   │   ├── db/              # SQLAlchemy base + session
-│   │   ├── models/          # User, Scan ORM models
-│   │   ├── schemas/         # Pydantic request/response schemas
-│   │   └── main.py          # FastAPI app entry point
-│   └── .env                 # environment config
-├── frontend/         # Flutter app
+├── backend/
+│   ├── alembic/              # DB migrations
+│   ├── app/
+│   │   ├── api/v1/routes/    # auth, health, scans, uploads, analyze_character, users
+│   │   ├── cli/              # provision_admins.py
+│   │   ├── core/             # config, security, auth_state, app_settings, storage
+│   │   ├── db/               # SQLAlchemy base + session
+│   │   ├── models/           # User, Scan, AppSetting, RevokedToken, OAuthState
+│   │   ├── schemas/          # Pydantic request/response schemas
+│   │   └── services/         # ml_inference, coin_classifier, coin_classifier_paired
+│   ├── coins_classification/ # Dual-stream checkpoints + cached embeddings
+│   ├── runs_characters/      # Brahmi character YOLO weights (best.pt)
+│   ├── runs_coins_final/     # Coin segmentation YOLO weights (best.pt)
+│   ├── tests/                # Pytest suite (26/26 passing)
+│   └── Dockerfile / docker-compose.yml / .env.example / requirements.txt
+├── docs/                     # Technical & architecture reports (incl. PDF)
+├── frontend/
+│   ├── android/ ios/ linux/ macos/ web/ windows/
+│   ├── assets/fonts/kshatrapa.ttf
 │   ├── lib/
-│   │   ├── core/            # services, providers, models, database
-│   │   ├── features/        # auth, camera, detection, history, etc.
-│   │   └── shared/          # reusable widgets
-│   ├── android/             # Android platform config
-│   └── ios/                 # iOS platform config
-└── run.py            # Cross-platform project runner
+│   │   ├── core/             # constants, data, database, models, providers, services, utils
+│   │   ├── features/         # auth, camera, detection, encyclopedia, history, home, profile, result, settings, splash, statistics
+│   │   ├── l10n/             # English, Hindi, Gujarati
+│   │   └── shared/           # reusable widgets & cross-platform utils
+│   └── test/                 # Flutter widget tests
+├── DEPLOYMENT.md / HANDOVER.md / run.py
 ```
+
+### Platform Parity Note
+- **Android / iOS:** Full camera + gallery + SQLite v5 local cache.
+- **Web / Desktop:** Gallery upload fallback (no browser camera); Web uses in-memory fallback alongside the backend API.
+- **Web builds on Flutter 3.47+:** Upgrade `camera_web` to `0.3.6+` if `dart2js` reports a `@JS` annotation error in `camera_web 0.3.5+3`.
 
 ---
 
-## 🔌 API Endpoints
-
-| Method | Endpoint                | Auth     | Description            |
-| ------ | ----------------------- | -------- | ---------------------- |
-| GET    | `/api/v1/health`        | —        | Health check           |
-| POST   | `/api/v1/auth/register` | —        | Create account         |
-| POST   | `/api/v1/auth/login`    | —        | Login → JWT token      |
-| GET    | `/api/v1/users/me`      | Bearer   | Current user profile   |
-| POST   | `/api/v1/uploads`       | Optional | Upload coin image      |
-| GET    | `/api/v1/scans`         | Optional | List scan history      |
-| POST   | `/api/v1/scans`         | Optional | Save a scan            |
-| GET    | `/api/v1/scans/{id}`    | Optional | Get scan by ID         |
-| PUT    | `/api/v1/scans/{id}`    | Bearer   | Update scan            |
-| DELETE | `/api/v1/scans/{id}`    | Bearer   | Delete scan            |
-
----
-
-## 🗄️ Database Configuration
-
-Edit `backend/.env` to change the PostgreSQL connection:
-
-```env
-DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/numiit
-SECRET_KEY=your-secret-key-here
-```
-
----
-
-## 🔐 Permissions (after `flutter create`)
-
-**Android** (`android/app/src/main/AndroidManifest.xml`):
-```xml
-<uses-permission android:name="android.permission.CAMERA" />
-<uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-```
-
-**iOS** (`ios/Runner/Info.plist`):
-```xml
-<key>NSCameraUsageDescription</key>
-<string>NumiIT needs camera access to scan coin inscriptions</string>
-<key>NSPhotoLibraryUsageDescription</key>
-<string>NumiIT needs photo library access to import coin images</string>
-```
-
----
-*Version 1.0.0 – NumiIT*
+*Further reading: [DEPLOYMENT.md](DEPLOYMENT.md) · [HANDOVER.md](HANDOVER.md) · `docs/NumiIT_Architecture_and_ML_Pipeline_Report.pdf`*

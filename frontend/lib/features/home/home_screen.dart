@@ -133,6 +133,59 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 child: _buildGuestModeBanner(context, isDark),
               ),
             const SliverToBoxAdapter(child: ScanHeroCard()),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.amber.withValues(alpha: 0.12)
+                        : Colors.amber.shade50,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: isDark
+                          ? Colors.amber.withValues(alpha: 0.35)
+                          : Colors.amber.shade300,
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        color: isDark ? Colors.amber.shade300 : Colors.amber.shade800,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Current Model Scope',
+                              style: AppTypography.body(
+                                13,
+                                color: isDark ? Colors.amber.shade200 : Colors.amber.shade900,
+                                weight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Right now, the single-side coin scanner works properly only on Rudrasena coins. The two-sided scanner also covers other Western Kshatrapa rulers, but many do not have enough sample coins yet, so it can give errors or unconfirmed results.',
+                              style: AppTypography.body(
+                                12,
+                                color: isDark ? Colors.white70 : Colors.black87,
+                              ).copyWith(height: 1.35),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
             const SliverToBoxAdapter(child: QuickActionGrid()),
             SliverToBoxAdapter(
               child: RecentScansList(

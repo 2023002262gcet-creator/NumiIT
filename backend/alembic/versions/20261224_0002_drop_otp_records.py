@@ -36,6 +36,12 @@ def upgrade() -> None:
 def downgrade() -> None:
     bind = op.get_bind()
     inspector = sa.inspect(bind)
+    if inspector.has_table("app_settings"):
+        indexes = {idx["name"] for idx in inspector.get_indexes("app_settings")}
+        idx_name = op.f("ix_app_settings_key")
+        if idx_name in indexes:
+            op.drop_index(idx_name, table_name="app_settings")
+        op.drop_table("app_settings")
     if not inspector.has_table("otp_records"):
         op.create_table(
             "otp_records",

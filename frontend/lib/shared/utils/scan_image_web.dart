@@ -35,12 +35,51 @@ Widget buildScanImage(
     );
   }
 
-  return Image.network(
-    path,
+  final provider = NetworkImage(path);
+  if (onImageSize != null) {
+    final stream = provider.resolve(ImageConfiguration.empty);
+    late ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (ImageInfo info, bool _) {
+        final size = Size(
+          info.image.width.toDouble(),
+          info.image.height.toDouble(),
+        );
+        stream.removeListener(listener);
+        WidgetsBinding.instance.addPostFrameCallback((_) => onImageSize(size));
+      },
+      onError: (_, __) {
+        stream.removeListener(listener);
+      },
+    );
+    stream.addListener(listener);
+  }
+
+  return Image(
+    image: provider,
     width: width,
     height: height,
     fit: fit,
     errorBuilder: errorBuilder,
+    loadingBuilder: (context, child, progress) {
+      if (progress == null) return child;
+      return SizedBox(
+        width: width,
+        height: height,
+        child: Center(
+          child: SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              value: progress.expectedTotalBytes != null
+                  ? progress.cumulativeBytesLoaded / progress.expectedTotalBytes!
+                  : null,
+            ),
+          ),
+        ),
+      );
+    },
   );
 }
 

@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../l10n/app_localizations.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
-import '../../core/database/db_helper.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/providers/history_provider.dart';
 import '../../core/providers/settings_provider.dart';
@@ -354,7 +353,6 @@ class SettingsScreen extends ConsumerWidget {
     );
     if (ok == true) {
       await ref.read(historyProvider.notifier).clearAll();
-      await DbHelper.instance.clearAll();
     }
   }
 

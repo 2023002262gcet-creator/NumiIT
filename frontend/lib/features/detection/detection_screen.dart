@@ -8,6 +8,7 @@ import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/providers/history_provider.dart';
 import '../../core/providers/scan_provider.dart';
+import '../../core/utils/error_formatter.dart';
 import '../../shared/widgets/ghost_button.dart';
 import '../../shared/widgets/gold_button.dart';
 import 'widgets/bounding_box_overlay.dart';
@@ -66,8 +67,11 @@ class _DetectionScreenState extends ConsumerState<DetectionScreen> {
 
     final state = ref.read(scanProcessingProvider);
     if (scan == null && state.regions.isEmpty) {
+      final msg = state.error != null
+          ? AppErrorFormatter.snackBarMessage(state.error!, isAdmin: false, action: 'analyze coin')
+          : 'No inscription detected';
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No inscription detected')),
+        SnackBar(content: Text(msg)),
       );
       return;
     }

@@ -88,7 +88,7 @@ class EncyclopediaScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    'Right now, NumiIT’s AI scanner only identifies Western Kshatrapa coins (Brahmi inscriptions, c. 78–395 CE). Other scripts and dynasties listed below are historical reference material only and are not yet supported by the AI model.',
+                                    'Right now, the single-side coin scanner works properly only on Rudrasena coins (Western Kshatrapas, Brahmi inscriptions). The two-sided scanner covers other Western Kshatrapa rulers, but many rulers do not have enough sample coins yet, so it can give errors or unconfirmed results. Other scripts and dynasties listed below are for historical reference only.',
                                     style: AppTypography.body(12, color: isDark ? Colors.white70 : Colors.black87)
                                         .copyWith(height: 1.4),
                                   ),

@@ -242,6 +242,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         name: name,
       );
       if (!mounted || epoch != _sessionEpoch) return false;
+      _lastRefreshAt = DateTime.now();
 
       state = AuthState(
         isAuthenticated: true,
@@ -290,6 +291,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         ssoProvider: sso,
       );
       if (!mounted || epoch != _sessionEpoch) return false;
+      _lastRefreshAt = DateTime.now();
 
       state = AuthState(
         isAuthenticated: true,
@@ -351,6 +353,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         name: cleanName,
       );
       if (!mounted || epoch != _sessionEpoch) return false;
+      _lastRefreshAt = DateTime.now();
 
       state = AuthState(
         isAuthenticated: true,
@@ -406,6 +409,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         ssoProvider: sso,
       );
       if (!mounted || epoch != _sessionEpoch) return false;
+      _lastRefreshAt = DateTime.now();
 
       state = AuthState(
         isAuthenticated: true,
@@ -450,7 +454,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<void> logout() async {
     _sessionEpoch++;
     _lastRefreshAt = null;
-    await _api.logout();
+    // Best-effort remote revocation without blocking offline logout.
+    _api.logout();
     try {
       await GoogleSignIn().signOut();
     } catch (_) {}
